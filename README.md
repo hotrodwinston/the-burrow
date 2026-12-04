@@ -37,6 +37,16 @@ docker compose up -d
 
 The container automatically seeds `/app/var/burrow.sqlite` (persisted in the `burrow-data` Docker volume, or on your host at `./var` if you run `mkdir -p var` and use a bind mount) on first boot. To customize your family roster in Docker without rebuilding the image, copy or write your custom roster to `/app/var/family.local.json` inside the persistent `burrow-data` volume (for example: `docker compose cp data/family.local.json burrow:/app/var/family.local.json && docker compose exec burrow bun run reset-family --yes`), or set `BURROW_FAMILY_CONFIG`.
 
+### Option C: Portainer
+
+Two stack styles, depending on how you deploy:
+
+**Repository stack (builds on the Docker host, needs no registry).** Stacks → Add stack → Repository, point it at this repository, and set the compose path to `docker-compose.yml`. Portainer clones the repo and builds the image on the host itself.
+
+**Web editor stack (runs a published image).** Paste [`docker-compose.portainer.yml`](docker-compose.portainer.yml) into Stacks → Add stack → Web editor and set your values in Portainer's Environment variables panel. That file deliberately has no `env_file` and no host UID/GID mapping, so it works with no checkout; everything durable lives in the `burrow-data` volume. The image is published to `ghcr.io/hotrodwinston/the-burrow` by `.github/workflows/release.yml` whenever a `v*` tag is pushed — pin `BURROW_IMAGE_TAG` to a release (e.g. `1.1.1`) instead of `latest`. If the GHCR package is private, add a registry with `read:packages` under Portainer → Registries first.
+
+Both paths serve the wall at `http://<host>:7780/panel`.
+
 ### Open Your Screens
 
 - **Kitchen Wall Dashboard (1920×1080, login-free on LAN)**: [`http://localhost:7780/panel`](http://localhost:7780/panel)
