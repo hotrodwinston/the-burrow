@@ -38,6 +38,7 @@ function Field({
         <span className="ig-source" data-source={clearing ? 'unset' : field.source}>
           {clearing ? 'will be removed' : SOURCE[field.source]}
         </span>
+        {field.restart && !clearing ? <span className="ig-restart">restart to apply</span> : null}
       </span>
       <input
         type={field.secret ? 'password' : 'text'}
@@ -128,9 +129,14 @@ export function IntegrationsArea() {
     <section className="ig">
       <h2>Integrations</h2>
       <p className="ig-intro">
-        Point the house at your things without editing an env file. A value saved here wins; leave a
-        field blank and whatever <code>.env</code> holds still applies, so nothing has to move.
-        Secrets are stored in this house's own database and are never shown again.
+        Every setting a household can change lives here: the house, the assistant and its voice, the
+        fridge (photos), music, the calendar, rooms, AI keys, branding and the network gates. A value
+        saved here wins; leave a field blank and whatever <code>.env</code> holds still applies, so an
+        existing install keeps working. Secrets are stored in this house's own database and are never
+        shown again. A field marked <em>restart to apply</em> is read as the server starts, so it waits
+        for the next container restart; everything else applies on the next request. Only the process's own
+        keys — listening port, bind address, database path — belong to the container and cannot be set
+        from any page.
       </p>
 
       <p role="status" className="ig-status">{message}</p>

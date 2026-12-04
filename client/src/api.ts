@@ -2281,6 +2281,8 @@ export type IntegrationFieldStatus = {
   help: string;
   kind: 'url' | 'text' | 'json';
   secret: boolean;
+  /** True when the saved value waits for the next server restart. */
+  restart: boolean;
   /** Null for a secret, and for anything unset. */
   value: string | null;
   set: boolean;

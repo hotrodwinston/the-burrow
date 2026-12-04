@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { COOKIE, mintToken, mintableScopes } from '../server/auth.ts';
 import { collectExport } from '../server/export.ts';
+import { assistantChatConfig, assistantStatus, assistantVoiceConfig } from '../server/assistant.ts';
 import { resetSharedHomeAssistant } from '../server/ha.ts';
 import {
+  INTEGRATION_GROUPS,
   applyStoredSettings,
   integrationStatus,
   readIntegrationChange,
@@ -361,5 +363,152 @@ describe('security', () => {
     const path = join(tmp, `${rid('mode')}.sqlite`);
     createApp(path);
     expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+});
+
+describe('the page covers the whole house', () => {
+  const touched = [
+    'BURROW_HASS_URL',
+    'BURROW_HASS_TOKEN',
+    'BURROW_ASSISTANT_STT_URL',
+    'BURROW_ASSISTANT_TTS_URL',
+    'BURROW_ASSISTANT',
+  ];
+  const scrub = () => {
+    for (const key of touched) delete process.env[key];
+    resetSharedHomeAssistant();
+  };
+
+  test('Home Assistant, speech and the household extras are all offered', () => {
+    const keys = new Set(INTEGRATION_GROUPS.flatMap((group) => group.fields.map((entry) => entry.key)));
+    for (const key of [
+      'BURROW_HASS_URL',
+      'BURROW_HASS_TOKEN',
+      'BURROW_WEATHER_ENTITY',
+      'BURROW_ASSISTANT_STT_URL',
+      'BURROW_ASSISTANT_STT_MODEL',
+      'BURROW_ASSISTANT_TTS_URL',
+      'BURROW_ASSISTANT_TTS_MODEL',
+      'BURROW_ASSISTANT_VOICE',
+      'BURROW_OPENAI_KEY',
+      'BURROW_ANTHROPIC_KEY',
+      'BURROW_GEMINI_KEY',
+      'BURROW_TZ',
+      'BURROW_DEMO_MODE',
+      'BURROW_WALL_NETS',
+      'BURROW_TRUST_PROXY',
+      'BURROW_ALLOWED_HOSTS',
+      'BURROW_HOUSE_NAME',
+      'BURROW_MUSIC_SPEAKERS',
+      'BURROW_DINNER_SCRIPT',
+      'BURROW_OWL_SOUND_SCRIPT',
+      'BURROW_ZONE_MODE_SCRIPT',
+      'BURROW_WALL_SATELLITE',
+      'BURROW_NEW_PER_DAY',
+      'BURROW_PENSIEVE_POLL_MS',
+      'BURROW_CAL_POLL_MS',
+    ]) {
+      expect(keys.has(key)).toBe(true);
+    }
+  });
+
+  test('every offered field passes its own validation', () => {
+    for (const entry of INTEGRATION_GROUPS.flatMap((group) => group.fields)) {
+      const value =
+        entry.kind === 'url' ? 'http://example.local:8080' : entry.kind === 'json' ? '{}' : 'x';
+      expect(() => readIntegrationChange({ set: { [entry.key]: value } })).not.toThrow();
+    }
+  });
+
+  test('only the values read at startup carry the restart badge', () => {
+    const app = freshApp();
+    const status = integrationStatus(app.db);
+    expect(field(status, 'BURROW_TRUST_PROXY').restart).toBe(true);
+    expect(field(status, 'BURROW_NEW_PER_DAY').restart).toBe(true);
+    expect(field(status, 'BURROW_PENSIEVE_POLL_MS').restart).toBe(true);
+    expect(field(status, 'BURROW_HASS_URL').restart).toBe(false);
+    expect(field(status, 'BURROW_ASSISTANT_STT_URL').restart).toBe(false);
+    expect(field(status, 'BURROW_TZ').restart).toBe(false);
+  });
+
+  test('a saved Home Assistant endpoint becomes the house transport', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const cookie = sessionFor(app, 'Alex');
+    const saved = await app.fetch(
+      req('/api/admin/integrations', {
+        method: 'PUT',
+        cookie,
+        body: {
+          set: { BURROW_HASS_URL: 'http://127.0.0.1:9', BURROW_HASS_TOKEN: 'hass-secret' },
+        },
+      }),
+    );
+    expect(saved.status).toBe(200);
+
+    const status = integrationStatus(app.db);
+    expect(field(status, 'BURROW_HASS_URL').value).toBe('http://127.0.0.1:9');
+    expect(field(status, 'BURROW_HASS_URL').source).toBe('ui');
+    // The token is stored, and never handed back.
+    expect(field(status, 'BURROW_HASS_TOKEN').set).toBe(true);
+    expect(field(status, 'BURROW_HASS_TOKEN').value).toBe(null);
+    expect(JSON.stringify(status)).not.toContain('hass-secret');
+
+    const doctor = (await (
+      await app.fetch(req('/api/admin/house/openhab', { cookie }))
+    ).json()) as { transport: string };
+    expect(doctor.transport).toBe('home-assistant');
+
+    scrub();
+  });
+
+  test('openHAB still wins when both transports are configured', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const cookie = sessionFor(app, 'Alex');
+    await app.fetch(
+      req('/api/admin/integrations', {
+        method: 'PUT',
+        cookie,
+        body: {
+          set: {
+            BURROW_HASS_URL: 'http://127.0.0.1:9',
+            BURROW_HASS_TOKEN: 'hass-secret',
+            BURROW_OPENHAB_URL: 'http://127.0.0.1:9',
+            BURROW_OPENHAB_TOKEN: 'oh-secret',
+          },
+        },
+      }),
+    );
+    const doctor = (await (
+      await app.fetch(req('/api/admin/house/openhab', { cookie }))
+    ).json()) as { transport: string };
+    expect(doctor.transport).toBe('openhab');
+
+    scrub();
+  });
+
+  test('speech endpoints turn the voice on, and the off switch turns it off', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const cookie = sessionFor(app, 'Alex');
+    const save = (set: Record<string, string>) =>
+      app.fetch(req('/api/admin/integrations', { method: 'PUT', cookie, body: { set } }));
+
+    await save({
+      BURROW_ASSISTANT_URL: 'http://127.0.0.1:9/v1',
+      BURROW_ASSISTANT_STT_URL: 'http://127.0.0.1:9/stt/v1',
+      BURROW_ASSISTANT_TTS_URL: 'http://127.0.0.1:9/tts/v1',
+    });
+    expect(assistantStatus()).toEqual({ configured: true, voice: true });
+    expect(assistantVoiceConfig()?.sttBase).toBe('http://127.0.0.1:9/stt/v1');
+    expect(assistantVoiceConfig()?.ttsBase).toBe('http://127.0.0.1:9/tts/v1');
+
+    await save({ BURROW_ASSISTANT: 'off' });
+    expect(assistantStatus()).toEqual({ configured: false, voice: false });
+    expect(assistantChatConfig()).toBe(null);
+
+    scrub();
+    delete process.env.BURROW_ASSISTANT_URL;
   });
 });

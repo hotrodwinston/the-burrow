@@ -38,6 +38,16 @@
   color: var(--ink-2);
 }
 .ig-source[data-source='ui'] { color: var(--accent); }
+.ig-restart {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+}
 .ig-field input {
   min-height: 44px;
   padding: 10px var(--sp-2);

@@ -24,6 +24,12 @@ export type SettingField = {
   label: string;
   help: string;
   kind: SettingKind;
+  /**
+   * True when the value is read once at import or lane start, so a saved value
+   * waits for the next container restart. Marked so the page can say so instead
+   * of letting a keeper believe it took effect.
+   */
+  restart?: boolean;
 };
 
 export type SettingGroup = {
@@ -60,6 +66,8 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_MUSIC_ASSISTANT_TOKEN', label: 'Music Assistant token', kind: 'text', help: 'A long-lived token from Music Assistant.' },
       { key: 'BURROW_MUSIC_ASSISTANT_ENTRY', label: 'Config entry', kind: 'text', help: 'Usually default.' },
       { key: 'BURROW_MUSIC_ASSISTANT_PROVIDER', label: 'Provider', kind: 'text', help: 'Usually spotify.' },
+      { key: 'BURROW_MUSIC_SPEAKERS', label: 'Room speakers', kind: 'text', help: 'Optional JSON map of room to player, e.g. {"Kitchen":"media_player.kitchen"}. Left blank, the house uses its built-in speaker list.' },
+      { key: 'BURROW_SONOS_INDEPENDENT_VERIFIED', label: 'Independent Sonos resolver', kind: 'text', help: 'Set to 1 only if your Music Assistant resolves Sonos on its own; otherwise leave blank.' },
     ],
   },
   {
@@ -69,6 +77,9 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     fields: [
       { key: 'BURROW_IMMICH_URL', label: 'Immich URL', kind: 'url', help: 'For example http://immich.local:2283' },
       { key: 'BURROW_IMMICH_KEY', label: 'Immich API key', kind: 'text', help: 'Immich → Account settings → API keys.' },
+      { key: 'BURROW_PENSIEVE_CACHE_MB', label: 'Photo cache size (MB)', kind: 'text', help: 'How much of the photo library is kept on disk. Default 2048.' },
+      { key: 'BURROW_PENSIEVE_POLL_MS', label: 'Photo refresh interval (ms)', kind: 'text', help: 'Milliseconds between library refreshes. Default 900000 (15 minutes), floored at 300000.', restart: true },
+      { key: 'BURROW_FFMPEG', label: 'ffmpeg path', kind: 'text', help: 'Only needed for Live Photo motion when you mount your own ffmpeg, e.g. /usr/bin/ffmpeg. The shipped image already has one.' },
     ],
   },
   {
@@ -84,6 +95,13 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_CAL_WORK_CALENDAR_ID', label: 'Work calendar id', kind: 'text', help: 'Defaults to primary.' },
       { key: 'BURROW_CAL_WORK_PERSON', label: 'Work feed person', kind: 'text', help: 'Whose events these are, e.g. alex.' },
       { key: 'BURROW_CAL_WORK_LABEL', label: 'Work feed label', kind: 'text', help: 'What the wall calls it, e.g. Dad.' },
+      { key: 'BURROW_CAL_POLL_MS', label: 'Poll interval (ms)', kind: 'text', help: 'Milliseconds between calendar polls, floored at the module minimum. Saving restarts the mirroring lane, so this takes effect now.' },
+      { key: 'BURROW_CAL_WALL_ACCOUNT', label: 'Wall sign-in account', kind: 'text', help: 'Optional Google account the wall uses when it writes an event. Leave blank to write from the family feed.' },
+      { key: 'BURROW_CAL_WALL_CLIENT_ID', label: 'Wall OAuth client id', kind: 'text', help: 'Only for a separate wall account.' },
+      { key: 'BURROW_CAL_WALL_CLIENT_SECRET', label: 'Wall OAuth client secret', kind: 'text', help: 'Only for a separate wall account.' },
+      { key: 'BURROW_CAL_WALL_REFRESH_TOKEN', label: 'Wall feed refresh token', kind: 'text', help: 'Only for a separate wall account.' },
+      { key: 'BURROW_CAL_FAMILY_CLIENT_ID', label: 'Family feed OAuth client id', kind: 'text', help: 'Optional per-feed client; falls back to the shared one above.' },
+      { key: 'BURROW_CAL_FAMILY_CLIENT_SECRET', label: 'Family feed OAuth client secret', kind: 'text', help: 'Optional per-feed client; falls back to the shared one above.' },
     ],
   },
   {
@@ -96,6 +114,10 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_ASSISTANT_KEY', label: 'Chat key', kind: 'text', help: 'Optional; a local stack needs none.' },
       { key: 'BURROW_ASSISTANT_MODEL', label: 'Model', kind: 'text', help: 'For example qwen2.5:3b' },
       { key: 'BURROW_ASSISTANT_VOICE', label: 'Voice', kind: 'text', help: 'Only used when a speech endpoint is configured.' },
+      { key: 'BURROW_ASSISTANT_STT_URL', label: 'Speech-to-text endpoint', kind: 'url', help: 'An OpenAI-compatible /audio/transcriptions base, e.g. http://whisper.local:8000/v1. Without it the door is typed-only.' },
+      { key: 'BURROW_ASSISTANT_STT_MODEL', label: 'Speech-to-text model', kind: 'text', help: 'Default Systran/faster-whisper-base.' },
+      { key: 'BURROW_ASSISTANT_TTS_URL', label: 'Text-to-speech endpoint', kind: 'url', help: 'Optional OpenAI-compatible /audio/speech base, e.g. a local Piper server. Blank means the house answers in text only.' },
+      { key: 'BURROW_ASSISTANT_TTS_MODEL', label: 'Text-to-speech model', kind: 'text', help: 'Default tts-1.' },
     ],
   },
   {
@@ -104,6 +126,64 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     note: 'One text entity whose own automation speaks what is written to it — how "say dinner" reaches your speakers.',
     fields: [
       { key: 'BURROW_ANNOUNCE_ENTITY', label: 'Announcement entity', kind: 'text', help: 'For example text.kitchen_speaker' },
+    ],
+  },
+  {
+    id: 'homeassistant',
+    title: 'Home Assistant (the original transport)',
+    note: 'Still supported and unchanged. Set this or openHAB; when both are filled in openHAB is used, so clear these to go back. The old BURROW_HA_URL and BURROW_HA_TOKEN names are still read.',
+    fields: [
+      { key: 'BURROW_HASS_URL', label: 'Home Assistant URL', kind: 'url', help: 'For example http://homeassistant.local:8123' },
+      { key: 'BURROW_HASS_TOKEN', label: 'Home Assistant token', kind: 'text', help: 'Profile → Security → Long-lived access tokens.' },
+      { key: 'BURROW_WEATHER_ENTITY', label: 'Weather entity', kind: 'text', help: 'The weather entity for the map header, default weather.forecast_home. With openHAB, naming the item overrides above is usually enough.' },
+    ],
+  },
+  {
+    id: 'rooms',
+    title: 'Rooms, dinner and timers',
+    note: 'The entity or script names the rooms module calls. Only set what your house actually has; a blank field leaves that control hidden.',
+    fields: [
+      { key: 'BURROW_DINNER_SCRIPT', label: 'Dinner script', kind: 'text', help: 'For example script.start_dinner_music' },
+      { key: 'BURROW_OWL_SOUND_SCRIPT', label: 'Owlery sound script', kind: 'text', help: 'Played when a letter arrives.' },
+      { key: 'BURROW_ZONE_MODE_SCRIPT', label: 'Chore zone mode script', kind: 'text', help: 'Called whenever a zone mode changes.' },
+      { key: 'BURROW_ZONE_MODE_LOCK', label: 'Lock zone modes', kind: 'text', help: 'Set to 1, on, true or yes to stop the wall changing zone modes without you.' },
+      { key: 'BURROW_ZONE_TIMER_RULE', label: 'openHAB timer rule', kind: 'text', help: 'The openHAB rule name that starts timers. openHAB only.' },
+      { key: 'BURROW_WALL_SATELLITE', label: 'Wall satellite', kind: 'text', help: 'Which media player the wall asks for timers and announcements.' },
+    ],
+  },
+  {
+    id: 'ai',
+    title: 'AI keys (optional)',
+    note: 'Nothing here is needed for the wall. These keys light up the Remembrall’s optional questions and generated images; the shared OpenAI key is also the Ask door’s last fallback when no endpoint is set above.',
+    fields: [
+      { key: 'BURROW_OPENAI_KEY', label: 'OpenAI key', kind: 'text', help: 'Also used for image generation and as the Ask fallback.' },
+      { key: 'BURROW_ANTHROPIC_KEY', label: 'Anthropic key', kind: 'text', help: 'For the Remembrall’s Daily Bread questions.' },
+      { key: 'BURROW_GEMINI_KEY', label: 'Gemini key', kind: 'text', help: 'For image generation.' },
+    ],
+  },
+  {
+    id: 'remembrall',
+    title: 'Remembrall pacing',
+    note: 'How much review and new material a person is offered in a day. These are read when the server starts, so a saved value waits for a restart.',
+    fields: [
+      { key: 'BURROW_NEW_PER_DAY', label: 'New flashcards a day', kind: 'text', help: 'Default 12.', restart: true },
+      { key: 'BURROW_NEW_VERSES', label: 'New verses a day', kind: 'text', help: 'Default 3.', restart: true },
+      { key: 'BURROW_MAX_REVIEWS', label: 'Maximum reviews a day', kind: 'text', help: 'Default 60.', restart: true },
+    ],
+  },
+  {
+    id: 'server',
+    title: 'Server and house',
+    note: 'Branding, timezone and the two network gates. Most of these apply on the next request; the two marked for restart are read as the server starts.',
+    fields: [
+      { key: 'BURROW_HOUSE_NAME', label: 'House name', kind: 'text', help: 'Shown in the header, default The Burrow.' },
+      { key: 'BURROW_DAILY_TITLE', label: 'Daily page title', kind: 'text', help: 'Default The Daily Burrow.' },
+      { key: 'BURROW_COIN_NAME', label: 'Coin name', kind: 'text', help: 'Default Burrow Koin.' },
+      { key: 'BURROW_TZ', label: 'Timezone', kind: 'text', help: 'An IANA name, e.g. America/Chicago. Used by the calendar and date arithmetic.' },
+      { key: 'BURROW_DEMO_MODE', label: 'Demo mode', kind: 'text', help: 'Set to off to stop the sample data. Blank leaves the default on when an integration is unconfigured.' },
+      { key: 'BURROW_WALL_NETS', label: 'Wall networks', kind: 'text', help: 'Which addresses may write from the wall: loopback, private, or a list of CIDRs. Default 127.0.0.1,::1,private.' },
+      { key: 'BURROW_ALLOWED_HOSTS', label: 'Allowed host names', kind: 'text', help: 'Optional comma-separated Host allowlist for the whole app. Blank accepts any host.' },
+      { key: 'BURROW_TRUST_PROXY', label: 'Trust reverse-proxy headers', kind: 'text', help: 'Set to 1 only behind a proxy you control: it makes forwarded client addresses and secure cookies trusted. Read at startup.', restart: true },
     ],
   },
 ];
@@ -174,6 +254,8 @@ export type IntegrationFieldStatus = {
   help: string;
   kind: SettingKind;
   secret: boolean;
+  /** True when saving this value takes effect only after a restart. */
+  restart: boolean;
   /** Never carries a secret. Null when unset or when the value is a secret. */
   value: string | null;
   set: boolean;
@@ -209,6 +291,7 @@ export function integrationStatus(db: DB, env: Env = process.env): IntegrationsS
           help: field.help,
           kind: field.kind,
           secret,
+          restart: field.restart === true,
           value: secret || source === 'unset' ? null : source === 'ui' ? saved! : fromEnv,
           set: source !== 'unset',
           source,
