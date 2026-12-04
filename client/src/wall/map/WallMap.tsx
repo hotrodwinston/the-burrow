@@ -19,7 +19,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { MapDevice, MapPanelBlock, MapSpell, MapSpellVerb } from '../../api.ts';
+import type { IntegrationHealth, MapDevice, MapPanelBlock, MapSpell, MapSpellVerb } from '../../api.ts';
+import { WallHealthChip } from '../home/health.tsx';
 import { mapSpellVerb } from '../../screens/Map.tsx';
 import { WALL_MAP_DRAW_MS, WALL_MAP_WIPE_MS, WALL_MAP_WORDS, type WallMapInk } from './contract.ts';
 import { WallMapFloor } from './WallMapFloor.tsx';
@@ -123,6 +124,8 @@ export type WallMapProps = {
   lostLine: string;
   refusalLine: string;
   cast?: WallMapCast | null;
+  /** Sample or disconnected house: the sheet's header says so. */
+  health?: IntegrationHealth;
 };
 
 /** The card's box: centred over the floors, always inside the sheet. */
@@ -207,7 +210,7 @@ function CastMoment({ cast }: { cast: WallMapCast }) {
 }
 
 export function WallMap(props: WallMapProps) {
-  const { state, busy, ink, round, onReplay, spellBusy, onCast, card, cardPlace, lostLine, refusalLine } = props;
+  const { state, busy, ink, round, onReplay, spellBusy, onCast, card, cardPlace, lostLine, refusalLine, health } = props;
   const fit = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useLayoutEffect(() => {
@@ -244,6 +247,7 @@ export function WallMap(props: WallMapProps) {
           </div>
           <div className="wall-map-head-meta">
             <p>{WALL_MAP_WORDS.cartoucheSub}</p>
+            <WallHealthChip health={health} what="house" />
             <button type="button" className="wall-map-replay" data-wall-map-replay="" onClick={onReplay}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" /></svg>
               Refresh

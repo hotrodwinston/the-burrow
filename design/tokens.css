@@ -165,7 +165,7 @@
   /* accents */
   --accent:     #2f6fed;   /* indigo-blue — actions, counts, CTA */
   --accent-ink: #1d4ed8;   /* accent TEXT on white, including surface-3 */
-  --accent-2:   #0f9d8f;   /* teal — secondary */
+  --accent-2:   #0f766e;   /* teal — secondary; dark enough for a white label and for text on white */
   --gold:       #94a3b8;   /* decorative keyline, now a quiet slate */
   --gold-ink:   #475569;   /* readable slate on the deepest surface */
   --disabled-bg: #e6eaf1;
@@ -183,7 +183,7 @@
   --on-cal-today:  #1d4ed8;
 
   --glow:       rgba(47,111,237,.08);
-  --glow-2:     rgba(15,157,143,.06);
+  --glow-2:     rgba(15,118,110,.06);
   /* The page behind a pop-up: a neutral dark scrim. */
   --backdrop:   rgba(15,23,42,.48);
   --shadow:     0 1px 2px rgba(15,23,42,.06), 0 2px 8px rgba(15,23,42,.08);

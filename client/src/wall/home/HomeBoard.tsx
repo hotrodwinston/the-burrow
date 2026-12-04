@@ -8,6 +8,7 @@ import { TasksCard } from './TasksCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
 import { VerseCard } from './VerseCard.tsx';
 import { Dock } from './Dock.tsx';
+import { PinnedActions, pinnedSpells } from './pinned.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
 import { NoteSlip } from '../note/NoteSlip.tsx';
 import { DinnerLine } from '../dinner/DinnerLine.tsx';
@@ -62,16 +63,19 @@ export function HomeBoard({
   const turn = usePensieveTurn(wallSlides(blocks?.pensieve).length);
   const day = houseDay(now);
   const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
+  // The short row of household scenes, only while the house has a castable one.
+  const pinned = pinnedSpells(blocks?.map?.spells);
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
       <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} />
-      <TodayCard calendar={blocks?.calendar} now={now} />
+      <TodayCard calendar={blocks?.calendar} now={now} health={panel?.health?.calendar} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
-      <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
+      <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} health={panel?.health?.music} />
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
-      <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
+      {pinned.length > 0 ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} /></div> : null}
+      <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} />
       <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
       <Dock onDoor={onDoor} pat={pat} ask={panel?.assistant?.configured === true} />
     </div>

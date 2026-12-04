@@ -231,7 +231,10 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
       expect(app.db.query<{ n: number }, [string]>(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column}=?`).get(guest.id)!.n, `${module}: ${table}.${column}`).toBeGreaterThan(0);
     }
 
-    const routes = [...CORE_ROUTES, ...ADMIN_ROUTES, ...moduleRoutes(), ...panelRoutes()].filter((route) => route.method === 'GET');
+    // Streaming routes (the wall's event feed) never end, so this walk reads
+    // their headers nowhere and awaits no body from them.
+    const routes = [...CORE_ROUTES, ...ADMIN_ROUTES, ...moduleRoutes(), ...panelRoutes()]
+      .filter((route) => route.method === 'GET' && !route.stream);
     const paths = new Set(routes.map((route) => route.path));
     for (const [path, reason] of Object.entries(exemptions)) {
       expect(paths.has(path.split('?')[0]!), `stale exemption: ${path}`).toBe(true);

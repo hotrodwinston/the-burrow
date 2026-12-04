@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, type MapPanelBlock, type WallMusicList } from '../../api.ts';
+import { api, type IntegrationHealth, type MapPanelBlock, type WallMusicList } from '../../api.ts';
+import { WallHealthChip } from './health.tsx';
 import { musicCard } from './music.ts';
 import { wallKeepRoom, wallMusicChips, wallNowPlaying, wallPlayRooms } from './music-live.ts';
 import { useWallMusic, type WallMusic } from './useWallMusic.ts';
@@ -25,6 +26,7 @@ export function MusicCard({
   problem,
   onMedia,
   music,
+  health,
 }: {
   map: MapPanelBlock | null | undefined;
   busy: boolean;
@@ -32,6 +34,8 @@ export function MusicCard({
   onMedia: (entityId: string, action: 'play' | 'pause') => void;
   /** A test hands in the speakers as read; the wall reads them itself. */
   music?: WallMusic;
+  /** Sample or disconnected music: the card says so, top right. */
+  health?: IntegrationHealth;
 }) {
   // The player this card showed last: after Pause the card stays on the speaker it paused (music.ts).
   const [last, setLast] = useState<string | null>(null);
@@ -51,7 +55,7 @@ export function MusicCard({
   if (!live.state) {
     return (
       <section className="wall-card wall-music" data-wall-card="music" data-playing={view.kind === 'player' && view.state === 'playing' ? 'true' : 'false'} aria-label="Music">
-        <h2 className="wall-label">Music {view.kind === 'player' ? <em>{view.rooms} · {view.state === 'playing' ? 'Playing' : 'Paused'}</em> : null}</h2>
+        <h2 className="wall-label">Music <WallHealthChip health={health} what="music" /> {view.kind === 'player' ? <em>{view.rooms} · {view.state === 'playing' ? 'Playing' : 'Paused'}</em> : null}</h2>
         {view.kind === 'unknown' ? (
           <div className="wall-np wall-np-idle">
             <div className="wall-disc" aria-hidden="true" />
@@ -102,7 +106,7 @@ export function MusicCard({
   return (
     <>
       <section className="wall-card wall-music" data-wall-card="music" data-music="live" data-playing={np?.state === 'playing' ? 'true' : 'false'} aria-label="Music">
-        <h2 className="wall-label">Music {np ? <em>{np.rooms} · {np.state === 'playing' ? 'Playing' : 'Paused'}</em> : null}</h2>
+        <h2 className="wall-label">Music <WallHealthChip health={health} what="music" /> {np ? <em>{np.rooms} · {np.state === 'playing' ? 'Playing' : 'Paused'}</em> : null}</h2>
         {np ? (
           <div className="wall-np">
             <div className="wall-disc" aria-hidden="true" />

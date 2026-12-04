@@ -1,0 +1,54 @@
+/* ============================================================
+   THE PINNED QUICK ACTIONS
+   The household's first few scenes, scripts and automations on the
+   front page (the map module's spells, cast through the wall's own
+   route). The strip is a place on the stage: 536 by 64 at 1340/460,
+   between the photo and This week. The photo gives up 84 px of height
+   so the strip has its own box and moves nothing else.
+   Tokens only; nothing here transitions a colour; no word is under 20 px
+   and every button is a 64 px target.
+   ============================================================ */
+
+.wall-home > .wall-place[data-place="pinned"] {
+  position: absolute; left: 1340px; top: 460px; width: 536px; height: 64px;
+  display: flex; align-items: stretch;
+}
+
+.wall-pinned {
+  display: flex; gap: 8px; width: 100%; min-width: 0;
+}
+
+.wall-pinned-action {
+  flex: 1 1 0; min-width: 0; height: 64px; margin: 0; padding: 0 12px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink);
+  font-family: var(--wall-serif); font-size: 20px; font-weight: 600; line-height: 1.1;
+  cursor: pointer; touch-action: manipulation; white-space: nowrap; overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.wall-pinned-action:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.wall-pinned-glyph {
+  flex: none; font-size: 24px; line-height: 1;
+}
+
+.wall-pinned-words {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* While the house is being asked, the button says so and takes no second tap. */
+.wall-pinned-busy { color: var(--ink-2); cursor: progress; }
+
+/* The house took it: the word changes, the border says it too. */
+.wall-pinned-sent { border-color: var(--accent); color: var(--ink); }
+
+/* It would not answer: still a button, still his name when it recovers. */
+.wall-pinned-refused { border-color: var(--crimson); color: var(--ink); }
+
+/* A refusal's sentence for whoever is listening; it never takes layout space. */
+.wall-pinned-say {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -324,7 +324,9 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-tasks-foot { line-height: 1.2; }
 
 /* ---------- photo ---------- */
-.wall-photo { left: 1340px; top: 152px; width: 536px; height: 380px; padding: 14px; transform: rotate(1.1deg); }
+/* 84 px shorter than the approved board: the pinned quick actions have their
+   own 64 px strip between the photo and This week (pinned.css, PINNED_ACTIONS). */
+.wall-photo { left: 1340px; top: 152px; width: 536px; height: 296px; padding: 14px; transform: rotate(1.1deg); }
 .wall-photo::before { display: none; }
 .wall-pic {
   position: absolute; inset: 14px 14px 74px; overflow: hidden; border-radius: 3px;

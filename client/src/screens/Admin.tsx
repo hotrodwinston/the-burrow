@@ -32,8 +32,9 @@ import { GuidedSettings } from '../GuidedSettings.tsx';
 import { KeeperMapArea } from './KeeperMap.tsx';
 import { TasksKeeperArea } from './TasksKeeper.tsx';
 import { MusicKeeperArea } from './Music.tsx';
+import { HouseDoctorArea } from './HouseDoctor.tsx';
 
-type AdminView = 'people' | 'memory' | 'map' | 'tasks' | 'stats' | 'history' | 'keys' | 'music';
+type AdminView = 'people' | 'memory' | 'map' | 'house' | 'tasks' | 'stats' | 'history' | 'keys' | 'music';
 type PersonForm = {
   name: string;
   username: string;
@@ -59,6 +60,7 @@ const AREAS: { id: AdminView; label: string; note: string }[] = [
   { id: 'people', label: 'People & secrets', note: 'who lives here' },
   { id: 'memory', label: 'The Remembrall', note: 'schedules & shelves' },
   { id: 'map', label: 'The Map', note: 'rooms & live marks' },
+  { id: 'house', label: 'The house', note: 'openHAB wiring' },
   { id: 'music', label: 'Music', note: 'home speakers' },
   { id: 'tasks', label: 'Tasks', note: 'family lists and habits' },
   { id: 'stats', label: 'Family activity', note: 'counts & recent work' },
@@ -370,6 +372,7 @@ export function Admin({ remembrall }: { remembrall?: Person['remembrall'] } = {}
         <div hidden={view !== 'people'}><PeopleArea /></div>
         <div hidden={view !== 'memory'}>{remembrall === 'decks' ? <RemembrallMoved /> : <RemembrallArea />}</div>
         <div hidden={view !== 'map'}><KeeperMapArea /></div>
+        <div hidden={view !== 'house'}><HouseDoctorArea /></div>
         <div hidden={view !== 'music'}><MusicKeeperArea /></div>
         <div hidden={view !== 'tasks'}><TasksKeeperArea /></div>
         <div hidden={view !== 'stats'}><ActivityStatsArea /></div>

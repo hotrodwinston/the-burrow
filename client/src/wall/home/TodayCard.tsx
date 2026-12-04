@@ -1,5 +1,6 @@
 import { useContext, useLayoutEffect, useRef } from 'react';
-import type { CalendarDayView } from '../../api.ts';
+import type { CalendarDayView, IntegrationHealth } from '../../api.ts';
+import { WallHealthChip } from './health.tsx';
 import { todayCard, TODAY_BUDGET, TODAY_ROW_PX } from './today.ts';
 import { TODAY_BUDGET_WITH_DINNER, TODAY_ROW_PX_WITH_PEOPLE, WallPlacesShown, type WallPlaceId } from './places.ts';
 import { EventPeople } from '../people/EventPeople.tsx';
@@ -58,11 +59,13 @@ function splitNotice(line: string): [string, string | null] {
  * the board; the card leaves it the room only on a day the board draws it).
  * While their lanes are off neither is drawn and the card is as it was.
  */
-export function TodayCard({ calendar, now, places: named }: {
+export function TodayCard({ calendar, now, places: named, health }: {
   calendar: CalendarDayView | null | undefined;
   now: Date;
   /** The places drawn: the home board's for today (WallPlacesShown), unless a test names them. */
   places?: readonly WallPlaceId[];
+  /** Sample or disconnected calendar: the card says so, top right. */
+  health?: IntegrationHealth;
 }) {
   const ref = useRef<HTMLElement>(null);
   const shown = useContext(WallPlacesShown);
@@ -75,7 +78,7 @@ export function TodayCard({ calendar, now, places: named }: {
   useTitleFit(ref, card ? card.rows.map((row) => `${row.id}:${row.kind}:${row.flag ?? ''}:${row.title}`).join('|') : '');
   return (
     <section ref={ref} className="wall-card wall-today" data-wall-card="today" aria-label="Today">
-      <h2 className="wall-label">Today {card?.count ? <em>{card.count}</em> : null}</h2>
+      <h2 className="wall-label">Today <WallHealthChip health={health} what="calendar" /> {card?.count ? <em>{card.count}</em> : null}</h2>
       {!card ? <p className="wall-today-empty">The calendar is not on the wall</p> : (
         <>
           {card.rows.map((row) => (

@@ -1,0 +1,50 @@
+/* The wall's honesty chip: sample data, or a provider that is not connected. */
+.wall-health {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: var(--wall-serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wall-health-off {
+  border-style: solid;
+}
+
+/*
+ * In a label row the chip sits beside the words, and the card's own count or
+ * state keeps the right edge (Today, Music). Without this the chip would sit on
+ * top of the photo or the play controls.
+ */
+.wall-today .wall-label,
+.wall-music .wall-label {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.wall-today .wall-label > em,
+.wall-music .wall-label > em {
+  margin-left: auto;
+}
+
+/* The photo card has no label row: the chip goes top right, over its frame. */
+.wall-photo > .wall-health {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+}
+
+/* In the Rooms sheet's header it joins the meta lines. */
+.wall-map-head-meta > .wall-health {
+  margin: 4px 0;
+}

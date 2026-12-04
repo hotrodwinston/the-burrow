@@ -486,6 +486,20 @@ export class HomeAssistantClient {
    * girls checking their last zone together); a refused cue would be a silent
    * house, not a protected one.
    */
+  /**
+   * Say one sentence on the household's announcement target: a `text.*` entity
+   * whose own automation speaks it. Only text entities are accepted.
+   */
+  async announce(entityId: string, text: string): Promise<void> {
+    if (!entityId.startsWith('text.')) throw new Error('the announcement target must be a text entity');
+    const response = await this.request('/api/services/text/set_value', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ entity_id: entityId, value: text }),
+    });
+    if (!response.ok) throw new Error('the house did not answer');
+  }
+
   async runScript(entityId: string, variables: Record<string, string>, signal?: AbortSignal): Promise<HACommandResult> {
     const names = Object.keys(variables);
     if (!/^script\.[a-z0-9_]+$/.test(entityId)

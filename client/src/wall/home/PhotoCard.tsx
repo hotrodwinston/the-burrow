@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { PensievePanelBlock } from '../../api.ts';
+import type { IntegrationHealth, PensievePanelBlock } from '../../api.ts';
+import { WallHealthChip } from './health.tsx';
 import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting, withFailure, type PhotoFailures, type PhotoView } from './photo.ts';
 
 /**
@@ -12,11 +13,13 @@ import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting,
  * memories viewer on that photo (run ISA burrow-wall-memories, ISC-1). The
  * fallback is not a control and opens nothing (ISC-4).
  */
-export function PhotoCard({ block, index, onOpen }: {
+export function PhotoCard({ block, index, onOpen, health }: {
   block: PensievePanelBlock | null | undefined;
   index: number;
   /** Open the memories viewer on the photo at this address. */
   onOpen?: (src: string) => void;
+  /** Sample or disconnected photos: the card says so, top right. */
+  health?: IntegrationHealth;
 }) {
   // Each failed photo with its own retry deadline (photo.ts): one failing never moves another's.
   const [failures, setFailures] = useState<PhotoFailures>(NO_PHOTO_FAILURES);
@@ -41,6 +44,7 @@ export function PhotoCard({ block, index, onOpen }: {
   };
   return (
     <section className="wall-card wall-photo" data-wall-card="photo" aria-label="A family photo">
+      <WallHealthChip health={health} what="photos" />
       {showing ? (
         // One photo per address: a new address is a new image, which has not loaded yet.
         <Photo key={view.src} view={view} onOpen={onOpen} onError={() => failed(view.src)} />

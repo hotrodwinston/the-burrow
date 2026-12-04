@@ -15,6 +15,7 @@ import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView, type Wall
 import { HomeBoard } from './home/HomeBoard.tsx';
 import { CLOCK_TICK_MS, houseDay, houseLostLine } from './home/header.ts';
 import { createPanelReader, todaysPanel } from './home/reader.ts';
+import { startWallLive } from './home/live.ts';
 import { buildMark, createFreshWatch, documentBuildMark, FRESH_REQUEST_MS, type FreshReloaded } from './home/fresh.ts';
 import { WallViewHost, useWallAutoView } from './views/WallViewHost.tsx';
 import { PatButton, PatLayer, PatProvider, usePat, usePatNow } from './pat/Pat.tsx';
@@ -206,6 +207,12 @@ function WallStage() {
     void reader.read();
     return reader.start((run, ms) => window.setTimeout(run, ms), (id) => window.clearTimeout(id));
   }, [reader]);
+
+  // The house pushes item changes (openHAB's /rest/events, carried by
+  // /api/panel/events): read the panel now instead of waiting up to 45 s for
+  // the tick. Debounced and reconnecting in live.ts; a quiet house changes
+  // nothing, and the tick still runs.
+  useEffect(() => startWallLive(() => { void reader.read(); }), [reader]);
 
   // When Pat's turn ends the house may hold something she just did (an event, a
   // dinner, a countdown): read the panel at once rather than at the next poll

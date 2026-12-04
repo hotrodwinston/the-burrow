@@ -380,7 +380,7 @@ if (scenario === 'house') {
   kept.onEarlierCopy((copy) => lines.push({ at: at(), why: copy?.why ?? null }));
   warmVisit('/grocery', [() => api.groceryState()], [() => api.groceryState(), () => api.mapState()]);
   await wait(2000);
-  result = { lines, log, commitAt: first('commit /grocery'), operableAt: lastAt('operable'), inertAtEnd: node.inert };
+  result = { lines, log, commitAt: first('commit /grocery'), operableAt: lastAt('operable'), observedAt: at(), inertAtEnd: node.inert };
 } else if (scenario === 'warm-exits') {
   // fix4: every way out of the confirmation other than the answer leaves the page operable, with nothing left over.
   const ways: Record<string, { inertBefore: boolean; inertAfter: boolean; inertLater: boolean }> = {};
@@ -464,7 +464,7 @@ if (scenario === 'house') {
   const { v, handed } = warmVisit('/grocery', [() => api.groceryState()], [() => api.groceryState(), () => api.videoFeed()]);
   const atCommit = { warm: kept.visitWarm(v), held: held(), inert: node.inert };
   const samples = await sample(900);
-  result = { handed, atCommit, samples, log, commitAt: first('commit /grocery'), unheldAt: first('-data-settling'),
+  result = { handed, atCommit, samples, log, commitAt: first('commit /grocery'), unheldAt: first('-data-settling'), answerAt: first('answer /api/m/grocery/state'),
     operableAt: first('operable'), renderedAt: log.filter((e) => e.what === 'rendered').map((e) => e.at) };
 } else if (scenario === 'warm-back' || scenario === 'warm-back-slow-render') {
   // fix4: a warm Back whose page is too short for its spot is held until its reads settle (as at 34b149de); when the

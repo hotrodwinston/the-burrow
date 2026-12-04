@@ -37,6 +37,9 @@ import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
 import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
 import { askAudio, askText, assistantStatus, MAX_AUDIO_BYTES } from './assistant.ts';
+import { announce, announceStatus } from './announce.ts';
+import { panelHealth } from './health.ts';
+import { wallEventStream } from './wall-live.ts';
 
 /**
  * EVERY module that can put a media id in its own tables, and its verdict on
@@ -380,7 +383,37 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     // The wall draws the Ask door only while this says it exists; a household
     // that switched the assistant off (or never set one up) sees three doors,
     // not a tile that opens nothing.
-    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), assistant: assistantStatus(), blocks });
+    return json({
+      today: today.toISOString(),
+      tz: houseTimeZone(),
+      season,
+      branding: readBranding(),
+      assistant: assistantStatus(),
+      health: panelHealth(db),
+      blocks,
+    });
+  }
+
+  // The wall's live ears: openHAB item changes pushed as Server-Sent Events, so
+  // a light switched elsewhere shows at once instead of at the 45 s tick. GET
+  // only, no body; the panel's proxy-header 404 above already applies.
+  if (path === '/api/panel/events' && req.method === 'GET') {
+    return wallEventStream(req);
+  }
+
+  // The house announcement: one sentence, spoken by whatever the household's
+  // own automation already does with the nominated text entity. Said only from
+  // the house's own networks, and only while a target is configured.
+  if (path === '/api/panel/announce' && req.method === 'GET') {
+    if (!announceStatus().configured) throw notFound();
+    return json(announceStatus());
+  }
+
+  if (path === '/api/panel/announce' && req.method === 'POST') {
+    if (!announceStatus().configured) throw notFound();
+    if (!inNets(ip, process.env.BURROW_WALL_NETS)) throw forbidden('the house speaks only at the kitchen wall');
+    const said = await body<{ text?: unknown }>();
+    return json(await announce(said?.text));
   }
 
   // The wall's Ask door (the online replacement for the local voice satellite).

@@ -70,7 +70,7 @@
   position: absolute; left: 1342px; top: 182px; width: 228px; height: 270px;
   overflow-clip-margin: 24px;
 }
-.wall[data-places~="note"] .wall-photo { left: 1584px; top: 156px; width: 292px; height: 376px; }
+.wall[data-places~="note"] .wall-photo { left: 1584px; top: 156px; width: 292px; height: 296px; }
 .wall[data-places~="note"] .wall-pic { inset: 14px 14px 88px; }
 .wall[data-places~="note"] .wall-cap { display: block; left: 18px; right: 14px; bottom: 14px; }
 .wall[data-places~="note"] .wall-cap b { display: block; line-height: 1.1; }

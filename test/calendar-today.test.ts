@@ -525,7 +525,7 @@ describe('The Calendar · today on the home screen, the pill, and the kitchen pa
 
     expect(panelSource.match(/<CalendarPanelSection\b/g) ?? []).toHaveLength(1);
     expect(panelSource).toContain('<CalendarPanelSection block={blocks.calendar} now={now} />');
-    expect(homeBoardSource).toContain('<TodayCard calendar={blocks?.calendar} now={now} />');
+    expect(homeBoardSource).toContain('<TodayCard calendar={blocks?.calendar} now={now} health={panel?.health?.calendar} />');
     // It refreshes on the panel's existing minute cadence, not a second timer:
     // the shell's reader is the only one that reads /api/panel.
     expect(readerSource).toContain('export const PANEL_POLL_MS = 45_000;');

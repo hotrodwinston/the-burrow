@@ -16,6 +16,16 @@ import type { ChristmasPanelBlock, ChristmasWidget, SeasonPayload } from '../../
 export type { TasksKeeperPayload, TasksFamilyPayload, TasksRecordPayload, SavedTask } from '../../server/modules/tasks/index.ts';
 import type { ZoneModeView, ZoneSettings, ZoneControlResponse } from '../../server/modules/tasks/index.ts';
 export type { ZoneModeView, ZoneSettings, ZoneControlResponse } from '../../server/modules/tasks/index.ts';
+/** Whether the wall's data is live, sample, or simply not connected (server/health.ts). */
+export type IntegrationMode = 'live' | 'demo' | 'off';
+export type IntegrationHealth = { mode: IntegrationMode; note?: string };
+export type PanelHealth = {
+  home: IntegrationHealth;
+  calendar: IntegrationHealth;
+  photos: IntegrationHealth;
+  music: IntegrationHealth;
+};
+
 export type AnkiStatus = {
   state: 'not_connected' | 'offline' | 'ok';
   url?: string;
@@ -3712,6 +3722,8 @@ export const api = {
       season?: SeasonPayload;
       /** The wall's Ask door is drawn only while the house has an assistant configured. */
       assistant?: { configured: boolean; voice: boolean };
+      /** Per-integration honesty: the wall says when a card is drawing sample data. */
+      health?: PanelHealth;
       branding?: HouseBranding;
       blocks: {
         christmas?: ChristmasPanelBlock;

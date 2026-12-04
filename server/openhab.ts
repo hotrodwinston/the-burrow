@@ -305,6 +305,8 @@ export class OpenHabClient {
   private lifecycle = 0;
   private stateEpoch = 0;
   private readonly entityEpochs = new Map<string, number>();
+  /** Listeners for item changes openHAB pushes (see onStateChange). */
+  private readonly listeners = new Set<(entityId: string) => void>();
 
   constructor(baseUrl: string, token: string, options: OpenHabOptions = {}) {
     const parsed = new URL(baseUrl);
@@ -340,6 +342,29 @@ export class OpenHabClient {
       throw error;
     }
     if (this.lifecycle === lifecycle && !this.stopped) this.connectEvents();
+  }
+
+  /**
+   * Listen for item state changes openHAB pushes over /rest/events. Returns the
+   * unsubscribe. The wall's live feed is the only caller: it turns these into
+   * "read the panel now" rather than patching values in place.
+   */
+  onStateChange(listener: (entityId: string) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** Tell every listener; one that throws (a closed wall) must not stop the rest. */
+  private emitStateChange(entityId: string): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(entityId);
+      } catch {
+        /* a closed wall stream is not openHAB's problem */
+      }
+    }
   }
 
   stop(): void {
@@ -524,6 +549,16 @@ export class OpenHabClient {
       if (opts?.desiredState ? confirmed.state === opts.desiredState : before === undefined || confirmed.state !== before.state) break;
     }
     return lastSeen ? { ok: true, state: lastSeen } : { ok: true };
+  }
+
+  /**
+   * Say one sentence on the household's announcement target. Only a `text.*`
+   * entity is accepted, so this can never command an arbitrary item; the item
+   * behind it is the household's own, mapped like every other entity.
+   */
+  async announce(entityId: string, text: string): Promise<void> {
+    if (!entityId.startsWith('text.')) throw new Error('the announcement target must be a text entity');
+    await this.command(itemFor(entityId, this.envItems()), text);
   }
 
   /**
@@ -763,6 +798,7 @@ export class OpenHabClient {
     if (entityId) {
       this.entityEpochs.set(entityId, ++this.stateEpoch);
       this.cache.set(entityId, stateFromItem(next, entityId, new Date(this.now()).toISOString()));
+      this.emitStateChange(entityId);
     }
   }
 

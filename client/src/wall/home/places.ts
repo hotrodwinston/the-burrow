@@ -128,13 +128,22 @@ export const WALL_CARDS = {
   today: { left: 44, top: 152, width: 700, height: 400 },
   music: { left: 44, top: 580, width: 700, height: 260 },
   tasks: { left: 772, top: 152, width: 540, height: 688 },
-  photo: { left: 1340, top: 152, width: 536, height: 380, rotate: 1.1 },
+  /** The photo, 84 px shorter so the pinned quick actions have their own box. */
+  photo: { left: 1340, top: 152, width: 536, height: 296, rotate: 1.1 },
   verse: { left: 1340, top: 560, width: 536, height: 280 },
   dock: { left: 44, top: 868, width: 1832, height: 172 },
 } as const satisfies Record<string, WallBox>;
 
 /** The photo card while the note is pinned beside it (the mockup's narrow, taller tilt). */
-export const PHOTO_BESIDE_NOTE: WallBox = { left: 1584, top: 156, width: 292, height: 376, rotate: 1.6 };
+export const PHOTO_BESIDE_NOTE: WallBox = { left: 1584, top: 156, width: 292, height: 296, rotate: 1.6 };
+
+/**
+ * The pinned quick actions: the household's first few scenes, scripts and
+ * automations on the front page (pinned.tsx). It sits between the photo and
+ * This week, and it exists only while the house has a castable spell, so on a
+ * house with none the board is exactly as it was.
+ */
+export const PINNED_ACTIONS: WallBox = { left: 1340, top: 460, width: 536, height: 64 };
 
 /** The Today card's room for rows with the dinner at its foot (TODAY_BUDGET less the dinner place). */
 export const TODAY_BUDGET_WITH_DINNER = TODAY_BUDGET - WALL_PLACES.dinner.height;

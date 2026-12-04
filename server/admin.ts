@@ -27,6 +27,7 @@ import {
   type UserPatch,
 } from './auth.ts';
 import { aiImageUsage } from './ai.ts';
+import { openHabDoctor } from './openhab-doctor.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { MODULES } from './modules/index.ts';
@@ -483,6 +484,11 @@ export async function handleAdmin(
       page: rawPage === null ? undefined : Number(rawPage),
       limit: rawLimit === null ? undefined : Number(rawLimit),
     });
+  }
+
+  // Read-only: which item names the wall will look for, and which openHAB lacks.
+  if (sub === '/house/openhab' && req.method === 'GET') {
+    return openHabDoctor(db);
   }
 
   if (sub === '/people' && req.method === 'GET') {

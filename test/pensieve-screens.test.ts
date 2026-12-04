@@ -237,7 +237,7 @@ describe('C30 the wall: one memory at a time, turning every 30 s (mockup A)', ()
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('<PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />');
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('usePensieveTurn(wallSlides(blocks.pensieve).length)');
     expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('usePensieveTurn(wallSlides(blocks?.pensieve).length)');
-    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />');
+    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} />');
     expect(source('client/src/wall/home/photo.ts')).toContain('export const PHOTO_TURN_MS = PENSIEVE_TURN_MS;');
   });
 

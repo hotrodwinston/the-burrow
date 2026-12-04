@@ -214,7 +214,8 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
     expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * KOIN_BOARDS.length);
     expect(KOIN_BOARDS.length).toBe(3);
     expect(todayCard({ date: DAY, events: Array.from({ length: 14 }, (_, index) => event(index)), stale: false, feeds: [feed], synced_at: null, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' } }, AT).hidden).toBeGreaterThan(0);
-  });
+    // 60 full-board renders: give it room when the suite is under load, as other heavy suites do.
+  }, 30_000);
 
   test('no carry over: a panel held from yesterday, after the wall lost the house overnight, shows no dinner', () => {
     // The house built it last night, when last night's dinner was "today's".

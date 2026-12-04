@@ -1,0 +1,138 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PINNED_ACTIONS, PHOTO_BESIDE_NOTE, WALL_CARDS } from '../client/src/wall/home/places.ts';
+import {
+  PINNED_MAX,
+  PinnedActions,
+  castPinned,
+  pinnedSpells,
+} from '../client/src/wall/home/pinned.tsx';
+import type { MapSpell } from '../client/src/api.ts';
+
+const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const css = source('client/src/wall/home/pinned.css');
+const wallCss = source('client/src/wall/wall.css');
+
+const spell = (id: number, entity: string, name: string, sort = id): MapSpell => ({
+  id,
+  entity_id: entity,
+  display_name: name,
+  glyph: '☾',
+  sort,
+  cast_by: 'all',
+  zone: null,
+});
+
+describe('the pinned row takes only what the wall can cast', () => {
+  test('no spells, no row', () => {
+    expect(pinnedSpells(undefined)).toEqual([]);
+    expect(pinnedSpells(null)).toEqual([]);
+    expect(pinnedSpells([])).toEqual([]);
+    expect(renderToStaticMarkup(createElement(PinnedActions, { spells: [] }))).toBe('');
+  });
+
+  test('scenes, scripts and automations are castable; a light is not a spell', () => {
+    const cast = pinnedSpells([
+      spell(1, 'scene.goodnight', 'Goodnight'),
+      spell(2, 'light.kitchen', 'Kitchen light'),
+      spell(3, 'script.all_off', 'All off'),
+      spell(4, 'automation.evening', 'Evening'),
+    ]);
+    expect(cast.map((entry) => entry.spell.entity_id)).toEqual([
+      'scene.goodnight',
+      'script.all_off',
+      'automation.evening',
+    ]);
+    expect(cast.map((entry) => entry.verb)).toEqual([
+      'scene.turn_on',
+      'script.turn_on',
+      'automation.trigger',
+    ]);
+  });
+
+  test('the house order is kept, and only the first four are pinned', () => {
+    const many = Array.from({ length: 7 }, (_, i) => spell(i + 1, `scene.s${i + 1}`, `Scene ${i + 1}`));
+    const cast = pinnedSpells(many);
+    expect(cast).toHaveLength(PINNED_MAX);
+    expect(cast.map((entry) => entry.spell.display_name)).toEqual(['Scene 1', 'Scene 2', 'Scene 3', 'Scene 4']);
+  });
+});
+
+describe('the pinned row draws four finger-sized buttons', () => {
+  const spells = [
+    spell(1, 'scene.goodnight', 'Goodnight'),
+    spell(2, 'scene.morning', 'Good morning'),
+    spell(3, 'script.all_off', 'All lights off'),
+    spell(4, 'script.dinner', 'Dinner ready'),
+  ];
+
+  test('one button per castable spell, with its name and the house route', () => {
+    const html = renderToStaticMarkup(createElement(PinnedActions, { spells }));
+    expect(html.match(/data-wall-pinned="/g)).toHaveLength(4);
+    for (const entry of spells) expect(html).toContain(`data-wall-pinned="${entry.entity_id}"`);
+    expect(html).toContain('Goodnight');
+    expect(html).toContain('Dinner ready');
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Quick actions"');
+  });
+
+  test('a spell outside the four does not appear', () => {
+    const five = [...spells, spell(5, 'scene.fifth', 'Fifth scene')];
+    const html = renderToStaticMarkup(createElement(PinnedActions, { spells: five }));
+    expect(html).not.toContain('Fifth scene');
+  });
+});
+
+describe('a cast says plainly what happened', () => {
+  test('the house taking it is success', async () => {
+    const calls: [string, string][] = [];
+    const outcome = await castPinned(spell(1, 'scene.goodnight', 'Goodnight'), 'scene.turn_on', async (entity, verb) => {
+      calls.push([entity, verb]);
+      return { ok: true };
+    });
+    expect(outcome).toEqual({ ok: true });
+    expect(calls).toEqual([['scene.goodnight', 'scene.turn_on']]);
+  });
+
+  test('a refusal keeps the house word and never throws', async () => {
+    const outcome = await castPinned(spell(1, 'scene.goodnight', 'Goodnight'), 'scene.turn_on', async () => {
+      throw new Error('the house did not take that');
+    });
+    expect(outcome).toEqual({ ok: false, said: 'the house did not take that' });
+  });
+});
+
+describe('the strip has its own box and moves nothing else', () => {
+  test('the strip is the place the board takes', () => {
+    expect(PINNED_ACTIONS).toEqual({ left: 1340, top: 460, width: 536, height: 64 });
+    expect(css).toContain(`left: ${PINNED_ACTIONS.left}px; top: ${PINNED_ACTIONS.top}px;`);
+    expect(css).toContain(`width: ${PINNED_ACTIONS.width}px; height: ${PINNED_ACTIONS.height}px;`);
+    expect(css).toMatch(/\.wall-home > \.wall-place\[data-place="pinned"\]/);
+  });
+
+  test('the photo gives up exactly the room the strip takes', () => {
+    expect(WALL_CARDS.photo.height).toBe(296);
+    expect(PHOTO_BESIDE_NOTE.height).toBe(296);
+    expect(wallCss).toMatch(/\.wall-photo \{[^}]*height: 296px/);
+    // The photo's bottom (and its 1.1deg tilt) still clears the strip's top.
+    expect(WALL_CARDS.photo.top + WALL_CARDS.photo.height).toBeLessThan(PINNED_ACTIONS.top);
+    expect(PHOTO_BESIDE_NOTE.top + PHOTO_BESIDE_NOTE.height).toBeLessThan(PINNED_ACTIONS.top);
+    // The strip clears This week.
+    expect(PINNED_ACTIONS.top + PINNED_ACTIONS.height).toBeLessThan(WALL_CARDS.verse.top);
+  });
+
+  test('tokens only, no transitioned colour, and a 64 px target with 20 px words', () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/transition:[^;]*background/);
+    expect(css).toMatch(/\.wall-pinned-action \{[^}]*height: 64px/);
+    expect(css).toMatch(/\.wall-pinned-action \{[^}]*font-size: 20px/);
+  });
+
+  test('the board actually draws the row', () => {
+    const board = source('client/src/wall/home/HomeBoard.tsx');
+    expect(board).toContain('PinnedActions');
+    expect(board).toContain('data-place="pinned"');
+  });
+});

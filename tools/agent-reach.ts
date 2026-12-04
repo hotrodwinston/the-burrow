@@ -119,6 +119,8 @@ export type RouteProbe = {
   klass: RouteClass;
   /** Why a non-token route is not probed. Empty for `token` rows. */
   note?: string;
+  /** A stream that never ends: a probe may read headers, never the whole body. */
+  stream?: true;
 };
 
 /**
@@ -185,6 +187,16 @@ export function panelRoutes(): RouteProbe[] {
     {
       group: 'core',
       method: 'GET',
+      path: '/api/panel/events',
+      admin: false,
+      scope: '—',
+      klass: 'panel' as const,
+      note: 'no login, LAN only, not a token route (Server-Sent Events)',
+      stream: true,
+    },
+    {
+      group: 'core',
+      method: 'GET',
       path: '/api/panel/assistant',
       admin: false,
       scope: '—',
@@ -195,6 +207,24 @@ export function panelRoutes(): RouteProbe[] {
       group: 'core',
       method: 'POST',
       path: '/api/panel/assistant',
+      admin: false,
+      scope: '—',
+      klass: 'panel' as const,
+      note: 'no login, LAN only, not a token route',
+    },
+    {
+      group: 'core',
+      method: 'GET',
+      path: '/api/panel/announce',
+      admin: false,
+      scope: '—',
+      klass: 'panel' as const,
+      note: 'no login, LAN only, not a token route (status only)',
+    },
+    {
+      group: 'core',
+      method: 'POST',
+      path: '/api/panel/announce',
       admin: false,
       scope: '—',
       klass: 'panel' as const,
@@ -232,6 +262,7 @@ export const ADMIN_ROUTES: RouteProbe[] = [
   ['GET', '/api/admin/people'],
   ['POST', '/api/admin/people'],
   ['GET', '/api/admin/illuminator'],
+  ['GET', '/api/admin/house/openhab'],
   ['PATCH', '/api/admin/illuminator'],
   ['POST', '/api/admin/people/:id/secret'],
   ['POST', '/api/admin/people/:id/unlock'],

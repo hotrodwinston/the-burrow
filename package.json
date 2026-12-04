@@ -10,6 +10,7 @@
     "seed": "bun server/seed.ts",
     "reset-family": "bun tools/reset-family.ts",
     "verify-custom": "bun tools/verify-custom.ts",
+    "contrast": "bun tools/contrast-audit.ts",
     "export": "bun server/export.ts",
     "restore-drill": "bun server/restore-drill.ts",
     "roundtrip": "bun server/roundtrip.ts",

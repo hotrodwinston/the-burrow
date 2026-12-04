@@ -33,6 +33,7 @@ import { extname, join, relative, resolve } from 'node:path';
 import { ROOMS } from '../server/modules/map/rooms.ts';
 import { MAP_PLAN } from '../server/modules/map/plan.ts';
 import { normalizeFamilyRole } from '../server/seed.ts';
+import { audit, AUDITED_TOKENS, NOT_TEXT_TOKENS, paintedTokens } from './contrast-audit.ts';
 
 const REPO_ROOT = resolve(import.meta.dir, '..');
 
@@ -370,6 +371,32 @@ function extractKnownTables(rootDir = REPO_ROOT): Set<string> {
   return known;
 }
 
+/**
+ * 6. WCAG contrast on the theme's real text pairs, and coverage: a token
+ *    painted as text in client CSS must appear in tools/contrast-audit.ts.
+ */
+export function verifyContrast(rootDir = REPO_ROOT): VerifyIssue[] {
+  const issues: VerifyIssue[] = [];
+  const { failures } = audit(join(rootDir, 'design', 'tokens.css'));
+  for (const failure of failures) {
+    issues.push({
+      check: 'css',
+      message:
+        `${failure.theme} theme: ${failure.pair.fg} on ${failure.pair.bg} is ` +
+        `${failure.ratio.toFixed(2)}:1, needs ${failure.min}:1 (${failure.pair.why})`,
+    });
+  }
+  for (const { token, file } of paintedTokens(join(rootDir, 'client', 'src'))) {
+    if (!AUDITED_TOKENS.has(token) && !NOT_TEXT_TOKENS.has(token)) {
+      issues.push({
+        check: 'css',
+        message: `${token} is painted as text in ${file} but has no audited background pair in tools/contrast-audit.ts`,
+      });
+    }
+  }
+  return issues;
+}
+
 export function verifyAgentsDoc(
   rootDir = REPO_ROOT,
   agentsDocPath = join(rootDir, 'AGENTS.md'),
@@ -532,6 +559,7 @@ if (import.meta.main) {
     issues.push(...verifyFamilyJson(opts.familyFile ? resolve(opts.familyFile) : undefined, REPO_ROOT));
     issues.push(...verifyMapRooms(opts.checkRoomIds, REPO_ROOT));
     issues.push(...verifyClientCss(opts.checkCssFiles, REPO_ROOT));
+    issues.push(...verifyContrast(REPO_ROOT));
     issues.push(...verifyAgentsDoc(REPO_ROOT));
     if (opts.mediaClean) {
       issues.push(...verifyMediaClean(REPO_ROOT));
@@ -549,5 +577,5 @@ if (import.meta.main) {
     process.exit(1);
   }
 
-  console.log('verify-custom PASSED: family.json, Map rooms/SVGs, client CSS tokens, AGENTS.md, and checks clean.');
+  console.log('verify-custom PASSED: family.json, Map rooms/SVGs, CSS tokens and WCAG contrast, AGENTS.md, and checks clean.');
 }

@@ -1,0 +1,222 @@
+/**
+ * THE OPENHAB DOCTOR — the Keeper's Desk's view of the house wiring.
+ *
+ * The wall asks the house for Home Assistant-shaped entity ids; `itemFor()` then
+ * guesses an openHAB item name from a convention unless the household mapped it
+ * explicitly in `BURROW_OPENHAB_ITEMS`. When that guess is wrong nothing throws:
+ * the card simply shows less than it should. This module answers the question a
+ * keeper actually has — "which of the things my house needs does openHAB not
+ * have?" — without ever returning the token or writing anything.
+ *
+ * It reads only. The openHAB call is one `GET /rest/items`; a house that is down
+ * still gets a useful answer (the list of names it will look for), marked
+ * unreachable rather than as an error page.
+ */
+import type { DB } from './db.ts';
+import { configuredSonosSpeakers } from './ha.ts';
+import { now } from './lib/ids.ts';
+import { defaultItemFor, itemFor, openHabConfig, openHabItemMap } from './openhab.ts';
+import { weatherEntity } from './modules/map/weather.ts';
+
+/** Where the wall's need for an entity comes from. */
+export type DoctorSource = 'device' | 'spell' | 'weather' | 'speaker';
+/** Whether the item name came from `BURROW_OPENHAB_ITEMS` or the convention. */
+export type DoctorMapping = 'explicit' | 'convention';
+
+export type DoctorEntity = {
+  entity_id: string;
+  item: string;
+  mapping: DoctorMapping;
+  source: DoctorSource;
+  /** The name the wall shows, when the module gave it one. */
+  label: string;
+  /** True/false from openHAB, or null when openHAB was not asked. */
+  exists: boolean | null;
+  state: string | null;
+  type: string | null;
+};
+
+export type OpenHabDoctor = {
+  transport: 'openhab' | 'home-assistant' | 'demo';
+  /** The endpoint openHAB was asked at, with any URL credentials stripped. */
+  base_url: string | null;
+  item_overrides: number;
+  reachable: boolean | null;
+  /** A plain sentence when something is wrong; never a token or a raw body. */
+  problem: string | null;
+  counts: { requested: number; found: number; missing: number };
+  entities: DoctorEntity[];
+  checked_at: string;
+};
+
+type DoctorOptions = {
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+};
+
+const ITEMS_TIMEOUT_MS = 5_000;
+
+/** Strip any user:password a household put in the URL: this response is a page. */
+function safeBaseUrl(baseUrl: string): string {
+  try {
+    const url = new URL(baseUrl);
+    url.username = '';
+    url.password = '';
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return baseUrl.replace(/\/\/[^/@]*@/, '//');
+  }
+}
+
+function transportOf(env: Record<string, string | undefined>): OpenHabDoctor['transport'] {
+  if (env.BURROW_OPENHAB_URL?.trim()) return 'openhab';
+  if (env.BURROW_HASS_URL?.trim()) return 'home-assistant';
+  return 'demo';
+}
+
+type EntityRow = { entity_id: string; display_name: string | null; hidden: number | null };
+
+/** Every entity id the house asks for, deduplicated, in the order the wall cares. */
+function requested(db: DB, env: Record<string, string | undefined>): Omit<DoctorEntity, 'item' | 'mapping' | 'exists' | 'state' | 'type'>[] {
+  const wanted: Omit<DoctorEntity, 'item' | 'mapping' | 'exists' | 'state' | 'type'>[] = [];
+  const seen = new Set<string>();
+  const add = (entity_id: string, source: DoctorSource, label: string) => {
+    if (!entity_id || seen.has(entity_id)) return;
+    seen.add(entity_id);
+    wanted.push({ entity_id, source, label });
+  };
+
+  for (const row of db
+    .query<EntityRow, []>(
+      `SELECT entity_id, display_name, hidden FROM map_entities ORDER BY display_name, entity_id`,
+    )
+    .all()) {
+    add(row.entity_id, 'device', row.display_name ?? row.entity_id);
+  }
+  for (const row of db
+    .query<EntityRow, []>(`SELECT entity_id, display_name FROM map_spells ORDER BY sort, id`)
+    .all()) {
+    add(row.entity_id, 'spell', row.display_name ?? row.entity_id);
+  }
+  const sky = weatherEntity(env);
+  if (sky) add(sky, 'weather', 'The weather');
+  // Only speakers the household actually named: the default demo eight would
+  // otherwise read as eight missing items on every real openHAB install.
+  const speakers = env.BURROW_MUSIC_SPEAKERS?.trim();
+  if (speakers) {
+    for (const speaker of configuredSonosSpeakers(speakers)) add(speaker, 'speaker', speaker);
+  }
+  return wanted;
+}
+
+type OpenHabItems = Map<string, { state: string; type: string }>;
+
+/** One bounded read of openHAB's inventory. Answers the failure, never throws it. */
+async function readItems(
+  baseUrl: string,
+  token: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number,
+): Promise<{ items: OpenHabItems | null; problem: string | null }> {
+  try {
+    const response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/rest/items?fields=name,state,type`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      return { items: null, problem: `openHAB answered ${response.status} for /rest/items` };
+    }
+    const text = await response.text();
+    if (text.length > 5_000_000) return { items: null, problem: 'openHAB answered with more than this page will read' };
+    const parsed = JSON.parse(text) as unknown;
+    if (!Array.isArray(parsed)) return { items: null, problem: 'openHAB did not answer with a list of items' };
+    const items: OpenHabItems = new Map();
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object') continue;
+      const { name, state, type } = entry as { name?: unknown; state?: unknown; type?: unknown };
+      if (typeof name !== 'string') continue;
+      items.set(name, {
+        state: typeof state === 'string' ? state : '',
+        type: typeof type === 'string' ? type : '',
+      });
+    }
+    return { items, problem: null };
+  } catch {
+    // The thrown value can name the endpoint and a token; say only what happened.
+    return { items: null, problem: 'openHAB could not be reached from this server' };
+  }
+}
+
+export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promise<OpenHabDoctor> {
+  const env = options.env ?? process.env;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? ITEMS_TIMEOUT_MS;
+
+  let problem: string | null = null;
+  let overrides: Record<string, string> = {};
+  try {
+    overrides = openHabItemMap(env);
+  } catch {
+    problem = 'BURROW_OPENHAB_ITEMS is not valid JSON of entity ids to item names';
+  }
+
+  let config: ReturnType<typeof openHabConfig>;
+  try {
+    config = openHabConfig(env);
+  } catch {
+    problem = 'BURROW_OPENHAB_URL and BURROW_OPENHAB_TOKEN must be set together';
+    config = undefined;
+  }
+
+  const wanted = requested(db, env);
+  const entities: DoctorEntity[] = wanted.map((entry) => {
+    const explicit = overrides[entry.entity_id];
+    let item: string;
+    try {
+      item = itemFor(entry.entity_id, env);
+    } catch {
+      item = explicit ?? defaultItemFor(entry.entity_id);
+    }
+    return {
+      ...entry,
+      item,
+      mapping: explicit ? 'explicit' : 'convention',
+      exists: null,
+      state: null,
+      type: null,
+    };
+  });
+
+  let inventory: OpenHabItems | null = null;
+  if (config) {
+    const read = await readItems(config.baseUrl, config.token, fetchImpl, timeoutMs);
+    inventory = read.items;
+    if (read.problem) problem = problem ?? read.problem;
+    if (inventory) {
+      for (const entity of entities) {
+        const found = inventory.get(entity.item);
+        if (!found) {
+          entity.exists = false;
+          continue;
+        }
+        entity.exists = true;
+        entity.state = found.state;
+        entity.type = found.type;
+      }
+    }
+  }
+
+  const found = entities.filter((entity) => entity.exists === true).length;
+  const missing = entities.filter((entity) => entity.exists === false).length;
+  return {
+    transport: transportOf(env),
+    base_url: config ? safeBaseUrl(config.baseUrl) : null,
+    item_overrides: Object.keys(overrides).length,
+    reachable: inventory ? true : config ? false : null,
+    problem,
+    counts: { requested: entities.length, found, missing },
+    entities,
+    checked_at: now(),
+  };
+}

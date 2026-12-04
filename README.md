@@ -73,6 +73,14 @@ Tap **Rooms** in the bottom dock to open the room dashboard (`Living Room`, `Kit
 
 The **Ask** door replaces the local voice satellite the video's reference scripts describe — that satellite was never included, so the old tile answered nothing on any other house. Ask speaks the OpenAI-compatible REST API, so it can run entirely on a CPU-only homelab (Ollama for answers, faster-whisper for speech-to-text, Piper for speech) or against a hosted provider. Point it at endpoints with `BURROW_ASSISTANT_URL`, plus `BURROW_ASSISTANT_STT_URL` and `BURROW_ASSISTANT_TTS_URL` for voice. With nothing configured the door is not drawn at all, and `BURROW_ASSISTANT=off` hides it and refuses every assistant route even when an endpoint or `BURROW_OPENAI_KEY` is present — delete the line to bring it back. Typed questions work even when voice is not configured, and the wall timers keep their own existing path.
 
+### Honest Data, Live Rooms, and Quick Actions
+
+The wall no longer presents sample data as if it were the house. When an integration is running on its demo provider, or is simply not connected, the card it feeds wears a small "sample data" or "not connected" chip — so a broken link looks broken instead of looking like a house with the wrong lights. On openHAB the wall also stops waiting for its 45-second read: item changes are pushed over openHAB's own `/rest/events` and the panel is re-read within a couple of seconds.
+
+Up to four of the household's scenes, scripts and automations ("spells" in Rooms) now sit on the front page as a pinned quick-action row, one tap from Goodnight or All lights off, cast through the same wall route Rooms uses. The Keeper's Desk gains **The house** tab: every entity the wall asks for, the openHAB item each one resolved to, what is missing, and a ready-to-paste `BURROW_OPENHAB_ITEMS` block for the gaps.
+
+Announcements speak through the integration the house already has: name one text entity with `BURROW_ANNOUNCE_ENTITY`, and whatever rule already drives your speakers says what the Burrow writes to it (`bun server/announce-cli.ts "Dinner is ready"`, or `POST /api/panel/announce` from the wall's networks). No Google API, no model, no microphone.
+
 ---
 
 ## Make It Yours with AI (`PROMPTS.md` & `AGENTS.md`)

@@ -161,7 +161,7 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     expect(source('client/src/wall/home/PhotoCard.tsx')).toContain('data-photo-open=""');
     expect(source('client/src/wall/front/LeadPhoto.tsx')).toContain('data-photo-open=""');
     expect(source('client/src/screens/PensieveWall.tsx')).toContain('data-pensieve-open=""');
-    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />');
+    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} />');
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('<PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />');
     expect(source('client/src/wall/views/WallDayDoor.tsx')).toContain('<WallDay panel={panel} onMemories={onMemories} />');
     expect(source('client/src/wall/views/WallViewHost.tsx')).toContain('<WallDayDoor panel={panel} onHome={onHome} onMemories={onMemories} />');
