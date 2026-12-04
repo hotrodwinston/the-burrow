@@ -224,7 +224,9 @@ export type IntegrationChange = {
 };
 
 function assertKnown(key: string): void {
-  if (!INTEGRATION_KEYS.has(key)) throw badRequest(`${key} is not an integration setting`);
+  // Never echo the caller's text back: the key is unvalidated on this path, so
+  // an error message carrying it is both reflected content and unbounded.
+  if (!INTEGRATION_KEYS.has(key)) throw badRequest('that is not an integration setting');
 }
 
 function cleanValue(field: SettingField, value: string): string {

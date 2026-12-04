@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { now } from './lib/ids.ts';
 
@@ -20,6 +20,18 @@ export function defaultDbPath(): string {
 export function openDb(path = defaultDbPath(), extraMigrations: Migration[] = []): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path, { create: true });
+
+  // This file now holds integration tokens the keeper typed in the UI, besides
+  // PIN hashes and sessions. Keep it to its owner; the default umask can leave
+  // it world-readable on a shared box. WAL and SHM files inherit this mode.
+  if (path !== ':memory:') {
+    try {
+      chmodSync(path, 0o600);
+    } catch {
+      // A filesystem without POSIX modes (or a file owned by someone else on a
+      // read-only mount) must not stop the app from opening its own database.
+    }
+  }
 
   // busy_timeout FIRST, and this ordering is load-bearing.
   //

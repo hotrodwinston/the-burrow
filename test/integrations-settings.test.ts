@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
-import { COOKIE } from '../server/auth.ts';
+import { COOKIE, mintToken, mintableScopes } from '../server/auth.ts';
+import { collectExport } from '../server/export.ts';
 import { resetSharedHomeAssistant } from '../server/ha.ts';
 import {
   applyStoredSettings,
@@ -43,10 +44,14 @@ function sessionFor(app: App, name: string): string {
   return `${COOKIE}=${raw}`;
 }
 
-function req(path: string, init: { method?: string; body?: unknown; cookie?: string } = {}): Request {
+function req(
+  path: string,
+  init: { method?: string; body?: unknown; cookie?: string; bearer?: string } = {},
+): Request {
   const headers: Record<string, string> = { origin: 'http://burrow.local', host: 'burrow.local' };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
+  if (init.bearer) headers.authorization = `Bearer ${init.bearer}`;
   return new Request(`http://burrow.local${path}`, {
     method: init.method ?? 'GET',
     headers,
@@ -301,5 +306,60 @@ describe('the Keeper\'s Desk routes', () => {
     );
     expect(response.status).toBe(400);
     expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM integration_settings').get()?.n).toBe(0);
+  });
+});
+
+describe('security', () => {
+  test('the widest token that can exist cannot read or write the settings', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    // Every mintable scope, bound to an enabled Keeper — the widest token the
+    // system can produce. `*` and `admin` are deliberately not mintable.
+    const widest = mintToken(app.db, 'probe-agent', mintableScopes(), userId('Alex'));
+
+    const read = await app.fetch(req('/api/admin/integrations', { bearer: widest.token }));
+    expect(read.status).toBe(403);
+
+    const write = await app.fetch(
+      req('/api/admin/integrations', {
+        method: 'PUT',
+        bearer: widest.token,
+        body: { set: { BURROW_OPENHAB_URL: 'http://agent:8080' } },
+      }),
+    );
+    expect(write.status).toBe(403);
+    expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM integration_settings').get()?.n).toBe(0);
+  });
+
+  test('a refused unknown key is not echoed back to the caller', () => {
+    const hostile = 'BURROW_'.padEnd(500, 'X');
+    let message = '';
+    try {
+      readIntegrationChange({ set: { [hostile]: 'x' } });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain('not an integration setting');
+    expect(message).not.toContain(hostile);
+    expect(message.length).toBeLessThan(120);
+  });
+
+  test('a saved token never reaches an export file', () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    saveIntegrationSettings(
+      app.db,
+      { set: { BURROW_OPENHAB_TOKEN: 'export-must-not-carry-this' }, clear: [] },
+      {},
+    );
+    const files = collectExport(app.db);
+    expect(files.length).toBeGreaterThan(0);
+    expect(JSON.stringify(files)).not.toContain('export-must-not-carry-this');
+  });
+
+  test('the database file that holds the tokens is owner-only', () => {
+    const path = join(tmp, `${rid('mode')}.sqlite`);
+    createApp(path);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 });
