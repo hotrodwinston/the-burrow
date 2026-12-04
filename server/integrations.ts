@@ -74,7 +74,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
   {
     id: 'calendar',
     title: 'Google Calendar',
-    note: 'A family feed and an optional work feed. Tokens come from `bun tools/calendar-auth.ts`; changes apply on the next poll.',
+    note: 'A family feed and an optional work feed. Tokens come from `bun tools/calendar-auth.ts`; saving starts the mirroring lane at once, and the first mirror is one poll away.',
     fields: [
       { key: 'BURROW_CAL_CLIENT_ID', label: 'OAuth client id', kind: 'text', help: 'Google Cloud → APIs & Services → Credentials.' },
       { key: 'BURROW_CAL_CLIENT_SECRET', label: 'OAuth client secret', kind: 'text', help: '' },

@@ -177,11 +177,13 @@ function checkOrigin(req: Request): void {
   const origin = req.headers.get('origin');
   if (!origin) return; // non-browser client (an agent with a bearer token)
   const host = req.headers.get('host');
+  let originHost: string;
   try {
-    if (new URL(origin).host !== host) throw forbidden('cross-site request refused');
+    originHost = new URL(origin).host;
   } catch {
     throw forbidden('bad origin');
   }
+  if (originHost !== host) throw forbidden('cross-site request refused');
 }
 
 async function handle(

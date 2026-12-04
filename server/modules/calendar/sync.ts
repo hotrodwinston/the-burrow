@@ -431,13 +431,28 @@ export function dormantReason(): string | null {
     : 'neither feed has both a refresh token and a calendar id';
 }
 
-export function startCalendar(db: DB): void {
+/** The process's one mirroring interval, so a settings change can re-decide it. */
+let lane: ReturnType<typeof setInterval> | null = null;
+
+/** Stop the background lane, if it is running. */
+export function stopCalendar(): void {
+  if (lane) clearInterval(lane);
+  lane = null;
+}
+
+/** Whether the lane is running right now (probed instead of inspecting a timer). */
+export function calendarLaneRunning(): boolean {
+  return lane !== null;
+}
+
+export function startCalendar(db: DB, options: { immediate?: boolean } = {}): boolean {
+  stopCalendar();
   seedFeeds(db, Date.now());
 
   const dormant = dormantReason();
   if (dormant) {
     console.log(`The Calendar is dormant: ${dormant}`);
-    return;
+    return false;
   }
 
   const run = () => {
@@ -446,12 +461,26 @@ export function startCalendar(db: DB): void {
       .catch(() => console.error('The Calendar tick failed'));
   };
 
-  run();
-  const handle = setInterval(run, pollMs());
-  (handle as unknown as { unref?: () => void }).unref?.();
+  if (options.immediate !== false) run();
+  lane = setInterval(run, pollMs());
+  (lane as unknown as { unref?: () => void }).unref?.();
   // The feeds that can actually sync, not merely the ones with credentials.
   const feeds = liveFeeds()
     .map(({ id }) => id)
     .join(', ');
   console.log(`The Calendar is mirroring ${feeds} every ${Math.round(pollMs() / 1000)}s`);
+  return true;
+}
+
+/**
+ * Re-decide the lane after the keeper saves integration settings.
+ *
+ * Credentials can arrive long after boot, and that is precisely when the lane is
+ * dormant and no timer exists to notice them. This re-reads the environment the
+ * save just wrote and starts a fresh interval when a feed can now sync. It does
+ * not dial Google immediately: the first mirror is one poll away, so a save
+ * never blocks on a network call.
+ */
+export function restartCalendar(db: DB): boolean {
+  return startCalendar(db, { immediate: false });
 }

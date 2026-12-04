@@ -12,6 +12,7 @@ import {
   saveIntegrationSettings,
 } from '../server/integrations.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
+import { calendarLaneRunning, dormantReason, stopCalendar } from '../server/modules/calendar/sync.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
 type App = ReturnType<typeof createApp>;
@@ -238,6 +239,53 @@ describe('the Keeper\'s Desk routes', () => {
     );
     expect(write.status).not.toBe(200);
     expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM integration_settings').get()?.n).toBe(0);
+  });
+
+  test('saving calendar credentials starts the mirroring lane that boot could not start', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const alex = sessionFor(app, 'Alex');
+    const saved = [
+      'BURROW_CAL_CLIENT_ID',
+      'BURROW_CAL_CLIENT_SECRET',
+      'BURROW_CAL_FAMILY_REFRESH_TOKEN',
+      'BURROW_CAL_FAMILY_CALENDAR_ID',
+    ] as const;
+    const before = Object.fromEntries(saved.map((key) => [key, process.env[key]]));
+
+    try {
+      // Nothing configured at boot: the lane is dormant, so no timer exists.
+      expect(dormantReason()).not.toBeNull();
+      expect(calendarLaneRunning()).toBe(false);
+
+      const response = await app.fetch(
+        req('/api/admin/integrations', {
+          method: 'PUT',
+          cookie: alex,
+          body: {
+            set: {
+              BURROW_CAL_CLIENT_ID: 'client-id',
+              BURROW_CAL_CLIENT_SECRET: 'client-secret',
+              BURROW_CAL_FAMILY_REFRESH_TOKEN: 'refresh-token',
+              BURROW_CAL_FAMILY_CALENDAR_ID: 'family@group.calendar.google.com',
+            },
+          },
+        }),
+      );
+      expect(response.status).toBe(200);
+
+      // The save let the lane decide again, and it now has a feed to mirror.
+      expect(dormantReason()).toBeNull();
+      expect(calendarLaneRunning()).toBe(true);
+    } finally {
+      stopCalendar();
+      app.db.query('DELETE FROM integration_settings').run();
+      applyStoredSettings(app.db);
+      for (const key of saved) {
+        if (before[key] === undefined) delete process.env[key];
+        else process.env[key] = before[key];
+      }
+    }
   });
 
   test('a rejected value changes nothing', async () => {

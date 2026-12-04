@@ -32,7 +32,7 @@ import { integrationStatus, readIntegrationChange, saveIntegrationSettings } fro
 import { openHabDoctor } from './openhab-doctor.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
-import { MODULES } from './modules/index.ts';
+import { MODULES, restartSettingsLanes } from './modules/index.ts';
 import { dayKey } from './modules/scriptorium/day.ts';
 import { effort } from './modules/scriptorium/stats.ts';
 
@@ -506,6 +506,11 @@ export async function handleAdmin(
     // A new openHAB endpoint has to replace the client already talking to the
     // old one; the next house call rebuilds it from the values just applied.
     resetSharedHomeAssistant();
+    // Calendar credentials can arrive after boot, when the mirroring lane is
+    // dormant and has no timer to notice them; let it decide again.
+    if ([...saved.set, ...saved.cleared].some((key) => key.startsWith('BURROW_CAL_'))) {
+      restartSettingsLanes(db);
+    }
     audit(db, actor, 'admin.integrations.set', 'integrations', saved);
     return integrationStatus(db);
   }
