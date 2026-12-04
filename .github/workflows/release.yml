@@ -1,6 +1,6 @@
 name: Release image
 
-# Publishes a multi-arch image to GHCR whenever a version tag is pushed, so a
+# Publishes a linux/amd64 image to GHCR whenever a version tag is pushed, so a
 # Portainer stack can run `ghcr.io/<owner>/the-burrow:<tag>` without building
 # anything on the household's hardware.
 on:
@@ -18,8 +18,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+      # QEMU is only needed for the arm64 leg; restore this step together with
+      # the arm64 platform below (see the note on `platforms`).
+      # - name: Set up QEMU
+      #   uses: docker/setup-qemu-action@v3
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
@@ -45,7 +47,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          # amd64 only for now. arm64 has to compile the spaced-repetition native
+          # addon (@open-spaced-repetition/binding) under QEMU emulation, which is
+          # the slowest and most failure-prone part of this build. To add arm64
+          # back: set this to `linux/amd64,linux/arm64` and uncomment the
+          # `Set up QEMU` step above.
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

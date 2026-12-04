@@ -41,9 +41,9 @@ The container automatically seeds `/app/var/burrow.sqlite` (persisted in the `bu
 
 Two stack styles, depending on how you deploy:
 
-**Repository stack (builds on the Docker host, needs no registry).** Stacks → Add stack → Repository, point it at this repository, and set the compose path to `docker-compose.yml`. Portainer clones the repo and builds the image on the host itself.
+**Repository stack (builds on the Docker host, needs no registry).** Stacks → Add stack → Repository, point it at this repository, and set the compose path to `docker-compose.yml`. Portainer clones the repo and builds the image on the host itself. No `.env` is needed either: every integration key is passed through with a `${...}` default, so put your values in the stack's Environment variables panel (unset keys just stay in demo mode).
 
-**Web editor stack (runs a published image).** Paste [`docker-compose.portainer.yml`](docker-compose.portainer.yml) into Stacks → Add stack → Web editor and set your values in Portainer's Environment variables panel. That file deliberately has no `env_file` and no host UID/GID mapping, so it works with no checkout; everything durable lives in the `burrow-data` volume. The image is published to `ghcr.io/hotrodwinston/the-burrow` by `.github/workflows/release.yml` whenever a `v*` tag is pushed — pin `BURROW_IMAGE_TAG` to a release (e.g. `1.1.1`) instead of `latest`. If the GHCR package is private, add a registry with `read:packages` under Portainer → Registries first.
+**Web editor stack (runs a published image).** Paste [`docker-compose.portainer.yml`](docker-compose.portainer.yml) into Stacks → Add stack → Web editor and set your values in Portainer's Environment variables panel. That file deliberately has no `env_file` and no host UID/GID mapping, so it works with no checkout; everything durable lives in the `burrow-data` volume. The image is published to `ghcr.io/hotrodwinston/the-burrow` by `.github/workflows/release.yml` whenever a `v*` tag is pushed (currently `linux/amd64`; see the note in that workflow to add `arm64` back) — pin `BURROW_IMAGE_TAG` to a release (e.g. `1.1.1`) instead of `latest`. If the GHCR package is private, add a registry with `read:packages` under Portainer → Registries first.
 
 Both paths serve the wall at `http://<host>:7780/panel`.
 

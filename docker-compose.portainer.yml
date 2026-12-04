@@ -1,20 +1,17 @@
 # The Burrow — Portainer stack (image-based, no Git checkout needed)
 #
 # Portainer → Stacks → Add stack → Web editor: paste this file. Then set any of
-# these in the stack's Environment variables panel (the defaults below apply
-# when a variable is absent):
+# these in the stack's Environment variables panel (the defaults below apply when
+# a variable is absent):
 #
 #   BURROW_IMAGE_TAG   release to run, e.g. 1.1.1 (default: latest)
 #   BURROW_HOST_PORT   host port to publish (default: 7780)
-#   BURROW_TZ          your IANA time zone
-#   BURROW_WALL_NETS   LAN addresses/names allowed to write to the wall
-#   BURROW_OPENHAB_URL / BURROW_OPENHAB_TOKEN   (optional; see .env.example)
-#   BURROW_ANNOUNCE_ENTITY                      (optional; text.* announcement target)
+#   BURROW_TZ, BURROW_WALL_NETS, BURROW_OPENHAB_URL, BURROW_OPENHAB_TOKEN, ...
+#                      every key listed under `environment:` below
 #
-# No .env file is needed here: Portainer injects the stack's environment
-# variables into the container. That is why this file deliberately has no
-# env_file, and no host UID/GID mapping — the image already runs as its own
-# non-root user and owns its data volume.
+# No .env file and no host UID/GID are needed: Portainer's stack variables fill
+# the same `${...}` slots a local .env would, and the image already runs as its
+# own non-root user and owns its data volume.
 #
 # The image is built and published by .github/workflows/release.yml whenever a
 # v* tag is pushed. If the GHCR package is private, add the registry (with a
@@ -29,8 +26,73 @@ services:
     volumes:
       - burrow-data:/app/var
     environment:
+      # Server, timezone, house branding, demo mode
       BURROW_TZ: ${BURROW_TZ:-America/Chicago}
       BURROW_WALL_NETS: ${BURROW_WALL_NETS:-127.0.0.1,::1,private}
+      BURROW_TRUST_PROXY: ${BURROW_TRUST_PROXY:-0}
+      BURROW_DEMO_MODE: ${BURROW_DEMO_MODE:-}
+      BURROW_HOUSE_NAME: ${BURROW_HOUSE_NAME:-}
+      BURROW_DAILY_TITLE: ${BURROW_DAILY_TITLE:-}
+      BURROW_COIN_NAME: ${BURROW_COIN_NAME:-}
+      BURROW_FAMILY_CONFIG: ${BURROW_FAMILY_CONFIG:-}
+
+      # Google Calendar mirror
+      BURROW_CAL_CLIENT_ID: ${BURROW_CAL_CLIENT_ID:-}
+      BURROW_CAL_CLIENT_SECRET: ${BURROW_CAL_CLIENT_SECRET:-}
+      BURROW_CAL_FAMILY_REFRESH_TOKEN: ${BURROW_CAL_FAMILY_REFRESH_TOKEN:-}
+      BURROW_CAL_FAMILY_CALENDAR_ID: ${BURROW_CAL_FAMILY_CALENDAR_ID:-}
+      BURROW_CAL_WORK_REFRESH_TOKEN: ${BURROW_CAL_WORK_REFRESH_TOKEN:-}
+      BURROW_CAL_WORK_CALENDAR_ID: ${BURROW_CAL_WORK_CALENDAR_ID:-}
+      BURROW_CAL_WORK_PERSON: ${BURROW_CAL_WORK_PERSON:-}
+      BURROW_CAL_WORK_LABEL: ${BURROW_CAL_WORK_LABEL:-}
+      BURROW_CAL_WALL_REFRESH_TOKEN: ${BURROW_CAL_WALL_REFRESH_TOKEN:-}
+      BURROW_CAL_POLL_MS: ${BURROW_CAL_POLL_MS:-}
+
+      # openHAB: items, commands, /rest/events, weather, zone mode
+      BURROW_OPENHAB_URL: ${BURROW_OPENHAB_URL:-}
+      BURROW_OPENHAB_TOKEN: ${BURROW_OPENHAB_TOKEN:-}
+      BURROW_OPENHAB_ITEMS: ${BURROW_OPENHAB_ITEMS:-}
+      BURROW_OPENHAB_WEATHER_ITEM: ${BURROW_OPENHAB_WEATHER_ITEM:-}
+      BURROW_OPENHAB_WEATHER_CONDITION_ITEM: ${BURROW_OPENHAB_WEATHER_CONDITION_ITEM:-}
+      BURROW_WEATHER_ENTITY: ${BURROW_WEATHER_ENTITY:-}
+      BURROW_ZONE_MODE_SCRIPT: ${BURROW_ZONE_MODE_SCRIPT:-}
+      BURROW_ZONE_MODE_LOCK: ${BURROW_ZONE_MODE_LOCK:-}
+
+      # Home Assistant fallback for existing installs
+      BURROW_HASS_URL: ${BURROW_HASS_URL:-}
+      BURROW_HASS_TOKEN: ${BURROW_HASS_TOKEN:-}
+
+      # Immich photos
+      BURROW_IMMICH_URL: ${BURROW_IMMICH_URL:-}
+      BURROW_IMMICH_KEY: ${BURROW_IMMICH_KEY:-}
+      BURROW_PENSIEVE_CACHE: ${BURROW_PENSIEVE_CACHE:-}
+      BURROW_PENSIEVE_CACHE_MB: ${BURROW_PENSIEVE_CACHE_MB:-}
+
+      # Music Assistant
+      BURROW_MUSIC_ASSISTANT_URL: ${BURROW_MUSIC_ASSISTANT_URL:-}
+      BURROW_MUSIC_ASSISTANT_TOKEN: ${BURROW_MUSIC_ASSISTANT_TOKEN:-}
+      BURROW_MUSIC_ASSISTANT_ENTRY: ${BURROW_MUSIC_ASSISTANT_ENTRY:-default}
+      BURROW_MUSIC_ASSISTANT_PROVIDER: ${BURROW_MUSIC_ASSISTANT_PROVIDER:-spotify}
+      BURROW_MUSIC_SPEAKERS: ${BURROW_MUSIC_SPEAKERS:-}
+
+      # Pat voice webhooks
+      BURROW_PAT_USERNAME: ${BURROW_PAT_USERNAME:-}
+      BURROW_PAT_TOKEN_ID: ${BURROW_PAT_TOKEN_ID:-}
+
+      # Ask: the wall's OpenAI-compatible assistant; unset = no Ask door
+      BURROW_ASSISTANT: ${BURROW_ASSISTANT:-}
+      BURROW_ASSISTANT_URL: ${BURROW_ASSISTANT_URL:-}
+      BURROW_ASSISTANT_KEY: ${BURROW_ASSISTANT_KEY:-}
+      BURROW_ASSISTANT_MODEL: ${BURROW_ASSISTANT_MODEL:-}
+      BURROW_ASSISTANT_STT_URL: ${BURROW_ASSISTANT_STT_URL:-}
+      BURROW_ASSISTANT_STT_MODEL: ${BURROW_ASSISTANT_STT_MODEL:-}
+      BURROW_ASSISTANT_TTS_URL: ${BURROW_ASSISTANT_TTS_URL:-}
+      BURROW_ASSISTANT_TTS_MODEL: ${BURROW_ASSISTANT_TTS_MODEL:-}
+      BURROW_ASSISTANT_VOICE: ${BURROW_ASSISTANT_VOICE:-}
+      BURROW_OPENAI_KEY: ${BURROW_OPENAI_KEY:-}
+
+      # The house announcement: one text entity your automation speaks
+      BURROW_ANNOUNCE_ENTITY: ${BURROW_ANNOUNCE_ENTITY:-}
     healthcheck:
       test:
         - CMD
