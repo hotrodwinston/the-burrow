@@ -271,100 +271,34 @@ function MiniFloor({
   assetSources?: Partial<Record<1 | 2, string>>;
   onExpand: (opener: HTMLButtonElement) => void;
 }) {
-  const floorName = floor.floor === 1 ? 'First floor' : 'Second floor';
-  const visibleDevices = devices.filter((device) => (
-    isMapTopDevice(device) && device.x !== null && device.y !== null
-  ));
-  const activeCount = devices.filter(deviceActive).length;
+  const floorName = floor.floor === 1 ? 'Ground floor' : 'Upstairs';
+  const lit = devices.filter((device) => device.kind === 'light' && device.state === 'on').length;
   return (
     <button
       type="button"
       className="map-panel-open"
-      aria-label={`Open the full Marauder's Map: ${floorName}, ${activeCount} active ${activeCount === 1 ? 'mark' : 'marks'}`}
+      aria-label={`Open Rooms: ${floorName}, ${floor.rooms.length} rooms, ${lit} lights on`}
       onClick={(event) => onExpand(event.currentTarget)}
     >
       <span className="map-panel-mini-title">{floorName}</span>
-      <span className="map-panel-mini-plan" data-map-floor={floor.floor} style={{ aspectRatio: `${MAP_HOUSE_BOX.w} / ${MAP_HOUSE_BOX.h}` }}>
-        <span className="map-panel-mini-canvas" style={houseCanvasStyle(MAP_PLAN.canvas)}>
-        <img
-          src={assetSources?.[floor.floor] ?? MAP_PLAN.floors[floor.floor].image}
-          alt=""
-          width={MAP_PLAN.canvas.width}
-          height={MAP_PLAN.canvas.height}
-        />
-        {floor.rooms.flatMap((room) => {
-          const crop = roomArt[room.id]?.crop;
-          if (!crop) return [];
-          const lit = devices.some((device) => (
-            device.kind === 'light'
-            && device.room === room.id
-            && device.state === 'on'
-          ));
-          return [(
-            <span
-              key={`wash:${room.id}`}
-              className={`map-panel-mini-wash${lit ? ' map-panel-mini-wash-active' : ''}`}
-              style={mapRoomRegion(crop)}
-              data-map-wash-room={room.id}
-              aria-hidden="true"
-            />
-          )];
-        })}
-        {floor.rooms.flatMap((room) => {
-          const crop = roomArt[room.id]?.crop;
-          if (!crop) return [];
+      <span className="map-panel-mini-rooms" data-map-floor={floor.floor}>
+        {floor.rooms.map((room) => {
           const active = devices.some((device) => (
-            device.kind === 'motion'
-            && device.room === room.id
-            && device.state === 'on'
+            device.room === room.id
+            && (device.state === 'on' || device.state === 'playing')
           ));
-          if (!active && !room.motionRecent) return [];
-          return [(
+          return (
             <span
-              key={`footprints:${room.id}`}
-              className={`map-panel-mini-footprints${active ? ' map-panel-mini-footprints-active' : ''}`}
-              style={mapRoomRegion(crop)}
-              data-map-footprints-room={room.id}
-              aria-hidden="true"
+              key={room.id}
+              className={`map-panel-mini-room${active ? ' is-on' : ''}`}
             >
-              {Array.from({ length: 4 }, (_, index) => (
-                <span
-                  key={index}
-                  className="map-panel-mini-footprint"
-                  style={{ '--map-step': index } as MapMiniFootprintPosition}
-                >
-                  <svg viewBox="0 0 9 15"><path d={MAP_FOOTPRINT_PATH} /></svg>
-                </span>
-              ))}
+              {room.label}
             </span>
-          )];
+          );
         })}
-        {visibleDevices.map((device) => (
-            <span
-              key={device.entity_id}
-              className={[
-                'map-panel-mini-marker',
-                `map-panel-mini-${device.kind}`,
-                deviceActive(device) ? 'map-panel-mini-active map-device-active' : '',
-                device.kind === 'media' && device.state === 'playing'
-                  ? 'map-device-playing'
-                  : '',
-              ].filter(Boolean).join(' ')}
-              style={position(device.x!, device.y!)}
-              data-entity-id={device.entity_id}
-              aria-hidden="true"
-            >
-              <MapDeviceGlyph kind={device.kind} />
-            </span>
-          ))}
-        <MapDogPair
-          dogs={dogs}
-          floors={floors}
-          roomArt={roomArt}
-          floor={floor.floor}
-          compact
-        />
-        </span>
+      </span>
+      <span className="map-panel-mini-count">
+        {floor.rooms.length} {floor.rooms.length === 1 ? 'room' : 'rooms'} · {lit} {lit === 1 ? 'light' : 'lights'} on
       </span>
     </button>
   );
@@ -419,10 +353,10 @@ export function PanelMapView({
 }): ReactElement {
   if (!expanded) {
     return (
-      <section className="map-panel-compact" aria-label="The Marauder's Map">
+      <section className="map-panel-compact" aria-label="Rooms">
         <div className="map-panel-heading">
-          <p className="label">The Marauder's Map</p>
-          <p>The house is awake.</p>
+          <p className="label">Rooms</p>
+          <p>Lights, speakers and rooms at a glance.</p>
         </div>
         <div className="map-panel-mini-grid">
           {state.floors.map((floor) => (
@@ -465,7 +399,7 @@ export function PanelMapView({
         state={state}
         problem={problem}
         titleId="map-panel-title"
-        title="The Marauder's Map"
+        title="Rooms"
         renderLabelsAsHtml
         assetSources={assetSources}
         busyDevices={busyDevices}

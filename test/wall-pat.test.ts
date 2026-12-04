@@ -1530,6 +1530,8 @@ describe('review read 2, disproved: her answer is fitted in the face it is drawn
     }
     expect(source('client/index.html')).not.toContain('@font-face');
     expect(source('design/tokens.css')).not.toContain('@font-face');
-    expect(source('design/tokens.css')).toContain("--wall-serif: 'Iowan Old Style', P052, 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;");
+    // The wall draws in the same installed system sans as the rest of the app:
+    // no web font, nothing fetched, present from the first layout.
+    expect(source('design/tokens.css')).toContain("--wall-serif: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;");
   });
 });

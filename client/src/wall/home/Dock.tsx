@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { WALL_DOCK, type WallDoor } from '../contract.ts';
+import { AskButton } from '../ask/Ask.tsx';
 
 const ICONS: Record<WallDoor, ReactNode> = {
   day: <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="10" width="34" height="31" rx="4" /><path d="M7 19h34M16 6v8M32 6v8M15 27h6M27 27h6M15 34h6" /></svg>,
@@ -9,14 +10,21 @@ const ICONS: Record<WallDoor, ReactNode> = {
 
 /**
  * The dock: four big doors, left to right, each with a word label (ISC-28).
- * The third is Pat's own button, which the pat lane draws; the dock gives it
- * its slot and its wider share of the row.
+ * The third is the Ask door, which replaced the local voice satellite's Pat
+ * button: the satellite ships only as reference scripts, so its tile answered
+ * nothing on a house that never built it. `pat` is still accepted so the shell
+ * keeps its shape; the dock no longer draws it.
  */
-export function Dock({ onDoor, pat }: { onDoor: (door: WallDoor) => void; pat: ReactNode }) {
+export function Dock({ onDoor, pat, ask = false }: { onDoor: (door: WallDoor) => void; pat: ReactNode; ask?: boolean }) {
+  void pat;
+  // The Ask door exists only while the house has an assistant configured.
+  // Switched off (or never set up) it is not drawn at all, and the three
+  // ordinary doors share the dock evenly.
+  const doors = WALL_DOCK.filter((door) => door.id !== 'pat' || ask);
   return (
     <nav className="wall-dock" data-wall-card="dock" aria-label="The wall's doors">
-      {WALL_DOCK.map((door) => door.id === 'pat'
-        ? <div key={door.id} className="wall-door-slot wall-door-slot-pat">{pat}</div>
+      {doors.map((door) => door.id === 'pat'
+        ? <div key={door.id} className="wall-door-slot wall-door-slot-pat"><AskButton /></div>
         : (
           <div key={door.id} className="wall-door-slot">
             <button type="button" className="wall-door" data-wall-door={door.id} onClick={() => onDoor(door.id)}>

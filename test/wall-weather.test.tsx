@@ -339,12 +339,12 @@ describe('the weather steps out of the header for the timers (the rule agreed wi
   test('none running: the weather in its place and the whole date beside the clock, as today', () => {
     const quiet = header(timers(0), ['weather']);
     expect(parts(quiet)).toEqual(['div.wall-word', 'div.wall-place[weather]', 'div.wall-when']);
-    expect(quiet).toContain('<small>FAMILY PORTAL</small>');
+    expect(quiet).toContain('<small>Family portal</small>');
     expect(quiet).toContain('<div class="wall-date">Sunday 22 November</div>');
     expect(quiet).toContain('class="wall-wx"');
   });
 
-  test('one running: the weather stays, the pill beside it and the date under THE BURROW, as today', () => {
+  test('one running: the weather stays, the pill beside it and the date under The Burrow, as today', () => {
     const one = header(timers(1), ['weather']);
     expect(parts(one)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-place[weather]', 'div.wall-when']);
     expect(one.match(/data-timers="pill"/g)).toHaveLength(1);
@@ -358,8 +358,8 @@ describe('the weather steps out of the header for the timers (the rule agreed wi
       const busy = header(state, ['weather']);
       expect(parts(busy), String(running)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-when']);
       expect(busy, String(running)).not.toMatch(/data-place=|wall-wx/);
-      // The date is back beside the clock, short, as the timers draw it; the family's name under THE BURROW.
-      expect(busy, String(running)).toContain('<small>FAMILY PORTAL</small>');
+      // The date is back beside the clock, short, as the timers draw it; the family's name under The Burrow.
+      expect(busy, String(running)).toContain('<small>Family portal</small>');
       expect(busy, String(running)).toContain('class="wall-date"');
       expect(busy, String(running)).toBe(header(state, []));
       expect(busy.match(/data-timers="pill"/g)!.length + (busy.includes('data-timers="more"') ? 1 : 0), String(running)).toBeGreaterThanOrEqual(2);

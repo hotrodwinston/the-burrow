@@ -73,7 +73,7 @@ export function HomeBoard({
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
       <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
-      <Dock onDoor={onDoor} pat={pat} />
+      <Dock onDoor={onDoor} pat={pat} ask={panel?.assistant?.configured === true} />
     </div>
     </WallPlacesShown.Provider>
   );

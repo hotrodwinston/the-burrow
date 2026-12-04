@@ -24,7 +24,7 @@ const MEMBER_NAV = [
   { label: 'The Calendar', glyph: '🗓', href: '/calendar', order: 18 },
   { label: 'Remembrall', glyph: '📖', href: '/remembrall', order: 20 },
   { label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 },
-  { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
+  { label: 'Rooms', glyph: '🗺', href: '/map', order: 60 },
   { label: 'Music', glyph: '♫', href: '/music', order: 61 },
   { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 },
   { label: 'Groceries', glyph: '🧺', href: '/grocery', order: 74 },
@@ -245,7 +245,7 @@ describe('guest RBAC and Keeper API', () => {
       },
       nav: [
         { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-        { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
+        { label: 'Rooms', glyph: '🗺', href: '/map', order: 60 },
       ],
       season: EVERYDAY_SEASON,
       branding: BRANDING,
@@ -256,7 +256,7 @@ describe('guest RBAC and Keeper API', () => {
     expect(await home.json()).toEqual({
       nav: [
         { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-        { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
+        { label: 'Rooms', glyph: '🗺', href: '/map', order: 60 },
       ],
       widgets: { map: { candles: 0, quiet: true } },
     });

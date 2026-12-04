@@ -1,20 +1,21 @@
 /* ============================================================
    THE BURROW — design tokens
-   Direction 2 · ILLUMINATED — chosen by Alex 2026-07-26.
-   Directions 1, 3 and 4 are kept in design/spike.html for reference only;
-   this file is the single source of truth for the build.
+   Direction: MODERN — a clean Material Design 3 light system.
 
-   The system: a deep jewel GROUND with cream printed CARDS on top, gold
-   keylines, oxblood as the action colour, and a woven wallpaper behind
-   everything. Serif throughout, letterspaced caps for labels.
+   The system: a soft neutral GROUND with white elevated CARDS on top,
+   hairline dividers, a single indigo-blue action colour, generous corner
+   radii (12 / 8 px) and soft Material elevation instead of hard offset
+   shadows. One system sans throughout, normal letter spacing.
 
    TWO INK SCALES — this is the load-bearing idea, do not collapse it.
-     --ink*    text on a CARD (cream)   → dark
-     --on-*    text on the GROUND (teal) → light
-   Which one an element uses depends on whether IT paints a background,
-   not on where it sits in the tree. A pill on the ground takes --on-*;
-   the same pill filled takes --ink*. Getting this wrong is invisible text,
-   not merely low contrast — measured 1.2 : 1 before the split existed.
+     --ink*    text on a CARD (white)   → dark
+     --on-*    text on the GROUND (light) → dark
+
+   The ground is light now, so both scales are dark inks; they still differ
+   in strength (card ink is near-black, ground ink is neutral slate) and both
+   clear 4.5 : 1 on the surface they are painted on. Which one an element
+   uses depends on whether IT paints a background, not on where it sits in
+   the tree. Getting this wrong is invisible text, not merely low contrast.
 
    THEMING RULE — never transition a var()-driven colour property, and never
    transition background-color that changes via an attribute selector
@@ -22,8 +23,7 @@
    colour permanently. Theme swaps are instantaneous by design; only
    opacity and transform are transitioned.
 
-   A theme changes colour and ornament ONLY — never layout. Verified by a
-   geometry probe: 373 elements, 0 positional deltas between themes.
+   A theme changes colour and ornament ONLY — never layout.
    ============================================================ */
 
 :root {
@@ -34,39 +34,36 @@
   --page-gutter: 16px;
   --card-padding: 16px;
   --section-gap: 16px;
-  --type-caption: 11px; /* letter-spaced capitals only */
-  --type-meta: 12px;    /* sentence-case supporting text */
+  --type-caption: 11px; /* sentence-case labels, or a short overline */
+  --type-meta: 12px;    /* supporting text */
   --tap-target: 44px;
   /* Desk width (≥1100 px): the menu column, and the one page frame every
-     ordinary page's column shares (the width Family Cards and the Owlery
-     already used). */
+     ordinary page's column shares. */
   --side-width: 236px;
   --frame-width: 1040px;
 
-  --radius: 4px;
-  --radius-sm: 3px;
+  --radius: 12px;
+  --radius-sm: 8px;
   --radius-pill: 999px;
-  --border: 2px;
+  --border: 1px;
 
-  /* Palatino-family serif. Every device in this house is Apple, so this
-     resolves to Iowan Old Style and needs no web font — which keeps the
-     app renderable with zero external fetches. */
-  --display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --body:    'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --track: .26em;   /* letterspacing for caps labels */
+  /* The system sans. Resolves to Inter where installed, then the platform UI
+     face; no web font and zero external fetches, same rule as before. */
+  --display: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --body:    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --track: .01em;   /* label tracking: essentially normal */
 
   /* The hand a child writes in — Owlery letter content only. Ships on every
-     Apple device in the house; zero external fetches, same reasoning as Iowan. */
+     Apple device in the house; zero external fetches. */
   --hand: 'Bradley Hand', 'Chalkboard SE', 'Marker Felt', 'Comic Sans MS', cursive;
 
-  /* Wax-seal modelling: translucent overlays laid over var(--accent), identical
-     in every theme — declared here so no literal ever sits in component CSS. */
-  --wax-hi: rgba(255, 255, 255, .22);
-  --wax-lo: rgba(0, 0, 0, .26);
+  /* Translucent overlays for modelled controls: identical in every theme —
+     declared here so no literal ever sits in component CSS. */
+  --wax-hi: rgba(255, 255, 255, .38);
+  --wax-lo: rgba(15, 23, 42, .12);
 
-  /* motion: Alex's picks in the feel lab (ISC-15, ISC-21), 2026-11-12: speed Steady, press Dip.
-     Every UI transition and non-looping animation in client CSS takes its duration and
-     curve from these; the three exemption lists in the smooth pass's Decisions keep their own. */
+  /* motion: speed Steady, press Dip. Every UI transition and non-looping
+     animation in client CSS takes its duration and curve from these. */
   --motion-fast: 90ms;
   --motion-base: 120ms;
   --motion-slow: 240ms;
@@ -79,422 +76,395 @@
   --press-property: scale;
   --press-in-property: scale;
 
-  /* The kitchen wall (run ISA burrow-wall-command-center, pass 1). Identical in
-     every theme, so they live here and never in a theme block: the wall's
-     look follows the season through the theme tokens it reads, and these
-     only carry the approved mockup's fixed light, shade and Pat's glow.
-     The wall draws in one stack: P052 is the Palatino-style face the Pi has. */
-  --wall-serif: 'Iowan Old Style', P052, 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  --wall-foil:    #ffe9a6;               /* the gold foil's bright stop on THE BURROW */
-  --wall-speck-1: rgba(255,255,255,.10); /* the ground's flecks, and the doors' top light */
-  --wall-speck-2: rgba(255,255,255,.07);
-  --wall-speck-3: rgba(255,255,255,.06);
-  --wall-shade-1: rgba(0,0,0,.18);       /* a card's outer mat */
-  --wall-shade-2: rgba(0,0,0,.45);       /* a card's and a door's drop shadow */
-  --wall-shade-3: rgba(0,0,0,.25);       /* a door's inner mat */
-  --wall-shade-4: rgba(0,0,0,.22);       /* a door's foot */
-  --pat-glow-1:    #fff8dc;
-  --pat-glow-2:    #f6c95a;
-  --pat-glow-3:    #9ff0e2;
+  /* The kitchen wall: the same fixed light, shade and Pat's glow in every
+     look. The wall now reads as a clean light dashboard, so the "foil" is a
+     quiet slate and the flecks are a faint dark grain rather than light. */
+  --wall-serif: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --wall-foil:    #171c24;               /* the title's ink, no foil */
+  --wall-speck-1: rgba(15,23,42,.045);   /* the ground's flecks, and the doors' top light */
+  --wall-speck-2: rgba(15,23,42,.035);
+  --wall-speck-3: rgba(15,23,42,.025);
+  --wall-shade-1: rgba(15,23,42,.06);    /* a card's outer mat */
+  --wall-shade-2: rgba(15,23,42,.16);    /* a card's and a door's drop shadow */
+  --wall-shade-3: rgba(15,23,42,.08);    /* a door's inner mat */
+  --wall-shade-4: rgba(15,23,42,.06);    /* a door's foot */
+  --pat-glow-1:    #ffffff;
+  --pat-glow-2:    #93c5fd;
+  --pat-glow-3:    #5eead4;
   --pat-glow-4:    #ffffff;
-  --pat-wash:      rgba(246,201,90,.38);
-  --pat-scrim:     rgba(10,2,3,.55);
-  --pat-door-1:    #1d5a56;
-  --pat-door-2:    #0d3b39;
-  --pat-door-line: #ffe9a6;
-  --pat-orb-1:     #fffbe8;
-  --pat-orb-2:     #f6c95a;
-  --pat-orb-3:     #b8912a;
-  --pat-orb-4:     #5a4310;
-  --pat-orb-halo:  rgba(246,201,90,.8);
+  --pat-wash:      rgba(47,111,237,.22);
+  --pat-scrim:     rgba(15,23,42,.55);
+  --pat-door-1:    #2f6fed;
+  --pat-door-2:    #1d4ed8;
+  --pat-door-line: #dbeafe;
+  --pat-orb-1:     #ffffff;
+  --pat-orb-2:     #93c5fd;
+  --pat-orb-3:     #3b82f6;
+  --pat-orb-4:     #1e3a8a;
+  --pat-orb-halo:  rgba(59,130,246,.6);
 
-  /* The wall's kit (run ISA wall-kit, approved mockups beats-1 and beats-4).
-     The same in every look: the note is written on cream paper and Burrow Koin is gold in
-     every season, so a look changes neither (the ground behind them still follows it).
-     The note's inks are told apart by name as well as colour (ISC-53); these name them. */
-  --kit-note-black: #1f2422;
-  --kit-note-red:   #a8232e;
-  --kit-note-blue:  #1d4f91;
-  --kit-note-green: #1f6b45;
-  --kit-note-gold:  #94700f;
-  --kit-koin-1:     #fff6d6;               /* the balance pill's light top */
-  --kit-koin-2:     #f3e2b0;               /* and its foot */
-  --kit-koin-edge:  rgba(115,86,20,.18);   /* the pill's pressed lip */
-  --kit-ring-dark:  #5a4310;               /* a face ring's outer keyline */
-  /* The Daily Burrow's newsprint (approved mockup beats-3): its own paper and ink, the same in every look. */
-  --news-paper:   #f6ecd4;
-  --news-paper-2: #efe2c3;                 /* the back of a turning page */
-  --news-ink:     #231a12;
-  --news-ink-2:   #5a4a35;
-  --news-rule:    #3a2c1c;
-  --news-fold:    rgba(90,62,20,.07);      /* the sheet's centre fold, and its light edge */
-  --news-fold-lit: rgba(255,255,255,.22);
-  --news-age:     rgba(120,84,30,.16);     /* the sheet's yellowed edge */
-  --news-dot:     rgba(58,44,28,.22);      /* the dot screen printed over the photograph */
-  --news-vign:    rgba(35,26,18,.45);      /* the photograph's darkened edge */
-  --news-lift:    rgba(255,248,225,.55);   /* a turning page's lifting edge */
-  /* The wall Map's iron-gall ink (run ISA burrow-wall-map ISC-15): a hand-inked plan on the
-     parchment, the same in every look as the newsprint's ink is. Both are card inks (the
-     parchment paints its own background); --map-ink also letters the room names. */
-  --map-ink:      #3a2213;                 /* walls, doors, stairs, the ribbons and the names */
-  --map-ink-fine: #6a4528;                 /* furniture and fine detail; decoration, never text */
+  /* The wall's kit: the note is written on a white card and Burrow Koin reads
+     as a neutral balance chip in every look. The note's inks are told apart by
+     name as well as colour; these name them. */
+  --kit-note-black: #1f2937;
+  --kit-note-red:   #b91c1c;
+  --kit-note-blue:  #1d4ed8;
+  --kit-note-green: #15803d;
+  --kit-note-gold:  #64748b;
+  --kit-koin-1:     #ffffff;               /* the balance pill's light top */
+  --kit-koin-2:     #eef2f7;               /* and its foot */
+  --kit-koin-edge:  rgba(15,23,42,.12);    /* the pill's pressed lip */
+  --kit-ring-dark:  #334155;               /* a face ring's outer keyline */
+  /* The Daily Burrow's front page: white stock and near-black ink, the same in
+     every look, so the moving-photo screen reads as a clean news card. */
+  --news-paper:   #ffffff;
+  --news-paper-2: #f4f6f9;                 /* the back of a turning page */
+  --news-ink:     #171c24;
+  --news-ink-2:   #525c6b;
+  --news-rule:    #d8dee9;
+  --news-fold:    rgba(15,23,42,.04);      /* the sheet's centre fold */
+  --news-fold-lit: rgba(255,255,255,.6);
+  --news-age:     rgba(15,23,42,.04);      /* the sheet's edge */
+  --news-dot:     rgba(15,23,42,.12);      /* the dot screen printed over the photograph */
+  --news-vign:    rgba(15,23,42,.22);      /* the photograph's darkened edge */
+  --news-lift:    rgba(255,255,255,.7);    /* a turning page's lifting edge */
+  /* The wall Map's line ink: a clean slate plan on a white card, the same in
+     every look. Both are card inks; --map-ink also letters the room names. */
+  --map-ink:      #334155;                 /* walls, doors, stairs, the names */
+  --map-ink-fine: #64748b;                 /* furniture and fine detail; decoration, never text */
 }
 
 /* ---------------- BASE ---------------- */
 :root[data-theme="base"],
 :root:not([data-theme]) {
   /* ground */
-  --bg:         #0d3b39;   /* deep teal — the page */
-  --bg-2:       #0a302e;
+  --bg:         #eef1f6;   /* soft neutral page */
+  --bg-2:       #e4e9f1;
 
   /* card surfaces */
-  --surface:    #f8f0de;   /* cream — the printed card */
-  --surface-2:  #f0e4c9;
-  --surface-3:  #e6d5b2;
+  --surface:    #ffffff;   /* the elevated card */
+  --surface-2:  #f5f7fa;
+  --surface-3:  #eceff4;
 
   /* rules and keylines */
-  --line:       #c9a227;   /* gold */
-  --line-soft:  #d9c48f;
+  --line:       #d8dee9;
+  --line-soft:  #e5e9f0;
 
   /* ink ON A CARD */
-  --ink:        #1c2a29;
-  --ink-2:      #5c5340;
-  --ink-3:      #7a6f56;   /* decoration only, never text */
+  --ink:        #171c24;
+  --ink-2:      #525c6b;
+  --ink-3:      #7b8595;   /* decoration only, never text */
 
-  /* ink ON THE GROUND */
-  --on-bg:      #f8f0de;
-  --on-bg-2:    #dcc99a;
-  --on-bg-3:    #b7a679;
-  --on-accent:  #e8b93f;   /* accent legible on the ground */
-  --on-ok:      #8fd0a8;   /* success legible on the ground */
+  /* ink ON THE GROUND (now light, so this is a dark slate family) */
+  --on-bg:      #171c24;
+  --on-bg-2:    #4a5464;
+  --on-bg-3:    #5f6a7a;
+  --on-accent:  #1d4ed8;   /* accent legible on the ground */
+  --on-ok:      #0f7a44;   /* success legible on the ground */
 
   /* accents */
-  --accent:     #8e2b2b;   /* oxblood — actions, counts, CTA */
-  --accent-ink: #8e2b2b;   /* accent TEXT on cream, including surface-3 */
-  --accent-2:   #0f4c4a;   /* deep teal — success, secondary */
-  --gold:       #b8912a;
-  --gold-ink:   #735614;   /* readable on the deepest cream */
-  --disabled-bg: #e6d5b2;
-  --disabled-ink: #5c5340;
-  --disabled-line: #735614;
+  --accent:     #2f6fed;   /* indigo-blue — actions, counts, CTA */
+  --accent-ink: #1d4ed8;   /* accent TEXT on white, including surface-3 */
+  --accent-2:   #0f9d8f;   /* teal — secondary */
+  --gold:       #94a3b8;   /* decorative keyline, now a quiet slate */
+  --gold-ink:   #475569;   /* readable slate on the deepest surface */
+  --disabled-bg: #e6eaf1;
+  --disabled-ink: #5b6572;
+  --disabled-line: #c3cbd8;
 
   /* The Calendar — one hue per feed, in BOTH ink scales.
-     --cal-*    the feed's ink ON A CARD (a day cell, the day detail)
-     --on-cal-* the same feed's ink ON THE GROUND (the legend, the masthead)
-     family is derived from --accent-2 / --on-ok, work from --accent / --on-accent. */
-  --cal-family:    #0f4c4a;
-  --cal-work:      #8e2b2b;
-  --cal-today:     #8e2b2b;
-  --on-cal-family: #8fd0a8;
-  --on-cal-work:   #e8b93f;
-  --on-cal-today:  #e8b93f;
+     --cal-*    the feed's ink ON A CARD
+     --on-cal-* the same feed's ink ON THE GROUND */
+  --cal-family:    #0f766e;
+  --cal-work:      #1d4ed8;
+  --cal-today:     #1d4ed8;
+  --on-cal-family: #0f766e;
+  --on-cal-work:   #1d4ed8;
+  --on-cal-today:  #1d4ed8;
 
-  --glow:       rgba(201,162,39,.22);
-  --glow-2:     rgba(142,43,43,.18);
-  /* The page behind a pop-up: --bg at .78, the More sheet's backdrop as one colour. */
-  --backdrop:   rgba(13,59,57,.78);
-  --shadow:     5px 5px 0 rgba(12,44,42,.45);
-  --shadow-sm:  2px 2px 0 rgba(12,44,42,.45);
+  --glow:       rgba(47,111,237,.08);
+  --glow-2:     rgba(15,157,143,.06);
+  /* The page behind a pop-up: a neutral dark scrim. */
+  --backdrop:   rgba(15,23,42,.48);
+  --shadow:     0 1px 2px rgba(15,23,42,.06), 0 2px 8px rgba(15,23,42,.08);
+  --shadow-sm:  0 1px 2px rgba(15,23,42,.08);
 
-  /* Marauder's Map */
-  --candle:      #e8b93f;
-  --candle-halo: rgba(232,185,63,.28);
-  --wash:        rgba(232,185,63,.16);
-  --parch-stain: rgba(122,111,86,.08);
+  /* The Map's lit indicator */
+  --candle:      #f59e0b;
+  --candle-halo: rgba(245,158,11,.18);
+  --wash:        rgba(47,111,237,.06);
+  --parch-stain: rgba(15,23,42,.03);
 }
 
 /* ---------------- HALLOWEEN ---------------- */
 /* A season changes these values and nothing else. Adding Christmas, Easter
    or a birthday takeover means adding one more block of exactly this shape. */
 :root[data-theme="halloween"] {
-  --bg:         #2b1435;   /* aubergine */
-  --bg-2:       #22102b;
+  --bg:         #f6f2e8;   /* warm neutral */
+  --bg-2:       #efe9dc;
 
-  --surface:    #f6e8cf;
-  --surface-2:  #eeddba;
-  --surface-3:  #e2cda2;
+  --surface:    #ffffff;
+  --surface-2:  #faf6ee;
+  --surface-3:  #f1e9da;
 
-  --line:       #d98a2b;
-  --line-soft:  #c9a76a;
+  --line:       #e3d6bf;
+  --line-soft:  #ece2ce;
 
-  --ink:        #1c2a29;
-  --ink-2:      #5c5340;
-  --ink-3:      #7a6f56;   /* decoration only, never text */
+  --ink:        #1c1a16;
+  --ink-2:      #5c5546;
+  --ink-3:      #8a8172;   /* decoration only, never text */
 
-  --on-bg:      #f6e8cf;
-  --on-bg-2:    #e0b56f;
-  --on-bg-3:    #bd9a63;
-  --on-accent:  #f0a03a;
-  --on-ok:      #aada8c;
+  --on-bg:      #1c1a16;
+  --on-bg-2:    #55503f;
+  --on-bg-3:    #6a6455;
+  --on-accent:  #9a4408;
+  --on-ok:      #0f7a44;
 
-  --accent:     #b4460f;   /* pumpkin */
-  --accent-ink: #8f370b;
-  --accent-2:   #4a2a5e;
-  --gold:       #d98a2b;
-  --gold-ink:   #705211;
-  --disabled-bg: #e2cda2;
-  --disabled-ink: #5c5340;
-  --disabled-line: #705211;
+  --accent:     #b45309;   /* pumpkin, deepened for white text */
+  --accent-ink: #9a4408;
+  --accent-2:   #7c3aed;   /* violet */
+  --gold:       #a8a29e;
+  --gold-ink:   #57534e;
+  --disabled-bg: #f1e9da;
+  --disabled-ink: #6a6455;
+  --disabled-line: #cdbfa4;
 
-  /* The Calendar — same two feeds, this season's palette. The card inks are the
-     season's green and pumpkin taken darker so they still clear 4.5 : 1 on the
-     deepest cream (--surface-3); the ground inks are --on-ok / --on-accent. */
-  --cal-family:    #375326;
-  --cal-work:      #8a350b;
-  --cal-today:     #8a350b;
-  --on-cal-family: #aada8c;
-  --on-cal-work:   #f0a03a;
-  --on-cal-today:  #f0a03a;
+  --cal-family:    #7c3aed;
+  --cal-work:      #9a4408;
+  --cal-today:     #9a4408;
+  --on-cal-family: #7c3aed;
+  --on-cal-work:   #9a4408;
+  --on-cal-today:  #9a4408;
 
-  --glow:       rgba(217,138,43,.24);
-  --glow-2:     rgba(180,70,15,.20);
-  --backdrop:   rgba(43,20,53,.78);
-  --shadow:     5px 5px 0 rgba(30,10,38,.5);
-  --shadow-sm:  2px 2px 0 rgba(30,10,38,.5);
+  --glow:       rgba(180,83,9,.08);
+  --glow-2:     rgba(124,58,237,.06);
+  --backdrop:   rgba(28,26,22,.48);
+  --shadow:     0 1px 2px rgba(41,34,20,.07), 0 2px 8px rgba(41,34,20,.09);
+  --shadow-sm:  0 1px 2px rgba(41,34,20,.09);
 
-  /* Marauder's Map */
-  --candle:      #f0a03a;
-  --candle-halo: rgba(240,160,58,.30);
-  --wash:        rgba(240,160,58,.18);
-  --parch-stain: rgba(150,89,26,.08);
+  --candle:      #d97706;
+  --candle-halo: rgba(217,119,6,.18);
+  --wash:        rgba(180,83,9,.06);
+  --parch-stain: rgba(41,34,20,.03);
 }
 
-/* ---------------- CHRISTMAS · Fireside red ----------------
-   Christmas in the Burrow (run ISA christmas-season, F2; D-theme). Three
-   looks, one block each, every block self-contained so a sweep that reads one
-   block reads a whole theme. Each carries every token Everyday carries, plus
-   the season's own (--xmas-*): the painted header, the snow, the gold foil,
-   the button gradient and the gold keyline. Only the tokens listed in
-   test/christmas-tokens.test.ts (PER_LOOK) differ between the three looks.
-
-   Fireside red (`christmas`) is the default, and what the wall and anyone who
-   has not picked a look wear. Its ground is a deep cranberry, darker than the
-   mockup's #74191c on purpose: the accent (holly green) must clear 3 : 1
-   against the ground AND carry cream button text at 4.5 : 1, and only a ground
-   this dark leaves room for both. Green on red is the worst pair for a
-   colourblind reader, so the luminance gap does the telling and every accent
-   button also carries the gold keyline (christmas.css). */
+/* ---------------- CHRISTMAS · Fireside red ---------------- */
+/* Christmas is a light, modern card system with a cranberry accent. Each block
+   is self-contained and carries every token Everyday carries, plus the
+   season's own (--xmas-*). */
 :root[data-theme="christmas"] {
   /* ground */
-  --bg:         #460c10;   /* cranberry by the fire */
-  --bg-2:       #330709;
+  --bg:         #f7f3f5;   /* cool neutral with a red cast */
+  --bg-2:       #efe8eb;
 
   /* card surfaces */
-  --surface:    #fbf3e2;
-  --surface-2:  #f3e7cf;
-  --surface-3:  #e7d6b4;
+  --surface:    #ffffff;
+  --surface-2:  #faf6f7;
+  --surface-3:  #f0e9eb;
 
   /* rules and keylines */
-  --line:       #e0b84a;
-  --line-soft:  #e2cf9a;
+  --line:       #e2d6da;
+  --line-soft:  #ece2e5;
 
   /* ink ON A CARD */
-  --ink:        #1c2a29;
-  --ink-2:      #5c5340;
-  --ink-3:      #7a6f56;   /* decoration only, never text */
+  --ink:        #1a1a1d;
+  --ink-2:      #56535a;
+  --ink-3:      #8b8790;   /* decoration only, never text */
 
   /* ink ON THE GROUND */
-  --on-bg:      #fbf3e2;
-  --on-bg-2:    #ecdcb8;
-  --on-bg-3:    #d9c9a8;
-  --on-accent:  #f6c95a;
-  --on-ok:      #b4e3ba;
+  --on-bg:      #1a1a1d;
+  --on-bg-2:    #4e4b54;
+  --on-bg-3:    #63606a;
+  --on-accent:  #9b1c27;
+  --on-ok:      #0f7a44;
 
   /* accents */
-  --accent:     #307c53;   /* holly green: actions, counts, CTA */
-  --accent-ink: #1f5a3c;   /* accent TEXT on cream, including surface-3 */
-  --accent-2:   #145452;   /* spruce: success, secondary (blue-leaning, never the accent's twin) */
-  --gold:       #b8912a;
-  --gold-ink:   #735614;
-  --disabled-bg: #e7d6b4;
-  --disabled-ink: #5c5340;
-  --disabled-line: #735614;
+  --accent:     #b4232f;   /* cranberry: actions, counts, CTA */
+  --accent-ink: #9b1c27;   /* accent TEXT on white */
+  --accent-2:   #0f766e;   /* spruce */
+  --gold:       #a8a29e;
+  --gold-ink:   #57534e;
+  --disabled-bg: #f0e9eb;
+  --disabled-ink: #63606a;
+  --disabled-line: #cbbcc1;
 
-  /* The Calendar: family from --accent-2 / --on-ok, work from --accent-ink / --on-accent. */
-  --cal-family:    #145452;
-  --cal-work:      #1f5a3c;
-  --cal-today:     #1f5a3c;
-  --on-cal-family: #b4e3ba;
-  --on-cal-work:   #f6c95a;
-  --on-cal-today:  #f6c95a;
+  /* The Calendar: family from --accent-2, work from --accent-ink. */
+  --cal-family:    #0f766e;
+  --cal-work:      #9b1c27;
+  --cal-today:     #9b1c27;
+  --on-cal-family: #0f766e;
+  --on-cal-work:   #9b1c27;
+  --on-cal-today:  #9b1c27;
 
-  --glow:       rgba(246,201,90,.26);
-  --glow-2:     rgba(48,124,83,.20);
-  --backdrop:   rgba(70,12,16,.78);
-  --shadow:     5px 5px 0 rgba(0,0,0,.5);
-  --shadow-sm:  2px 2px 0 rgba(0,0,0,.5);
+  --glow:       rgba(180,35,47,.07);
+  --glow-2:     rgba(15,118,110,.06);
+  --backdrop:   rgba(26,26,29,.48);
+  --shadow:     0 1px 2px rgba(30,20,23,.06), 0 2px 8px rgba(30,20,23,.08);
+  --shadow-sm:  0 1px 2px rgba(30,20,23,.08);
 
-  /* Marauder's Map */
-  --candle:      #f6c95a;
-  --candle-halo: rgba(246,201,90,.30);
-  --wash:        rgba(246,201,90,.18);
-  --parch-stain: rgba(150,89,26,.08);
+  /* the Map's lit indicator */
+  --candle:      #f59e0b;
+  --candle-halo: rgba(245,158,11,.18);
+  --wash:        rgba(180,35,47,.06);
+  --parch-stain: rgba(30,20,23,.03);
 
   /* the season's own */
-  --xmas-header:      none;   /* the painted header: the sitting room */
+  --xmas-header:      none;   /* the painted header */
   --xmas-sleigh:      none;   /* the painted sleigh */
-  --xmas-scrim:       rgba(0,0,0,.34);    /* over the whole painting, so ground ink reads on it */
-  --xmas-scrim-core:  rgba(0,0,0,.52);    /* a pool of shade behind the title */
-  --xmas-ink-shadow:  rgba(0,0,0,.9);     /* the shadow under every word on the painting */
-  --xmas-snow:        rgba(255,255,255,.85);  /* falling flakes */
-  --xmas-snow-cap:    #fffdf7;            /* snow lying on the masthead's edge and on cards */
-  --xmas-snow-shade:  rgba(120,140,190,.5);
-  --xmas-foil-1:      #f6c95a;            /* the gold-foil title, three stops */
-  --xmas-foil-2:      #fff3c4;
-  --xmas-foil-3:      #e0b84a;
-  --xmas-cta-shade:   rgba(0,0,0,.22);    /* the button gradient: the button's own colour, darker at the foot */
-  --xmas-keyline:     rgba(246,201,90,.9);  /* gold keyline on every accent button */
+  --xmas-scrim:       rgba(255,255,255,.34);   /* over the painting */
+  --xmas-scrim-core:  rgba(255,255,255,.5);    /* behind the title */
+  --xmas-ink-shadow:  rgba(15,23,42,.25);      /* under every word on the painting */
+  --xmas-snow:        rgba(255,255,255,.9);    /* falling flakes */
+  --xmas-snow-cap:    #ffffff;                 /* snow on cards and mastheads */
+  --xmas-snow-shade:  rgba(15,23,42,.06);
+  --xmas-foil-1:      #475569;                 /* the title's three stops, now slate */
+  --xmas-foil-2:      #64748b;
+  --xmas-foil-3:      #334155;
+  --xmas-cta-shade:   rgba(15,23,42,.12);      /* the button gradient's foot */
+  --xmas-keyline:     rgba(15,23,42,.15);      /* keyline on every accent button */
 }
 
-/* ---------------- CHRISTMAS · Evergreen ----------------
-   Inside the Christmas tree. Same shape as Fireside red; the ground is a deep
-   pine and the accent a bright cranberry (3 : 1 on the ground by luminance,
-   not by hue). */
+/* ---------------- CHRISTMAS · Evergreen ---------------- */
+/* Same shape as Fireside red; a pine accent on a clean neutral ground. */
 :root[data-theme="christmas-evergreen"] {
-  --bg:         #10261a;   /* deep pine */
-  --bg-2:       #0a1a11;
+  --bg:         #f1f6f3;
+  --bg-2:       #e6efe9;
 
-  --surface:    #fbf3e2;
-  --surface-2:  #f3e7cf;
-  --surface-3:  #e7d6b4;
+  --surface:    #ffffff;
+  --surface-2:  #f6faf8;
+  --surface-3:  #e8f0eb;
 
-  --line:       #e0b84a;
-  --line-soft:  #e2cf9a;
+  --line:       #d3e0d8;
+  --line-soft:  #e2ece6;
 
-  --ink:        #1c2a29;
-  --ink-2:      #5c5340;
-  --ink-3:      #7a6f56;   /* decoration only, never text */
+  --ink:        #171d1a;
+  --ink-2:      #525f59;
+  --ink-3:      #7f8b85;   /* decoration only, never text */
 
-  --on-bg:      #fbf3e2;
-  --on-bg-2:    #ecdcb8;
-  --on-bg-3:    #d9c9a8;
-  --on-accent:  #f6c95a;
-  --on-ok:      #b4e3ba;
+  --on-bg:      #171d1a;
+  --on-bg-2:    #4a5651;
+  --on-bg-3:    #5f6b66;
+  --on-accent:  #26663f;
+  --on-ok:      #0f7a44;
 
-  --accent:     #cc3440;   /* cranberry */
-  --accent-ink: #8e1f2b;
-  --accent-2:   #145452;
-  --gold:       #b8912a;
-  --gold-ink:   #735614;
-  --disabled-bg: #e7d6b4;
-  --disabled-ink: #5c5340;
-  --disabled-line: #735614;
+  --accent:     #2f7d4f;   /* pine */
+  --accent-ink: #26663f;
+  --accent-2:   #0f766e;
+  --gold:       #a8a29e;
+  --gold-ink:   #57534e;
+  --disabled-bg: #e8f0eb;
+  --disabled-ink: #5f6b66;
+  --disabled-line: #c2d2c9;
 
-  --cal-family:    #145452;
-  --cal-work:      #8e1f2b;
-  --cal-today:     #8e1f2b;
-  --on-cal-family: #b4e3ba;
-  --on-cal-work:   #f6c95a;
-  --on-cal-today:  #f6c95a;
+  --cal-family:    #0f766e;
+  --cal-work:      #26663f;
+  --cal-today:     #26663f;
+  --on-cal-family: #0f766e;
+  --on-cal-work:   #26663f;
+  --on-cal-today:  #26663f;
 
-  --glow:       rgba(246,201,90,.26);
-  --glow-2:     rgba(204,52,64,.20);
-  --backdrop:   rgba(16,38,26,.78);
-  --shadow:     5px 5px 0 rgba(0,0,0,.5);
-  --shadow-sm:  2px 2px 0 rgba(0,0,0,.5);
+  --glow:       rgba(47,125,79,.07);
+  --glow-2:     rgba(15,118,110,.06);
+  --backdrop:   rgba(23,29,26,.48);
+  --shadow:     0 1px 2px rgba(18,30,24,.06), 0 2px 8px rgba(18,30,24,.08);
+  --shadow-sm:  0 1px 2px rgba(18,30,24,.08);
 
-  /* Marauder's Map */
-  --candle:      #f6c95a;
-  --candle-halo: rgba(246,201,90,.30);
-  --wash:        rgba(246,201,90,.18);
-  --parch-stain: rgba(150,89,26,.08);
+  --candle:      #f59e0b;
+  --candle-halo: rgba(245,158,11,.18);
+  --wash:        rgba(47,125,79,.06);
+  --parch-stain: rgba(18,30,24,.03);
 
   /* the season's own */
-  --xmas-header:      none;  /* inside the tree */
+  --xmas-header:      none;
   --xmas-sleigh:      none;
-  --xmas-scrim:       rgba(0,0,0,.34);
-  --xmas-scrim-core:  rgba(0,0,0,.52);
-  --xmas-ink-shadow:  rgba(0,0,0,.9);
-  --xmas-snow:        rgba(255,255,255,.85);
-  --xmas-snow-cap:    #fffdf7;
-  --xmas-snow-shade:  rgba(120,140,190,.5);
-  --xmas-foil-1:      #f6c95a;
-  --xmas-foil-2:      #fff3c4;
-  --xmas-foil-3:      #e0b84a;
-  --xmas-cta-shade:   rgba(0,0,0,.22);
-  --xmas-keyline:     rgba(246,201,90,.9);
+  --xmas-scrim:       rgba(255,255,255,.34);
+  --xmas-scrim-core:  rgba(255,255,255,.5);
+  --xmas-ink-shadow:  rgba(15,23,42,.25);
+  --xmas-snow:        rgba(255,255,255,.9);
+  --xmas-snow-cap:    #ffffff;
+  --xmas-snow-shade:  rgba(15,23,42,.06);
+  --xmas-foil-1:      #475569;
+  --xmas-foil-2:      #64748b;
+  --xmas-foil-3:      #334155;
+  --xmas-cta-shade:   rgba(15,23,42,.12);
+  --xmas-keyline:     rgba(15,23,42,.15);
 }
 
-/* ---------------- CHRISTMAS · Gingerbread ----------------
-   The gingerbread village. Same shape again; the ground is a dark treacle
-   brown and the accent the same cranberry as Evergreen. */
+/* ---------------- CHRISTMAS · Gingerbread ---------------- */
+/* The gingerbread look: a warm neutral ground and a baked-orange accent. */
 :root[data-theme="christmas-gingerbread"] {
-  --bg:         #371a0b;   /* treacle */
-  --bg-2:       #281205;
+  --bg:         #f8f3ee;
+  --bg-2:       #f0e7de;
 
-  --surface:    #fbf3e2;
-  --surface-2:  #f3e7cf;
-  --surface-3:  #e7d6b4;
+  --surface:    #ffffff;
+  --surface-2:  #fbf7f3;
+  --surface-3:  #f1e8df;
 
-  --line:       #e0b84a;
-  --line-soft:  #e2cf9a;
+  --line:       #e5d8ca;
+  --line-soft:  #efe5da;
 
-  --ink:        #1c2a29;
-  --ink-2:      #5c5340;
-  --ink-3:      #7a6f56;   /* decoration only, never text */
+  --ink:        #1d1915;
+  --ink-2:      #5a5045;
+  --ink-3:      #8a7f72;   /* decoration only, never text */
 
-  --on-bg:      #fbf3e2;
-  --on-bg-2:    #ecdcb8;
-  --on-bg-3:    #d9c9a8;
-  --on-accent:  #f6c95a;
-  --on-ok:      #b4e3ba;
+  --on-bg:      #1d1915;
+  --on-bg-2:    #544a3f;
+  --on-bg-3:    #655c50;
+  --on-accent:  #8f3d12;
+  --on-ok:      #0f7a44;
 
-  --accent:     #cc3440;   /* cranberry */
-  --accent-ink: #8e1f2b;
-  --accent-2:   #145452;
-  --gold:       #b8912a;
-  --gold-ink:   #735614;
-  --disabled-bg: #e7d6b4;
-  --disabled-ink: #5c5340;
-  --disabled-line: #735614;
+  --accent:     #b4501f;   /* baked orange */
+  --accent-ink: #8f3d12;
+  --accent-2:   #0f766e;
+  --gold:       #a8a29e;
+  --gold-ink:   #57534e;
+  --disabled-bg: #f1e8df;
+  --disabled-ink: #655c50;
+  --disabled-line: #d3c2af;
 
-  --cal-family:    #145452;
-  --cal-work:      #8e1f2b;
-  --cal-today:     #8e1f2b;
-  --on-cal-family: #b4e3ba;
-  --on-cal-work:   #f6c95a;
-  --on-cal-today:  #f6c95a;
+  --cal-family:    #0f766e;
+  --cal-work:      #8f3d12;
+  --cal-today:     #8f3d12;
+  --on-cal-family: #0f766e;
+  --on-cal-work:   #8f3d12;
+  --on-cal-today:  #8f3d12;
 
-  --glow:       rgba(246,201,90,.26);
-  --glow-2:     rgba(204,52,64,.20);
-  --backdrop:   rgba(55,26,11,.78);
-  --shadow:     5px 5px 0 rgba(0,0,0,.5);
-  --shadow-sm:  2px 2px 0 rgba(0,0,0,.5);
+  --glow:       rgba(180,80,31,.07);
+  --glow-2:     rgba(15,118,110,.06);
+  --backdrop:   rgba(29,25,21,.48);
+  --shadow:     0 1px 2px rgba(33,25,16,.06), 0 2px 8px rgba(33,25,16,.08);
+  --shadow-sm:  0 1px 2px rgba(33,25,16,.08);
 
-  /* Marauder's Map */
-  --candle:      #f6c95a;
-  --candle-halo: rgba(246,201,90,.30);
-  --wash:        rgba(246,201,90,.18);
-  --parch-stain: rgba(150,89,26,.08);
+  --candle:      #d97706;
+  --candle-halo: rgba(217,119,6,.18);
+  --wash:        rgba(180,80,31,.06);
+  --parch-stain: rgba(33,25,16,.03);
 
   /* the season's own */
-  --xmas-header:      none;  /* the gingerbread village */
+  --xmas-header:      none;
   --xmas-sleigh:      none;
-  --xmas-scrim:       rgba(0,0,0,.34);
-  --xmas-scrim-core:  rgba(0,0,0,.52);
-  --xmas-ink-shadow:  rgba(0,0,0,.9);
-  --xmas-snow:        rgba(255,255,255,.85);
-  --xmas-snow-cap:    #fffdf7;
-  --xmas-snow-shade:  rgba(120,140,190,.5);
-  --xmas-foil-1:      #f6c95a;
-  --xmas-foil-2:      #fff3c4;
-  --xmas-foil-3:      #e0b84a;
-  --xmas-cta-shade:   rgba(0,0,0,.22);
-  --xmas-keyline:     rgba(246,201,90,.9);
+  --xmas-scrim:       rgba(255,255,255,.34);
+  --xmas-scrim-core:  rgba(255,255,255,.5);
+  --xmas-ink-shadow:  rgba(15,23,42,.25);
+  --xmas-snow:        rgba(255,255,255,.9);
+  --xmas-snow-cap:    #ffffff;
+  --xmas-snow-shade:  rgba(15,23,42,.06);
+  --xmas-foil-1:      #475569;
+  --xmas-foil-2:      #64748b;
+  --xmas-foil-3:      #334155;
+  --xmas-cta-shade:   rgba(15,23,42,.12);
+  --xmas-keyline:     rgba(15,23,42,.15);
 }
 
 /* ============================================================
-   CONTRACT FOR PHASE 1
+   CONTRACT
 
    1. No component may hardcode a colour. Every colour is a token above.
    2. Pick the ink scale by asking "does this element paint its own
       background?" — yes → --ink*, no → --on-*.
-   3. Scripture and prayer surfaces use print-craft language only:
-      illuminated-manuscript, letterpress, gold leaf. No wands, spells,
-      potions or witches anywhere near them. Enforced by grep in CI.
-   4. The Scriptorium review card is the one surface that carries NO ornament.
-      Ornament lives in the chrome and in celebration moments.
-   5. Any new theme adds a [data-theme="…"] block of the same shape and
+   3. Surfaces use a soft elevation shadow and a hairline border, never a
+      hard offset block or a double rule.
+   4. Any new theme adds a [data-theme="…"] block of the same shape and
       touches nothing else. If a theme needs a layout change, the design
       is wrong, not the theme.
    ============================================================ */

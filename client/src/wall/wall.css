@@ -54,15 +54,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
   user-select: none;
   -webkit-touch-callout: none;
   background-color: var(--bg);
-  background-image:
-    radial-gradient(circle at 12% 18%, var(--wall-speck-1) 0 2px, transparent 3px),
-    radial-gradient(circle at 70% 60%, var(--wall-speck-2) 0 3px, transparent 4px),
-    radial-gradient(circle at 40% 85%, var(--wall-speck-3) 0 2px, transparent 3px),
-    repeating-linear-gradient(45deg, color-mix(in srgb, var(--line) 4.5%, transparent) 0 2px, transparent 2px 26px),
-    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--line) 4.5%, transparent) 0 2px, transparent 2px 26px),
-    radial-gradient(ellipse at 50% 0%, oklch(from var(--bg) calc(l + .05) c h) 0%, var(--bg) 45%, var(--bg-2) 100%);
-  background-size: 190px 170px, 260px 230px, 150px 210px, auto, auto, auto;
-  background-position: 0 0, 40px 60px, 90px 20px, 0 0, 0 0, 0 0;
+  background-image: none;
 }
 /* The shell's warm pool of light belongs to the phone and desk screens. */
 .app.panel.wall::after { content: none; }
@@ -84,17 +76,16 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
   display: flex; align-items: center; justify-content: space-between;
 }
 .wall-header::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 2px;
-  background: linear-gradient(90deg, transparent, var(--line) 12%, var(--line) 88%, transparent);
+  content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 1px;
+  background: var(--line);
 }
 .wall-word {
-  font-size: 46px; line-height: 1.1; letter-spacing: .34em; font-weight: 600;
-  background: linear-gradient(180deg, var(--wall-foil), var(--line) 55%, var(--gold));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+  font-size: 42px; line-height: 1.1; letter-spacing: .01em; font-weight: 700;
+  color: var(--on-bg);
 }
 .wall-word small {
-  display: block; margin-top: 6px; font-size: 20px; font-weight: 400; letter-spacing: .3em;
-  color: var(--on-bg-2); -webkit-text-fill-color: var(--on-bg-2);
+  display: block; margin-top: 4px; font-size: 20px; font-weight: 500; letter-spacing: .01em;
+  color: var(--on-bg-2);
 }
 .wall-word .wall-lost {
   display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .1em;
@@ -112,19 +103,18 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 /* ---------- cards ---------- */
 .wall-card {
   position: absolute; margin: 0; overflow: hidden; text-align: left;
-  background: var(--surface); color: var(--ink); border-radius: 8px; padding: 26px 32px;
-  box-shadow: 0 0 0 2px var(--line), 0 0 0 8px var(--wall-shade-1), 0 18px 40px var(--wall-shade-2);
+  background: var(--surface); color: var(--ink); border-radius: 16px; padding: 26px 32px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
 }
-.wall-card::before {
-  content: ""; position: absolute; inset: 9px; border: 1.5px solid var(--line-soft); border-radius: 4px; pointer-events: none;
-}
+.wall-card::before { content: none; }
 .wall-label {
   display: flex; justify-content: space-between; align-items: baseline; gap: 16px; white-space: nowrap;
-  font: 600 21px/1.25 var(--wall-serif); letter-spacing: .28em; text-transform: uppercase; color: var(--gold-ink);
+  font: 600 21px/1.25 var(--wall-serif); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2);
 }
 .wall-label em {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-style: normal; font-weight: 400; font-size: 22px; letter-spacing: .06em; text-transform: none; color: var(--ink-2);
+  font-style: normal; font-weight: 400; font-size: 22px; letter-spacing: 0; text-transform: none; color: var(--ink-2);
 }
 
 /* ---------- today ---------- */
@@ -144,15 +134,15 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-ev-past b { font-size: 33px; }
 .wall-ev-past s { text-decoration: line-through; text-decoration-thickness: 2px; }
 .wall-ev-next {
-  margin: 0 -32px; padding-left: 22px; padding-right: 32px; border-left: 10px solid var(--accent);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 85%);
+  margin: 0 -32px; padding-left: 22px; padding-right: 32px; border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 .wall-ev-next small {
   display: block; margin-bottom: 2px; font-size: 22px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--accent-ink);
 }
 .wall-ev-now {
-  margin: 0 -32px; padding-left: 22px; padding-right: 32px; border-left: 10px solid var(--gold);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 14%, transparent), transparent 85%);
+  margin: 0 -32px; padding-left: 22px; padding-right: 32px; border-left: 4px solid var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
 }
 .wall-ev-now b { display: flex; align-items: baseline; gap: 10px; }
 .wall-ev-now [data-today-title] { flex: 1; min-width: 0; }
@@ -406,14 +396,14 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-door {
   position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 24px;
   width: 100%; margin: 0; padding: 0 20px; cursor: pointer;
-  border-radius: 14px; border: 2px solid var(--line); color: var(--on-bg); font-family: var(--wall-serif);
-  background: linear-gradient(180deg, var(--wall-speck-1), var(--wall-shade-4)), var(--bg-2);
-  box-shadow: inset 0 0 0 7px var(--wall-shade-3), inset 0 0 0 8.5px color-mix(in srgb, var(--line) 40%, transparent), 0 12px 26px var(--wall-shade-2);
+  border-radius: 16px; border: 1px solid var(--line); color: var(--ink); font-family: var(--wall-serif);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
-.wall-door svg { flex: none; width: 68px; height: 68px; fill: none; stroke: var(--on-accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.wall-door svg { flex: none; width: 68px; height: 68px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .wall-door-words { display: block; min-width: 0; text-align: left; }
-.wall-door-words b { display: block; font-size: 36px; font-weight: 600; letter-spacing: .13em; white-space: nowrap; }
-.wall-door-words > span { display: block; font-size: 22px; letter-spacing: .02em; color: var(--on-bg-2); white-space: nowrap; }
+.wall-door-words b { display: block; font-size: 34px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.wall-door-words > span { display: block; font-size: 22px; letter-spacing: 0; color: var(--ink-2); white-space: nowrap; }
 
 /* ---------- motion, only for those who have not asked for less ---------- */
 @media (prefers-reduced-motion: no-preference) {

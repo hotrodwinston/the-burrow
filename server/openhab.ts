@@ -1,0 +1,798 @@
+/**
+ * THE HOUSE CLIENT, SPEAKING openHAB.
+ *
+ * The Burrow's modules (Map, Music, Tasks' Zone Mode, the Owlery, dinner) call
+ * one client through `sharedHomeAssistant()`. Those callers were written
+ * against Home Assistant's entity + service model, and their entity ids
+ * (`light.kitchen`, `media_player.living_room`) are stored in SQLite and
+ * rendered by the client. So this file keeps that vocabulary and translates:
+ *
+ *   Home Assistant            openHAB
+ *   ─────────────────────     ───────────────────────────────────────────────
+ *   entity_id                 item name (see `itemFor`)
+ *   GET  /api/states          GET  /rest/items
+ *   POST /api/services/…      PUT  /rest/items/{name}/state  (plain text)
+ *   WebSocket state_changed   GET  /rest/events  (Server-Sent Events)
+ *
+ * `OpenHabClient` deliberately mirrors `HomeAssistantClient`'s public methods
+ * one for one, so `server/ha.ts` can hand it back from `sharedHomeAssistant()`
+ * without a single module changing. Features openHAB cannot represent in the
+ * same shape (Music Assistant queues, camera proxies, voice timers, a daily
+ * weather forecast) throw a named, readable error or return the empty answer;
+ * none of them invent data.
+ *
+ * Configuration
+ *   BURROW_OPENHAB_URL    http://openhab.local:8080      (required)
+ *   BURROW_OPENHAB_TOKEN  an API token from openHAB's profile page (required;
+ *                         openHAB only needs a token when it is exposed, but
+ *                         the Burrow always sends Bearer auth)
+ *   BURROW_OPENHAB_ITEMS  optional JSON map, entity_id → item name, for names
+ *                         the convention below cannot guess:
+ *                         {"light.kitchen":"Kitchen_Ceiling_Light"}
+ *   BURROW_OPENHAB_WEATHER_ITEM            Number:Temperature item, e.g. LocalWeather_Temperature
+ *   BURROW_OPENHAB_WEATHER_CONDITION_ITEM  String item carrying openHAB's sky word
+ *
+ * The default name convention (documented in .env.example) turns
+ * `light.living_room` into `LivingRoom_Light`: the object id in PascalCase,
+ * then the domain in PascalCase, joined by an underscore.
+ */
+
+import type {
+  HACommandRefusal,
+  HACommandResult,
+  HAForecastDay,
+  HAState,
+  HASync,
+} from './ha.ts';
+import type { TimerIntent } from './modules/map/timer-start.ts';
+
+/** Mirrors `HA_POLL_INTERVAL_MS` in `server/ha.ts`; SSE replaces polling when it is up. */
+export const OPENHAB_POLL_INTERVAL_MS = 15_000;
+/** Mirrors the client's reconnect ceiling. */
+const OPENHAB_RECONNECT_MAX_MS = 60_000;
+const OPENHAB_RECONNECT_BASE_MS = 1_000;
+/** Mirrors the command guards in `server/ha.ts` (kept local to avoid an import cycle). */
+const OPENHAB_ENTITY_COOLDOWN_MS = 1_500;
+const OPENHAB_MOMENTARY_COOLDOWN_MS = 250;
+const OPENHAB_ACTOR_LIMIT = 12;
+const OPENHAB_MOMENTARY_ACTOR_LIMIT = 40;
+const OPENHAB_ACTOR_WINDOW_MS = 10_000;
+
+const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+const ITEM_NAME = /^[A-Za-z0-9_]{1,120}$/;
+
+export type OpenHabItem = {
+  name: string;
+  type: string;
+  state: string;
+  label?: string;
+  stateDescription?: { pattern?: string; min?: number; max?: number; step?: number; readOnly?: boolean; options?: { value: string; label: string }[] };
+  groupNames?: string[];
+  tags?: string[];
+  unit?: string;
+};
+
+export type OpenHabConfig = { baseUrl: string; token: string };
+
+export type OpenHabOptions = {
+  fetch?: typeof fetch;
+  now?: () => number;
+  setTimeout?: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>;
+  clearTimeout?: (handle: ReturnType<typeof setTimeout>) => void;
+  setInterval?: (callback: () => void, delay: number) => ReturnType<typeof setInterval>;
+  clearInterval?: (handle: ReturnType<typeof setInterval>) => void;
+  /** entity_id → openHAB item name overrides. */
+  items?: Record<string, string>;
+  /** A Number:Temperature item for the wall's current reading. */
+  temperatureItem?: string;
+  /** A String item holding openHAB's sky word. */
+  conditionItem?: string;
+};
+
+// ── configuration ────────────────────────────────────────────────────────────
+
+/** The configured openHAB endpoint, or undefined when the app should stay in demo mode. */
+export function openHabConfig(env: Record<string, string | undefined> = process.env): OpenHabConfig | undefined {
+  const baseUrl = env.BURROW_OPENHAB_URL?.trim();
+  const token = env.BURROW_OPENHAB_TOKEN?.trim();
+  if (!baseUrl && !token) return undefined;
+  if (!baseUrl || !token) throw new Error('openHAB configuration is incomplete');
+  return { baseUrl, token };
+}
+
+/** The explicit entity → item map from `BURROW_OPENHAB_ITEMS`, or nothing. */
+export function openHabItemMap(env: Record<string, string | undefined> = process.env): Record<string, string> {
+  const raw = env.BURROW_OPENHAB_ITEMS?.trim();
+  if (!raw) return {};
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { throw new Error('BURROW_OPENHAB_ITEMS must be JSON'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('BURROW_OPENHAB_ITEMS must be a JSON object');
+  const out: Record<string, string> = {};
+  for (const [entity, item] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!ENTITY_ID.test(entity)) throw new Error(`BURROW_OPENHAB_ITEMS: ${entity} is not an entity id`);
+    if (typeof item !== 'string' || !ITEM_NAME.test(item)) throw new Error(`BURROW_OPENHAB_ITEMS: ${item} is not an openHAB item name`);
+    out[entity] = item;
+  }
+  return out;
+}
+
+const pascal = (segment: string): string =>
+  segment
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((part) => part[0]!.toUpperCase() + part.slice(1))
+    .join('');
+
+/**
+ * `light.living_room` → `LivingRoom_Light`.
+ *
+ * The convention is a convenience, not a promise: openHAB item names are
+ * whatever the household chose, so any real installation should use
+ * `BURROW_OPENHAB_ITEMS` for at least the devices it cares about.
+ */
+export function defaultItemFor(entityId: string): string {
+  const dot = entityId.indexOf('.');
+  if (dot <= 0) return entityId;
+  const domain = entityId.slice(0, dot);
+  const object = entityId.slice(dot + 1);
+  return `${pascal(object)}_${pascal(domain)}`;
+}
+
+export function itemFor(entityId: string, env: Record<string, string | undefined> = process.env): string {
+  return openHabItemMap(env)[entityId] ?? defaultItemFor(entityId);
+}
+
+/** The volume item openHAB installs usually pair with a Player; overridable through the map. */
+export function volumeItemFor(entityId: string, env: Record<string, string | undefined> = process.env): string {
+  return openHabItemMap(env)[`${entityId}:volume`] ?? `${itemFor(entityId, env)}_Volume`;
+}
+
+export function muteItemFor(entityId: string, env: Record<string, string | undefined> = process.env): string {
+  return openHabItemMap(env)[`${entityId}:mute`] ?? `${itemFor(entityId, env)}_Mute`;
+}
+
+/** De-Camel a convention item name: `LivingRoom_Light` → `light.living_room`. */
+function entityIdForItem(name: string): string | undefined {
+  const match = /^(.+)_([A-Z][A-Za-z0-9]*)$/.exec(name);
+  if (!match) return undefined;
+  const domain = match[2]!.toLowerCase();
+  const object = match[1]!
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .toLowerCase();
+  if (!ENTITY_ID.test(`${domain}.${object}`)) return undefined;
+  return `${domain}.${object}`;
+}
+
+// ── openHAB state → Home Assistant state ─────────────────────────────────────
+
+const SKY = new Map<string, string>([
+  ['clear', 'sunny'], ['sunny', 'sunny'], ['clear-night', 'clear-night'],
+  ['clouds', 'cloudy'], ['cloudy', 'cloudy'], ['partly-cloudy', 'partlycloudy'], ['partlycloudy', 'partlycloudy'],
+  ['rain', 'rainy'], ['rainy', 'rainy'], ['shower', 'rainy'], ['drizzle', 'rainy'],
+  ['pouring', 'pouring'], ['heavy-rain', 'pouring'],
+  ['thunderstorm', 'lightning'], ['thunderstorm-rain', 'lightning-rainy'], ['lightning', 'lightning'], ['lightning-rainy', 'lightning-rainy'],
+  ['snow', 'snowy'], ['snowy', 'snowy'], ['sleet', 'snowy-rainy'], ['snowy-rainy', 'snowy-rainy'], ['hail', 'hail'],
+  ['fog', 'fog'], ['mist', 'fog'], ['haze', 'fog'], ['smoke', 'fog'], ['dust', 'fog'],
+  ['windy', 'windy'], ['wind', 'windy'], ['exceptional', 'exceptional'],
+]);
+
+const numeric = (value: unknown): number | null => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number.parseFloat(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/** HSB (openHAB Color: hue 0–360, sat 0–100, bright 0–100) → RGB 0–255. */
+export function hsbToRgb(h: number, s: number, b: number): [number, number, number] {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.min(100, Math.max(0, s)) / 100;
+  const val = Math.min(100, Math.max(0, b)) / 100;
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = val - c;
+  const [r, g, bl] = hue < 60 ? [c, x, 0]
+    : hue < 120 ? [x, c, 0]
+      : hue < 180 ? [0, c, x]
+        : hue < 240 ? [0, x, c]
+          : hue < 300 ? [x, 0, c]
+            : [c, 0, x];
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((bl + m) * 255)];
+}
+
+const LIGHT_ON = new Set(['ON', 'on']);
+const LIGHT_OFF = new Set(['OFF', 'off']);
+const PLAYER: Record<string, string> = { PLAY: 'playing', PAUSE: 'paused', OFF: 'off', ON: 'on' };
+
+/**
+ * One openHAB item as the Home Assistant-ish `HAState` the rest of the app
+ * already reads. Numbers keep their unit as `unit_of_measurement`, a Dimmer
+ * carries `brightness` 1–255, and a Color item carries `rgb_color`.
+ */
+export function stateFromItem(item: OpenHabItem, entityId: string, at: string): HAState {
+  const raw = typeof item.state === 'string' ? item.state : 'unknown';
+  const attributes: Record<string, unknown> = { friendly_name: item.label ?? item.name };
+  let state = raw.toLowerCase();
+
+  if (item.type === 'Switch') {
+    state = LIGHT_ON.has(raw) ? 'on' : LIGHT_OFF.has(raw) ? 'off' : state;
+  } else if (item.type === 'Dimmer') {
+    const pct = numeric(raw);
+    state = pct !== null && pct > 0 ? 'on' : 'off';
+    if (pct !== null) attributes.brightness = Math.max(1, Math.min(255, Math.round((pct / 100) * 255)));
+    attributes.supported_color_modes = ['brightness'];
+  } else if (item.type === 'Color') {
+    const [h, s, b] = raw.split(',').map((part) => numeric(part) ?? 0);
+    state = (b ?? 0) > 0 ? 'on' : 'off';
+    attributes.brightness = Math.max(1, Math.min(255, Math.round(((b ?? 0) / 100) * 255)));
+    attributes.rgb_color = hsbToRgb(h ?? 0, s ?? 0, b ?? 0);
+    attributes.supported_color_modes = ['hs', 'rgb'];
+  } else if (item.type === 'Player') {
+    state = PLAYER[raw] ?? state;
+    attributes.supported_features = 4 | 8 | 128 | 256;
+  } else if (item.type === 'Number' || item.type === 'Number:Temperature' || item.type === 'Number:Dimensionless') {
+    const match = /^\s*(-?\d+(?:\.\d+)?)\s*(.*)$/.exec(raw);
+    if (match) {
+      const value = Number.parseFloat(match[1]!);
+      const unit = match[2]?.trim() || item.unit || '';
+      state = String(value);
+      attributes.unit_of_measurement = unit || null;
+      if (item.type === 'Number:Temperature') {
+        attributes.temperature = value;
+        attributes.temperature_unit = unit || null;
+      }
+    }
+  } else if (item.type === 'Contact') {
+    state = raw === 'OPEN' ? 'open' : raw === 'CLOSED' ? 'closed' : state;
+  } else if (item.type === 'Rollershutter') {
+    const pct = numeric(raw);
+    state = pct === null ? state : String(100 - pct);
+    attributes.current_position = pct;
+  }
+
+  return { entity_id: entityId, state, attributes, last_changed: at, last_updated: at };
+}
+
+function skyOf(value: string): string {
+  const word = value.trim().toLowerCase().replace(/_/g, '-');
+  return SKY.get(word) ?? 'unknown';
+}
+
+// ── the client ───────────────────────────────────────────────────────────────
+
+const ALLOWED: Record<string, ReadonlySet<string>> = {
+  light: new Set(['turn_on', 'turn_off', 'toggle']),
+  switch: new Set(['turn_on', 'turn_off', 'toggle']),
+  media_player: new Set(['media_play', 'media_pause', 'media_play_pause', 'turn_on', 'turn_off', 'volume_set', 'volume_mute', 'media_next_track', 'media_previous_track']),
+  scene: new Set(['turn_on']),
+  script: new Set(['turn_on']),
+  automation: new Set(['trigger']),
+};
+
+type TimerHandle = ReturnType<typeof setTimeout>;
+
+export class OpenHabClient {
+  private readonly authority: string;
+  private readonly token: string;
+  private readonly fetchFn: typeof fetch;
+  private readonly now: () => number;
+  private readonly setTimeoutFn: (callback: () => void, delay: number) => TimerHandle;
+  private readonly clearTimeoutFn: (handle: TimerHandle) => void;
+  private readonly setIntervalFn: (callback: () => void, delay: number) => ReturnType<typeof setInterval>;
+  private readonly clearIntervalFn: (handle: ReturnType<typeof setInterval>) => void;
+  private readonly items: Record<string, string>;
+  private readonly temperatureItem: string | undefined;
+  private readonly conditionItem: string | undefined;
+
+  /** Items by name, as openHAB last answered. */
+  private inventory = new Map<string, OpenHabItem>();
+  /** item name → the entity id the rest of the app calls it. */
+  private readonly known = new Map<string, string>();
+  private cache = new Map<string, HAState>();
+  private readonly entityCommands = new Map<string, number>();
+  private readonly actorCommands = new Map<string, number[]>();
+  private readonly momentaryActorCommands = new Map<string, number[]>();
+
+  private sse: AbortController | undefined;
+  private sseReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  private pollTimer: ReturnType<typeof setInterval> | undefined;
+  private reconnectTimer: TimerHandle | undefined;
+  private reconnectAttempt = 0;
+  private started = false;
+  private stopped = true;
+  private pushReady = false;
+  private syncHealthy = false;
+  private lastSuccess: number | undefined;
+  private lifecycle = 0;
+  private stateEpoch = 0;
+  private readonly entityEpochs = new Map<string, number>();
+
+  constructor(baseUrl: string, token: string, options: OpenHabOptions = {}) {
+    const parsed = new URL(baseUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new TypeError('openHAB URL must use http or https');
+    if (!token) throw new TypeError('openHAB token is required');
+    this.authority = parsed.origin;
+    this.token = token;
+    this.fetchFn = options.fetch ?? fetch;
+    this.now = options.now ?? Date.now;
+    this.setTimeoutFn = options.setTimeout ?? ((callback, delay) => setTimeout(callback, delay));
+    this.clearTimeoutFn = options.clearTimeout ?? ((handle) => clearTimeout(handle));
+    this.setIntervalFn = options.setInterval ?? ((callback, delay) => setInterval(callback, delay));
+    this.clearIntervalFn = options.clearInterval ?? ((handle) => clearInterval(handle));
+    this.items = { ...(options.items ?? openHabItemMap()) };
+    this.temperatureItem = options.temperatureItem ?? (process.env.BURROW_OPENHAB_WEATHER_ITEM?.trim() || undefined);
+    this.conditionItem = options.conditionItem ?? (process.env.BURROW_OPENHAB_WEATHER_CONDITION_ITEM?.trim() || undefined);
+    for (const [entity, item] of Object.entries(this.items)) {
+      if (ENTITY_ID.test(entity) && ITEM_NAME.test(item)) this.known.set(item, entity);
+    }
+  }
+
+  // ── lifecycle ──────────────────────────────────────────────────────────────
+
+  async start(): Promise<void> {
+    if (this.started) return;
+    const lifecycle = ++this.lifecycle;
+    this.started = true;
+    this.stopped = false;
+    try {
+      await this.refresh(lifecycle);
+    } catch (error) {
+      if (this.lifecycle === lifecycle) { this.started = false; this.stopped = true; }
+      throw error;
+    }
+    if (this.lifecycle === lifecycle && !this.stopped) this.connectEvents();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.started = false;
+    this.pushReady = false;
+    this.syncHealthy = false;
+    this.lifecycle += 1;
+    this.stopPolling();
+    this.clearReconnect();
+    this.sse?.abort();
+    this.sse = undefined;
+    void this.sseReader?.cancel().catch(() => {});
+    this.sseReader = undefined;
+  }
+
+  getState(entityId: string): HAState | undefined {
+    const cached = this.cache.get(entityId);
+    if (cached) return cached;
+    // A weather entity is synthesized from the configured items: openHAB has no
+    // weather entity of its own, but every module asks for one by this name.
+    if (entityId.startsWith('weather.') && (this.temperatureItem || this.conditionItem)) {
+      return this.weatherState(entityId);
+    }
+    const item = this.inventory.get(itemFor(entityId, this.envItems()));
+    return item ? stateFromItem(item, entityId, new Date(this.now()).toISOString()) : undefined;
+  }
+
+  getStates(): HAState[] {
+    const out = new Map<string, HAState>();
+    for (const [name, item] of this.inventory) {
+      const entityId = this.known.get(name) ?? entityIdForItem(name);
+      if (entityId) out.set(entityId, stateFromItem(item, entityId, new Date(this.now()).toISOString()));
+    }
+    for (const [id, state] of this.cache) out.set(id, state);
+    const weather = this.weatherState();
+    if (weather) out.set(weather.entity_id, weather);
+    return [...out.values()];
+  }
+
+  knownMusicPlayer(): string | null {
+    // Music Assistant pairing is a Home Assistant registry feature; openHAB's
+    // Player items are addressed directly, so there is no second player id.
+    return null;
+  }
+
+  getSync(): HASync {
+    const push = !this.stopped && this.pushReady;
+    const age = this.lastSuccess === undefined ? Infinity : this.now() - this.lastSuccess;
+    const maxAge = push ? OPENHAB_POLL_INTERVAL_MS * 2 : OPENHAB_POLL_INTERVAL_MS * 2;
+    const fresh = !this.stopped && this.syncHealthy && age >= 0 && age <= maxAge;
+    return {
+      mode: fresh ? (push ? 'push' : 'poll') : 'offline',
+      fresh,
+      last_success: this.lastSuccess === undefined ? null : new Date(this.lastSuccess).toISOString(),
+    };
+  }
+
+  // ── reads ──────────────────────────────────────────────────────────────────
+
+  async readEntityState(entityId: string, signal?: AbortSignal): Promise<HAState | undefined> {
+    try {
+      const weather = this.weatherState(entityId);
+      if (weather) return weather;
+      const name = itemFor(entityId, this.envItems());
+      const response = await this.request(`/rest/items/${encodeURIComponent(name)}`, {
+        method: 'GET',
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(2000)]) : AbortSignal.timeout(2000),
+      });
+      if (!response.ok) return undefined;
+      const item = await response.json() as OpenHabItem;
+      if (!item || typeof item !== 'object' || typeof item.name !== 'string' || typeof item.state !== 'string') return undefined;
+      this.known.set(item.name, entityId);
+      this.inventory.set(item.name, item);
+      const state = stateFromItem(item, entityId, new Date(this.now()).toISOString());
+      this.cacheState(state);
+      return state;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async observeEntities(ids: string[], signal?: AbortSignal): Promise<HAState[] | undefined> {
+    const states = await Promise.all(ids.map((id) => this.readEntityState(id, signal)));
+    return states.some((state) => !state) ? undefined : states as HAState[];
+  }
+
+  async observeMusicRooms(_signal: AbortSignal): Promise<boolean> {
+    // No Music Assistant registry in openHAB: a music room cannot be confirmed.
+    return false;
+  }
+
+  // ── commands ───────────────────────────────────────────────────────────────
+
+  reserveCommands(actor: string, entityIds: string[], momentary = false): HACommandRefusal | undefined {
+    const now = this.now();
+    const cooldown = momentary ? OPENHAB_MOMENTARY_COOLDOWN_MS : OPENHAB_ENTITY_COOLDOWN_MS;
+    const last = Math.max(...entityIds.map((id) => this.entityCommands.get(id) ?? -Infinity));
+    if (last !== -Infinity && now - last < cooldown) {
+      return { ok: false, reason: 'entity_cooldown', message: 'That device needs a moment.', retryAfterMs: cooldown - (now - last) };
+    }
+    const windowStart = now - OPENHAB_ACTOR_WINDOW_MS;
+    const ledger = momentary ? this.momentaryActorCommands : this.actorCommands;
+    const limit = momentary ? OPENHAB_MOMENTARY_ACTOR_LIMIT : OPENHAB_ACTOR_LIMIT;
+    const window = (ledger.get(actor) ?? []).filter((timestamp) => timestamp > windowStart);
+    if (window.length >= limit) {
+      return { ok: false, reason: 'actor_budget', message: 'Let’s give the house a moment.', retryAfterMs: window[0]! + OPENHAB_ACTOR_WINDOW_MS - now };
+    }
+    for (const id of entityIds) this.entityCommands.set(id, now);
+    window.push(now);
+    ledger.set(actor, window);
+    return undefined;
+  }
+
+  async callService(
+    actor: string,
+    entityId: string,
+    domain: string,
+    service: string,
+    opts?: { data?: Record<string, unknown>; momentary?: boolean; desiredState?: 'on' | 'off' },
+  ): Promise<HACommandResult> {
+    const notAllowed: HACommandResult = { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    if (!ALLOWED[domain]?.has(service) || !ENTITY_ID.test(entityId) || !entityId.startsWith(`${domain}.`)) return notAllowed;
+    const data = opts?.data ?? {};
+    const keys = Object.keys(data).toSorted();
+    if (domain === 'light' && service === 'turn_on') {
+      if (keys.some((key) => !['brightness', 'rgb_color'].includes(key))) return notAllowed;
+      if ('brightness' in data && (!Number.isInteger(data.brightness) || Number(data.brightness) < 1 || Number(data.brightness) > 255)) return notAllowed;
+      if ('rgb_color' in data && (!Array.isArray(data.rgb_color) || data.rgb_color.length !== 3
+        || data.rgb_color.some((channel) => !Number.isInteger(channel) || channel < 0 || channel > 255))) return notAllowed;
+    } else if (domain === 'media_player' && service === 'volume_set') {
+      if (keys.join() !== 'volume_level' || typeof data.volume_level !== 'number' || !Number.isFinite(data.volume_level) || data.volume_level < 0 || data.volume_level > 1) return notAllowed;
+    } else if (domain === 'media_player' && service === 'volume_mute') {
+      if (keys.join() !== 'is_volume_muted' || typeof data.is_volume_muted !== 'boolean') return notAllowed;
+    } else if (keys.length) return notAllowed;
+
+    const refused = this.reserveCommands(actor, [entityId], opts?.momentary === true);
+    if (refused) return refused;
+    const before = this.cache.get(entityId);
+
+    if (service === 'volume_mute') {
+      await this.command(domain === 'media_player' ? muteItemFor(entityId, this.envItems()) : itemFor(entityId, this.envItems()), data.is_volume_muted ? 'ON' : 'OFF');
+      return { ok: true, state: before };
+    }
+    if (service === 'volume_set') {
+      await this.command(volumeItemFor(entityId, this.envItems()), String(Math.round(Number(data.volume_level) * 100)));
+      return { ok: true, state: before };
+    }
+
+    const name = itemFor(entityId, this.envItems());
+    const verb = this.commandFor(domain, service, opts?.desiredState, before);
+    if (!verb) return notAllowed;
+    await this.command(name, verb);
+
+    if (domain === 'light' && service === 'turn_on') {
+      if (typeof data.brightness === 'number') {
+        await this.command(name, String(Math.max(0, Math.min(100, Math.round((Number(data.brightness) / 255) * 100))))).catch(() => {});
+      }
+      if (Array.isArray(data.rgb_color)) {
+        const [r, g, b] = data.rgb_color.map(Number) as [number, number, number];
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const delta = max - min;
+        let hue = 0;
+        if (delta !== 0) {
+          if (max === r) hue = 60 * (((g - b) / delta) % 6);
+          else if (max === g) hue = 60 * ((b - r) / delta + 2);
+          else hue = 60 * ((r - g) / delta + 4);
+        }
+        const sat = max === 0 ? 0 : Math.round((delta / max) * 100);
+        await this.command(name, `${Math.round((hue + 360) % 360)},${sat},${Math.round((max / 255) * 100)}`).catch(() => {});
+      }
+    }
+
+    if (opts?.momentary) return { ok: true, state: before };
+    let lastSeen: HAState | undefined;
+    for (const gap of [0, 300, 400, 500, 700]) {
+      if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+      const confirmed = await this.readEntityState(entityId);
+      if (!confirmed) break;
+      lastSeen = confirmed;
+      if (opts?.desiredState ? confirmed.state === opts.desiredState : before === undefined || confirmed.state !== before.state) break;
+    }
+    return lastSeen ? { ok: true, state: lastSeen } : { ok: true };
+  }
+
+  /**
+   * Run one house rule (`script.zone_mode` → openHAB rule `zone_mode`), which is
+   * how openHAB expresses Home Assistant's `script.turn_on`. The variables are
+   * passed as the rule's context, the same flat string names the caller sends.
+   */
+  async runScript(entityId: string, variables: Record<string, string>, signal?: AbortSignal): Promise<HACommandResult> {
+    const names = Object.keys(variables);
+    if (!/^script\.[a-z0-9_]+$/.test(entityId)
+      || Object.getPrototypeOf(variables) !== Object.prototype
+      || names.length === 0 || names.length > 8
+      || names.some((name) => !/^[a-z_]{1,20}$/.test(name) || typeof variables[name] !== 'string' || variables[name]!.length > 2_000)) {
+      return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    }
+    signal?.throwIfAborted();
+    const rule = this.items[entityId] ?? entityId.slice('script.'.length);
+    const response = await this.request(`/rest/rules/${encodeURIComponent(rule)}/runnow`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(variables),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) throw new Error(`openHAB rule call failed (${response.status})`);
+    return { ok: true };
+  }
+
+  async sonosService(): Promise<void> {
+    throw new Error('openHAB has no Sonos join/queue service; use a rule for speaker grouping.');
+  }
+
+  async musicPlayers(): Promise<Map<string, string>> {
+    // openHAB's Player items are the speakers; there is no Music Assistant
+    // registry to pair them with.
+    return new Map();
+  }
+
+  async musicService(): Promise<unknown> {
+    throw new Error('openHAB has no Music Assistant service; configure a rule for catalogue playback.');
+  }
+
+  async musicCatalogue(): Promise<unknown> {
+    throw new Error('openHAB has no Music Assistant catalogue; configure a rule for search.');
+  }
+
+  async sonosQueue(): Promise<unknown> {
+    throw new Error('openHAB has no speaker queue service.');
+  }
+
+  /**
+   * openHAB exposes no daily weather forecast. The current reading is served
+   * from `BURROW_OPENHAB_WEATHER_ITEM`, and the forecast stays empty rather
+   * than inventing days.
+   */
+  async weatherForecasts(_entityId: string, _signal?: AbortSignal): Promise<HAForecastDay[]> {
+    throw new Error('openHAB has no daily weather forecast; the wall shows the current reading only.');
+  }
+
+  async timerIntent(_body: TimerIntent, _signal?: AbortSignal): Promise<unknown> {
+    throw new Error('openHAB timers need a rule named by BURROW_ZONE_TIMER_RULE; the Home Assistant intent door is gone.');
+  }
+
+  async artwork(_entityId: string): Promise<Response> {
+    throw new Error('openHAB items do not carry artwork.');
+  }
+
+  async snapshot(_entityId: string): Promise<Response> {
+    throw new Error('openHAB has no camera proxy; expose the camera image through a URL item.');
+  }
+
+  async stream(_entityId: string): Promise<Response> {
+    throw new Error('openHAB has no camera proxy stream.');
+  }
+
+  // ── transport ──────────────────────────────────────────────────────────────
+
+  private envItems(): Record<string, string> {
+    return this.items;
+  }
+
+  private commandFor(domain: string, service: string, desired: 'on' | 'off' | undefined, before: HAState | undefined): string | undefined {
+    if (service === 'turn_on') return 'ON';
+    if (service === 'turn_off') return 'OFF';
+    if (service === 'toggle') return 'TOGGLE';
+    if (service === 'trigger' || (domain === 'scene' && service === 'turn_on')) return 'ON';
+    if (domain !== 'media_player') return undefined;
+    if (service === 'media_play') return 'PLAY';
+    if (service === 'media_pause') return 'PAUSE';
+    if (service === 'media_next_track') return 'NEXT';
+    if (service === 'media_previous_track') return 'PREVIOUS';
+    if (service === 'media_play_pause') return before?.state === 'playing' ? 'PAUSE' : 'PLAY';
+    return undefined;
+  }
+
+  /** PUT a command to one item. openHAB takes the command as the plain body. */
+  private async command(name: string, value: string): Promise<void> {
+    if (!ITEM_NAME.test(name)) throw new Error('That device has no openHAB item.');
+    const response = await this.request(`/rest/items/${encodeURIComponent(name)}/state`, {
+      method: 'PUT',
+      headers: { 'content-type': 'text/plain' },
+      body: value,
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) throw new Error(`openHAB command failed (${response.status})`);
+  }
+
+  private endpoint(path: string): URL {
+    const url = new URL(path, `${this.authority}/`);
+    if (url.origin !== this.authority) throw new Error('openHAB request escaped its configured authority');
+    return url;
+  }
+
+  private async request(path: string, init: RequestInit): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set('authorization', `Bearer ${this.token}`);
+    return this.fetchFn(this.endpoint(path), { ...init, headers, redirect: 'error' });
+  }
+
+  private cacheState(state: HAState): void {
+    this.entityEpochs.set(state.entity_id, ++this.stateEpoch);
+    this.cache.set(state.entity_id, state);
+  }
+
+  /** A weather reading synthesized from openHAB items, or undefined when not configured. */
+  private weatherState(entityId = process.env.BURROW_WEATHER_ENTITY?.trim() || 'weather.forecast_home'): HAState | undefined {
+    if (!this.temperatureItem && !this.conditionItem) return undefined;
+    const at = new Date(this.now()).toISOString();
+    const attributes: Record<string, unknown> = {};
+    const tempItem = this.temperatureItem ? this.inventory.get(this.temperatureItem) : undefined;
+    const temp = tempItem ? numeric(tempItem.state) : null;
+    const unit = tempItem ? (/^\s*-?\d+(?:\.\d+)?\s*(.+)$/.exec(tempItem.state)?.[1]?.trim() ?? '') : '';
+    if (temp !== null) {
+      attributes.temperature = temp;
+      attributes.temperature_unit = unit || null;
+    }
+    const conditionItem = this.conditionItem ? this.inventory.get(this.conditionItem) : undefined;
+    const condition = conditionItem ? skyOf(conditionItem.state) : 'unknown';
+    if (!tempItem && !conditionItem) return undefined;
+    return {
+      entity_id: entityId,
+      state: condition,
+      attributes,
+      last_changed: at,
+      last_updated: at,
+    };
+  }
+
+  private async refresh(lifecycle: number): Promise<void> {
+    const response = await this.request('/rest/items', { method: 'GET', signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) throw new Error(`openHAB inventory failed (${response.status})`);
+    const items = await response.json() as unknown;
+    if (!Array.isArray(items)) throw new Error('openHAB inventory was not an array');
+    if (this.stopped || lifecycle !== this.lifecycle) return;
+    const next = new Map<string, OpenHabItem>();
+    const at = new Date(this.now()).toISOString();
+    for (const raw of items) {
+      if (!raw || typeof raw !== 'object') continue;
+      const item = raw as OpenHabItem;
+      if (typeof item.name !== 'string' || typeof item.state !== 'string' || typeof item.type !== 'string') continue;
+      next.set(item.name, item);
+      const entityId = this.known.get(item.name) ?? entityIdForItem(item.name);
+      if (entityId) this.cache.set(entityId, stateFromItem(item, entityId, at));
+    }
+    this.inventory = next;
+    this.lastSuccess = this.now();
+    this.syncHealthy = true;
+  }
+
+  /** Server-Sent Events: openHAB's push door, equivalent to HA's state_changed socket. */
+  private connectEvents(): void {
+    if (this.stopped || this.sse) return;
+    const controller = new AbortController();
+    this.sse = controller;
+    const lifecycle = this.lifecycle;
+    void (async () => {
+      try {
+        const response = await this.request('/rest/events', { method: 'GET', signal: controller.signal, headers: { accept: 'text/event-stream' } });
+        if (!response.ok || !response.body) throw new Error(`openHAB events failed (${response.status})`);
+        this.pushReady = true;
+        this.stopPolling();
+        const reader = response.body.getReader();
+        this.sseReader = reader;
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (!this.stopped && this.lifecycle === lifecycle) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let split = buffer.indexOf('\n\n');
+          while (split !== -1) {
+            const frame = buffer.slice(0, split);
+            buffer = buffer.slice(split + 2);
+            this.onEventFrame(frame);
+            split = buffer.indexOf('\n\n');
+          }
+        }
+        throw new Error('openHAB event stream ended');
+      } catch {
+        if (this.sse === controller) this.sse = undefined;
+        this.pushReady = false;
+        this.sseReader = undefined;
+        if (!this.stopped && this.lifecycle === lifecycle) {
+          this.startPolling();
+          this.scheduleReconnect();
+        }
+      }
+    })();
+  }
+
+  private onEventFrame(frame: string): void {
+    const data = frame
+      .split('\n')
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trim())
+      .join('');
+    if (!data) return;
+    let event: { topic?: string; payload?: unknown; type?: string };
+    try { event = JSON.parse(data); } catch { return; }
+    const topic = typeof event.topic === 'string' ? event.topic : '';
+    const match = /^openhab\/items\/([^/]+)\/statechanged$/.exec(topic);
+    if (!match) return;
+    const name = decodeURIComponent(match[1]!);
+    let payload: { value?: unknown; oldState?: unknown } | undefined;
+    if (typeof event.payload === 'string') {
+      try { payload = JSON.parse(event.payload); } catch { payload = undefined; }
+    } else if (event.payload && typeof event.payload === 'object') {
+      payload = event.payload as { value?: unknown };
+    }
+    const value = payload?.value;
+    const item = this.inventory.get(name);
+    if (!item || typeof value !== 'string') return;
+    const next: OpenHabItem = { ...item, state: value };
+    this.inventory.set(name, next);
+    this.lastSuccess = this.now();
+    this.syncHealthy = true;
+    const entityId = this.known.get(name) ?? entityIdForItem(name);
+    if (entityId) {
+      this.entityEpochs.set(entityId, ++this.stateEpoch);
+      this.cache.set(entityId, stateFromItem(next, entityId, new Date(this.now()).toISOString()));
+    }
+  }
+
+  private startPolling(): void {
+    if (this.stopped || this.pollTimer !== undefined) return;
+    this.pollTimer = this.setIntervalFn(() => {
+      const lifecycle = this.lifecycle;
+      void this.refresh(lifecycle).catch(() => { if (this.lifecycle === lifecycle) this.syncHealthy = false; });
+    }, OPENHAB_POLL_INTERVAL_MS);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer === undefined) return;
+    this.clearIntervalFn(this.pollTimer);
+    this.pollTimer = undefined;
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopped || this.reconnectTimer !== undefined) return;
+    const delay = Math.min(OPENHAB_RECONNECT_BASE_MS * (2 ** this.reconnectAttempt), OPENHAB_RECONNECT_MAX_MS);
+    this.reconnectAttempt += 1;
+    this.reconnectTimer = this.setTimeoutFn(() => {
+      this.reconnectTimer = undefined;
+      this.connectEvents();
+    }, delay);
+  }
+
+  private clearReconnect(): void {
+    if (this.reconnectTimer === undefined) return;
+    this.clearTimeoutFn(this.reconnectTimer);
+    this.reconnectTimer = undefined;
+  }
+}

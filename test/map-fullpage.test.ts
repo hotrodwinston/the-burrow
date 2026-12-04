@@ -130,10 +130,12 @@ describe('full page map', () => {
     const map = source('client/src/screens/Map.tsx');
     const panel = source('client/src/screens/PanelMap.tsx');
     const keeper = source('client/src/screens/KeeperMap.tsx');
-    expect(map).toContain('houseCanvasStyle(');
-    expect(panel).toContain('houseCanvasStyle(');
+    // The portal and the wall panel now render room cards; only the Keeper's
+    // placement editor still works on the plan canvas.
+    expect(map).toContain('map-room-grid');
+    expect(panel).toContain('map-panel-mini-rooms');
     expect(keeper).toContain('houseCanvasStyle(');
-    expect(map).toContain('className="map-plan-canvas"');
+    expect(map).not.toContain('className="map-plan-canvas"');
     expect(map).toContain('className="map-unfold"');
     expect(map.indexOf('className="map-unfold"')).toBeGreaterThan(map.indexOf('className="map-floors"'));
     expect(map).not.toMatch(/map-seal|map-oath|press.and.hold/i);
@@ -144,7 +146,7 @@ describe('full page map', () => {
     const screen = css.match(/^\.map-screen\s*\{([^}]*)\}/m)?.[1];
     expect(screen).toBeDefined();
     expect(screen).toContain('min-height: 100dvh');
-    expect(screen).toContain('background-color: var(--surface)');
+    expect(screen).toContain('background-color: var(--bg)');
     expect(screen).toContain('color: var(--ink)');
     expect(screen).not.toMatch(/border-radius|box-shadow|border:/);
     expect(css).toMatch(/\.main:has\(> \.map-screen\)\s*\{\s*padding:\s*0;/);
@@ -184,18 +186,14 @@ describe('full page map', () => {
     expect(declaration('.map-panel-full')).toContain('overflow-y: auto');
   });
 
-  test('floor views let the sheet show through and the parchment asset is present', () => {
+  test('the room grid sits on a plain surface: no parchment, no painted plan', () => {
     const css = source('client/src/app.css');
-    for (const name of ['map-floor-slot', 'map-floor', 'map-plan', 'map-floor-art']) {
-      const declarations = css.match(new RegExp(`^\\.${name}\\s*\\{([^}]*)\\}`, 'm'))?.[1];
-      expect(declarations).toBeDefined();
-      expect(declarations).not.toMatch(/background|border(?=\s*:)|box-shadow/);
-    }
-    expect(css).toContain("url('/map/parchment.webp')");
-    expect(css).toMatch(/background-size:\s*cover/);
-    const art = readFileSync(join(import.meta.dir, '..', 'client/public/map/parchment.webp'));
-    expect(art.subarray(0, 4).toString()).toBe('RIFF');
-    expect(art.subarray(8, 12).toString()).toBe('WEBP');
+    const screen = css.match(/^\.map-screen\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(screen).toContain('background-color: var(--bg)');
+    expect(screen).not.toContain('parchment');
+    expect(screen).not.toMatch(/background-image:\s*url\(/);
+    // The old sheet's inset printed frame is gone with the parchment.
+    expect(css).toMatch(/^\.map-screen::before\s*\{\s*content:\s*none;\s*\}/m);
   });
 
   // Alex, 2026-09-30: "the map on the desktop, it's a bit much. It's a bit
@@ -245,7 +243,9 @@ describe('full page map', () => {
     // The plan carries its aspect for the CSS, and the screen measures the
     // height above the plan in the page or in the wall panel's dialog.
     const map = source('client/src/screens/Map.tsx');
-    expect(map).toContain("'--map-aspect': MAP_HOUSE_BOX.w / MAP_HOUSE_BOX.h");
+    // The modern floor is a room grid, not a plan painted at an aspect ratio.
+    expect(map).toContain('map-room-grid');
+    expect(map).not.toContain('map-floor-art');
     expect(map).toContain("setProperty('--map-fit-top'");
     expect(map).toContain("closest<HTMLElement>('.map-panel-full')");
   });

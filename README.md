@@ -6,7 +6,7 @@ Built for **Video 577 ("We Beat Skylight Calendar")**, **The Burrow** is a local
 
 - **Run it anywhere**: starts in 30 seconds with `bun start` or `docker compose up -d` on any laptop, Mac Mini, Windows/Linux PC, Synology/Unraid NAS, Proxmox VM, or Raspberry Pi.
 - **Put it on any screen**: open `/panel` on an old iPad on the kitchen counter, an Android tablet, any web browser, a TV, or a 27-inch touchscreen monitor on the wall. Open `/` on parents' phones and laptops.
-- **Use whatever tools you want**: works **100% standalone out of the box** with zero `.env` keys required (using built-in demo providers and local SQLite; demo mode is on by default when integrations are unconfigured, and setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately). If you happen to run Google Calendar, Home Assistant, Immich, or Music Assistant, each one connects independently—or you can paste a prompt from [`PROMPTS.md`](PROMPTS.md) into Claude Code, Codex, or Cursor to swap in whatever tools you actually own.
+- **Use whatever tools you want**: works **100% standalone out of the box** with zero `.env` keys required (using built-in demo providers and local SQLite; demo mode is on by default when integrations are unconfigured, and setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately). If you happen to run Google Calendar, openHAB, Immich, or Music Assistant, each one connects independently—or you can paste a prompt from [`PROMPTS.md`](PROMPTS.md) into Claude Code, Codex, or Cursor to swap in whatever tools you actually own.
 
 ![The Burrow 1920x1080 Kitchen Wall Home Board](docs/screenshots/wall-home.png)
 
@@ -49,12 +49,12 @@ The container automatically seeds `/app/var/burrow.sqlite` (persisted in the `bu
 | Module | Wall Surface (`/panel`) | Family Portal (`/`) | Standalone vs. Connected |
 |---|---|---|---|
 | **Calendar** (`calendar`) | **Today Card** with face rings + **THE DAY** (Week & Month views, PIN/voice event add, automatic 60-day birthday & holiday countdowns) | `/calendar` schedule & countdown manager | Boots with relative-to-today demo events and supports standalone local SQLite event creation; optionally mirrors Google Calendar (`BURROW_CAL_*`). |
-| **Tasks & Burrow Koin** (`tasks`) | **Tasks Card** with live progress rings, **Burrow Koin** balances, Zone Mode chore timer takeover, and PIN-gated reward shop (`FAMILY`) | `/tasks` parent task editor, coin pay table, & reward approvals | 100% local SQLite with append-only coin ledger (`tasks_koin`); optional Home Assistant `script.zone_mode` cues. |
+| **Tasks & Burrow Koin** (`tasks`) | **Tasks Card** with live progress rings, **Burrow Koin** balances, Zone Mode chore timer takeover, and PIN-gated reward shop (`FAMILY`) | `/tasks` parent task editor, coin pay table, & reward approvals | 100% local SQLite with append-only coin ledger (`tasks_koin`); optional openHAB rule cues (`BURROW_ZONE_MODE_SCRIPT`). |
 | **Groceries & Dinner** (`grocery`) | **Tonight's Dinner** banner at the foot of Today + voice update door | `/grocery` shared shopping list & weekly dinner planner | 100% local SQLite (`grocery/dinner.md` export). |
 | **Pensieve & The Daily Burrow** (`pensieve`) | **On This Day** tilted photo card, full-screen **Memories** album viewer, and **The Daily Burrow** moving-photo newspaper screen saver | `/pensieve` photo memories & face chooser | Boots with synthetic photos and looping H.264 MP4 motion clips; optionally connects to Immich (`BURROW_IMMICH_*`). |
 | **The Owlery** (`owlery`) | Pinned yellow **Note Slip** beside today's photo + full-screen **finger-drawing Note Board** | `/owlery` ink pad & family owl mail | 100% local SQLite (`owlery_note_sheets` & `owlery_letters`). |
-| **The Marauder's Map** (`map`) | **THE HOUSE** interactive 2-floor etched-ink floorplan with tap-to-toggle room candles, house spells, header **Weather**, and **Timers** | `/map` room & device controls | Ships with a 19-room, 2-floor sample house and demo weather; optionally connects to Home Assistant (`BURROW_HASS_*`). |
-| **Music** (`music`) | **Music Card** on the home board with play/pause and room speaker picker | `/music` household favorites (`music_hearts`) & home speakers (`music_home_speakers`) | Boots with demo speaker queues; optionally connects to Music Assistant (`BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS`), with live speaker playback routed through Home Assistant speaker entities (`BURROW_HASS_URL` + `BURROW_HASS_TOKEN`). |
+| **Rooms** (`map`) | **Rooms** card grid with a control tile per device and one card per room, plus header **Weather** and **Timers** | `/map` room & device controls | Ships with a 19-room, 2-floor sample house and demo weather; optionally connects to openHAB (`BURROW_OPENHAB_*`). |
+| **Music** (`music`) | **Music Card** on the home board with play/pause and room speaker picker | `/music` household favorites (`music_hearts`) & home speakers (`music_home_speakers`) | Boots with demo speaker queues; optionally connects to Music Assistant (`BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS`), with live speaker playback routed through Home Assistant speaker entities (`BURROW_HASS_URL` + `BURROW_HASS_TOKEN`; openHAB Player items can report state but have no Music Assistant registry). |
 | **The Remembrall** (`scriptorium`) | **Verse / Memory Card** at bottom-right of the home board | `/remembrall` shared decks with per-person FSRS-6.0 spaced repetition | 100% local SQLite seeded from `data/family-verses.md` and `data/family-catechism.md`. |
 
 ### The Daily Burrow (Moving-Photo Front Page)
@@ -63,11 +63,15 @@ When the kitchen wall sits idle, it transforms into **The Daily Burrow**—a Min
 
 ![The Daily Burrow Moving-Photo Newspaper](docs/screenshots/daily-burrow.png)
 
-### The Two-Floor Sample Marauder's Map (`THE HOUSE`)
+### The Two-Floor Sample House (`Rooms`)
 
-Tap **THE HOUSE** in the bottom dock to open the interactive two-floor architectural map (`Living Room`, `Kitchen`, `Dining Room`, `Entry`, `Study`, `Upstairs Hall`, `Primary Bedroom`, `Kids Room 1`, `Kids Room 2`, `Bath`). In demo mode, tapping any candle, spell, or TV remote button updates the in-memory house state immediately.
+Tap **Rooms** in the bottom dock to open the room dashboard (`Living Room`, `Kitchen`, `Dining Room`, `Entry`, `Study`, `Upstairs Hall`, `Primary Bedroom`, `Kids Room 1`, `Kids Room 2`, `Bath`). Each room is a card with one control tile per device — light, switch, speaker, camera or door. In demo mode, tapping a tile updates the in-memory house state immediately.
 
-![The Two-Floor Marauder's Map](docs/screenshots/wall-map.png)
+![The Rooms dashboard](docs/screenshots/rooms.png)
+
+### Ask (the wall's assistant)
+
+The **Ask** door replaces the local voice satellite the video's reference scripts describe — that satellite was never included, so the old tile answered nothing on any other house. Ask speaks the OpenAI-compatible REST API, so it can run entirely on a CPU-only homelab (Ollama for answers, faster-whisper for speech-to-text, Piper for speech) or against a hosted provider. Point it at endpoints with `BURROW_ASSISTANT_URL`, plus `BURROW_ASSISTANT_STT_URL` and `BURROW_ASSISTANT_TTS_URL` for voice. With nothing configured the door is not drawn at all, and `BURROW_ASSISTANT=off` hides it and refuses every assistant route even when an endpoint or `BURROW_OPENAI_KEY` is present — delete the line to bring it back. Typed questions work even when voice is not configured, and the wall timers keep their own existing path.
 
 ---
 
@@ -107,7 +111,8 @@ The Burrow stores all durable data in a single local SQLite file (`var/burrow.sq
 |---|---|---|
 | **None (Default Demo / Standalone Mode)** | *(none, or `BURROW_DEMO_MODE=off`)* | **Zero outbound network requests.** Calendar, Tasks, Groceries, Owlery, Pensieve, Map, Music, and Remembrall run 100% locally. Demo mode is on by default when integrations are unconfigured; setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately. |
 | **Google Calendar API** (`oauth2.googleapis.com`, `www.googleapis.com`) | `BURROW_CAL_*` | Only when configured to mirror or add events to your Google Calendar. |
-| **Home Assistant / Music Assistant** (Local LAN) | `BURROW_HASS_*`, `BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS` | Only when configured to sync local smart-home states, weather, or speakers (live Music Assistant playback routes through Home Assistant speaker entities via `BURROW_HASS_URL` + `BURROW_HASS_TOKEN`). |
+| **openHAB** (Local LAN) | `BURROW_OPENHAB_URL`, `BURROW_OPENHAB_TOKEN`, `BURROW_OPENHAB_ITEMS`, `BURROW_OPENHAB_WEATHER_ITEM` | Only when configured to read item states (`/rest/items`), send commands, and follow `/rest/events`. Home Assistant stays as a fallback via `BURROW_HASS_*`. |
+| **Music Assistant** (Local LAN) | `BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS` | Only when configured; Music Assistant is a Home Assistant integration, so live catalogue playback stays on the Home Assistant transport. |
 | **Immich** (Local LAN) | `BURROW_IMMICH_*` | Only when configured to pull On-This-Day family photos and faces from your local Immich server. |
 | **Optional AI Providers** (`server/ai.ts`: Anthropic, OpenAI, Gemini) | `BURROW_ANTHROPIC_KEY` (`ANTHROPIC_API_KEY`), `BURROW_OPENAI_KEY` (`OPENAI_API_KEY`), `BURROW_GEMINI_KEY` (`GEMINI_API_KEY`) | Only when explicitly configured and an admin triggers Remembrall study-question drafting or card illustration generation. |
 

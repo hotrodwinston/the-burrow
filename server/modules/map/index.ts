@@ -1585,9 +1585,9 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
 
 export const map: BurrowModule = {
   id: 'map',
-  title: "The Marauder's Map",
+  title: 'Rooms',
   nav: {
-    label: "Marauder's Map",
+    label: 'Rooms',
     glyph: '🗺',
     href: '/map',
     order: 60,

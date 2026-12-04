@@ -36,6 +36,7 @@ import { readBranding } from './seed.ts';
 import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
 import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
+import { askAudio, askText, assistantStatus, MAX_AUDIO_BYTES } from './assistant.ts';
 
 /**
  * EVERY module that can put a media id in its own tables, and its verdict on
@@ -376,7 +377,47 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     }
     // The wall belongs to the house, not a guest surface: it wears the house season.
     const season = houseSeason(db, { userId: null, family: true, today });
-    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), blocks });
+    // The wall draws the Ask door only while this says it exists; a household
+    // that switched the assistant off (or never set one up) sees three doors,
+    // not a tile that opens nothing.
+    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), assistant: assistantStatus(), blocks });
+  }
+
+  // The wall's Ask door (the online replacement for the local voice satellite).
+  // It inherits the panel's proxy-header 404 above; the two write doors are also
+  // fenced to the house's own networks, so a port-forwarded wall can never spend
+  // an assistant key.
+  if (path === '/api/panel/assistant' && req.method === 'GET') {
+    // Switched off reads as absent, exactly like a route that was never built.
+    if (!assistantStatus().configured) throw notFound();
+    return json(assistantStatus());
+  }
+
+  if (path === '/api/panel/assistant' && req.method === 'POST') {
+    if (!assistantStatus().configured) throw notFound();
+    if (!inNets(ip, process.env.BURROW_WALL_NETS)) throw forbidden('the assistant answers only at the kitchen wall');
+    const asked = await body<{ text?: unknown }>();
+    return json(await askText(asked?.text));
+  }
+
+  if (path === '/api/panel/assistant/voice' && req.method === 'POST') {
+    if (!assistantStatus().configured) throw notFound();
+    if (!inNets(ip, process.env.BURROW_WALL_NETS)) throw forbidden('the assistant answers only at the kitchen wall');
+    const chunks = await readRequestBody(req, { format: 'binary', maxBytes: MAX_AUDIO_BYTES });
+    const parts: Uint8Array[] = [];
+    let total = 0;
+    for await (const chunk of chunks) {
+      total += chunk.length;
+      if (total > MAX_AUDIO_BYTES) throw badRequest('that recording is too long');
+      parts.push(chunk);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const part of parts) {
+      bytes.set(part, offset);
+      offset += part.length;
+    }
+    return json(await askAudio(bytes, req.headers.get('content-type') ?? ''));
   }
 
   if (path.startsWith('/api/panel/m/')) {

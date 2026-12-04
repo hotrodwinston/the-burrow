@@ -1,6 +1,7 @@
 import { HttpError } from './lib/http.ts';
 import { musicIdType } from './lib/music-identity.ts';
 import { isTimerIntent, type TimerIntent } from './modules/map/timer-start.ts';
+import { OpenHabClient, openHabConfig } from './openhab.ts';
 
 export const HA_ENTITY_COOLDOWN_MS = 1_500;
 export const HA_MOMENTARY_COOLDOWN_MS = 250;
@@ -1038,6 +1039,8 @@ export class HomeAssistantClient {
 let configuredHomeAssistant: HomeAssistantClient | undefined;
 let environmentHomeAssistant: HomeAssistantClient | undefined;
 let environmentHomeAssistantStart: Promise<void> | undefined;
+/** The transport chosen at first start: openHAB when it is configured, else Home Assistant. */
+let environmentHomeAssistantTransport: 'homeassistant' | 'openhab' | undefined;
 
 /**
  * Inject an already-configured client (the localhost fixture in tests). Passing
@@ -1057,26 +1060,39 @@ export function resetSharedHomeAssistant(): void {
   environmentHomeAssistant?.stop();
   environmentHomeAssistant = undefined;
   environmentHomeAssistantStart = undefined;
+  environmentHomeAssistantTransport = undefined;
 }
 
 /**
  * The house client. With a signal, the wait for the client's first start gives
  * up when the signal aborts: the shared start keeps going for other callers,
  * but this caller's acquisition rejects at once and never resolves later.
+ *
+ * Two transports, one surface. openHAB (`BURROW_OPENHAB_URL` + `_TOKEN`) is the
+ * documented path; Home Assistant's `BURROW_HASS_*` keys stay as a fallback so
+ * an existing install keeps working. The openHAB client implements the same
+ * public methods (server/openhab.ts), so every module keeps calling the one
+ * client without knowing which house it is talking to.
  */
 export async function sharedHomeAssistant(signal?: AbortSignal): Promise<HomeAssistantClient | undefined> {
   signal?.throwIfAborted();
   if (configuredHomeAssistant) return configuredHomeAssistant;
 
-  const baseUrl = process.env.BURROW_HASS_URL || process.env.BURROW_HA_URL;
-  const token = process.env.BURROW_HASS_TOKEN || process.env.BURROW_HA_TOKEN;
-  if (!baseUrl && !token) return undefined;
-  if (!baseUrl || !token) throw new Error('Home Assistant configuration is incomplete');
+  const openHab = openHabConfig();
+  const hassUrl = process.env.BURROW_HASS_URL || process.env.BURROW_HA_URL;
+  const hassToken = process.env.BURROW_HASS_TOKEN || process.env.BURROW_HA_TOKEN;
+  if (!openHab && !hassUrl && !hassToken) return undefined;
+  if (!openHab && (!hassUrl || !hassToken)) throw new Error('Home Assistant configuration is incomplete');
 
-  let client = environmentHomeAssistant;
-  let start = environmentHomeAssistantStart;
+  const transport = openHab ? 'openhab' : 'homeassistant';
+  let client = environmentHomeAssistantTransport === transport ? environmentHomeAssistant : undefined;
+  let start = client ? environmentHomeAssistantStart : undefined;
   if (!client || !start) {
-    const fresh = new HomeAssistantClient(baseUrl, token);
+    environmentHomeAssistant?.stop();
+    const fresh = openHab
+      ? new OpenHabClient(openHab.baseUrl, openHab.token) as unknown as HomeAssistantClient
+      : new HomeAssistantClient(hassUrl!, hassToken!);
+    environmentHomeAssistantTransport = transport;
     client = fresh;
     environmentHomeAssistant = fresh;
     start = fresh.start().catch(() => {
@@ -1084,6 +1100,7 @@ export async function sharedHomeAssistant(signal?: AbortSignal): Promise<HomeAss
       if (environmentHomeAssistant === fresh) {
         environmentHomeAssistant = undefined;
         environmentHomeAssistantStart = undefined;
+        environmentHomeAssistantTransport = undefined;
       }
       throw new HttpError(503, 'The house connection is not available.', 'house_unavailable');
     });

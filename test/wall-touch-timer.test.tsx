@@ -79,7 +79,7 @@ describe('switched on on the wall (ISC-16..ISC-20)', () => {
   test('the header draws the Timer control, and the control draws its closed button', () => {
     const now = new Date('2026-11-22T20:30:00Z');
     const header = renderToStaticMarkup(createElement(WallHeader, { now, lost: null, places: wallPlacesOn() }));
-    expect(header).toContain('THE BURROW');
+    expect(header).toContain('The Burrow');
     expect(header).toContain('data-place="timer"');
     expect(header).toContain('data-timer-start="button"');
     expect(renderToStaticMarkup(createElement(control.TimerControl, {}))).toContain('data-timer-start="button"');

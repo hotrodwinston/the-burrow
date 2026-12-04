@@ -1,0 +1,290 @@
+/* THE ASK DOOR — the dock tile and the sheet it opens.
+   Tokens only: no literal colour, no transitioned background (verify-custom). */
+
+.wall-ask-button {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0 20px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wall-ask-glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.wall-ask-glyph svg {
+  width: 38px;
+  height: 38px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wall-ask-words {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  min-width: 0;
+}
+
+.wall-ask-words b {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.wall-ask-words span {
+  font-size: 20px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wall-ask-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ---------- the sheet ---------- */
+
+.wall-ask {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 56px;
+}
+
+.wall-ask-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--backdrop);
+}
+
+.wall-ask-card {
+  position: relative;
+  width: min(980px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: grid;
+  gap: 18px;
+  padding: 36px 40px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.wall-ask-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wall-ask-head h2 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.wall-ask-close {
+  min-width: 64px;
+  min-height: 64px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink);
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wall-ask-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.wall-ask-input {
+  min-height: 64px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 26px;
+}
+
+.wall-ask-input::placeholder {
+  color: var(--ink-3);
+}
+
+.wall-ask-input:focus-visible,
+.wall-ask-send:focus-visible,
+.wall-ask-mic:focus-visible,
+.wall-ask-speak:focus-visible,
+.wall-ask-close svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.wall-ask-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wall-ask-send,
+.wall-ask-mic,
+.wall-ask-speak {
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0 24px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--surface);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wall-ask-mic {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.wall-ask-mic[data-recording='true'] {
+  background: var(--accent);
+  color: var(--surface);
+  border-color: var(--accent);
+}
+
+.wall-ask-send:disabled,
+.wall-ask-mic:disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  border-color: var(--disabled-line);
+  cursor: default;
+}
+
+.wall-ask-hint {
+  margin: 0;
+  font-size: 20px;
+  color: var(--ink-2);
+}
+
+.wall-ask-heard {
+  margin: 0;
+  font-size: 24px;
+  color: var(--ink-2);
+  font-style: italic;
+}
+
+.wall-ask-answer {
+  display: grid;
+  gap: 16px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.wall-ask-answer p {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.wall-ask-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.wall-ask-speak {
+  min-height: 56px;
+  font-size: 22px;
+  padding: 0 20px;
+}
+
+.wall-ask-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  color: var(--ink-2);
+}
+
+.wall-ask-toggle input {
+  width: 26px;
+  height: 26px;
+  accent-color: var(--accent);
+}
+
+.wall-ask-error {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--accent-ink);
+  font-size: 22px;
+}
+
+.wall-ask-setup {
+  display: grid;
+  gap: 10px;
+  font-size: 22px;
+  color: var(--ink-2);
+}
+
+.wall-ask-setup p {
+  margin: 0;
+}
+
+.wall-ask-setup code {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--ink);
+  font-size: 20px;
+}

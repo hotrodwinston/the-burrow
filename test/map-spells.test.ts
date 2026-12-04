@@ -663,7 +663,7 @@ describe("Marauder's Map spells registry", () => {
       problem: 'The spell fizzled.',
       onCast: () => undefined,
     }));
-    expect(stripHtml).toContain('aria-label="House spells"');
+    expect(stripHtml).toContain('aria-label="Quick actions"');
     expect(stripHtml).toContain('Cast Family Movie');
     expect(stripHtml).toContain('Family Movie');
     expect(stripHtml).toContain('Bedtime');
@@ -678,7 +678,7 @@ describe("Marauder's Map spells registry", () => {
       onSpellCast: () => undefined,
     }));
     expect(familyHtml.indexOf('class="map-floors"')).toBeLessThan(
-      familyHtml.indexOf('aria-label="House spells"'),
+      familyHtml.indexOf('aria-label="Quick actions"'),
     );
     expect(familyHtml).toContain('Family Movie');
     expect(familyHtml).toContain('Bedtime');

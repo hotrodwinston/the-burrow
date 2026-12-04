@@ -92,6 +92,7 @@ export function isPensieveDemo(db?: DB): boolean {
 
 const hasHaCredentials = (): boolean =>
   Boolean(rawCurrentHomeAssistant()) ||
+  hasEnv('BURROW_OPENHAB_URL', 'BURROW_OPENHAB_TOKEN') ||
   hasEnv('BURROW_HASS_URL', 'BURROW_HASS_TOKEN', 'BURROW_HA_URL', 'BURROW_HA_TOKEN');
 
 const hasMusicCredentials = (): boolean =>
@@ -103,14 +104,14 @@ const hasMusicCredentials = (): boolean =>
     'BURROW_MUSIC_ASSISTANT_PROVIDER',
   );
 
-/** Map & weather demo mode is active when demo mode is on and no `BURROW_HA_URL` / `BURROW_HASS_URL` or live client is set. */
+/** Map & weather demo mode is active when demo mode is on and no openHAB / `BURROW_HA_URL` / `BURROW_HASS_URL` or live client is set. */
 export function isMapDemo(): boolean {
   if (!isDemoMode()) return false;
   if (hasHaCredentials()) return false;
   return true;
 }
 
-/** Music demo mode is active when demo mode is on and both Music Assistant and Home Assistant credentials are not configured. */
+/** Music demo mode is active when demo mode is on and both Music Assistant and the house (openHAB / Home Assistant) credentials are not configured. */
 export function isMusicDemo(): boolean {
   if (!isDemoMode()) return false;
   if (hasMusicCredentials()) return false;

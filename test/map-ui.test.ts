@@ -25,6 +25,7 @@ import {
   MapCameraModalView,
   MapDeviceControl,
   MapDeviceGlyph,
+  MapDeviceTile,
   MapView,
   applyConfirmedMapEntity,
   mapPollDelay,
@@ -197,6 +198,152 @@ function findElement(
 }
 
 describe("Marauder's Map Phase 7 live layer", () => {
+  test('camera stream failure falls back to cache-busted snapshots refreshed every two seconds', () => {
+    const camera = state.devices[1]!;
+    let streamErrors = 0;
+    const streamView = MapCameraModalView({
+      device: camera,
+      roomLabel: 'Study',
+      liveFrameUrl: 'blob:live-camera-frame',
+      usingSnapshot: false,
+      snapshotRevision: 0,
+      onStreamError: () => { streamErrors += 1; },
+      onClose: () => undefined,
+      onRoomOpen: () => undefined,
+    });
+    const streamImage = findElement(
+      streamView,
+      (element) => element.props.className === 'map-camera-modal-feed',
+    );
+    expect(streamImage.props.src).toBe('blob:live-camera-frame');
+    (streamImage.props.onError as () => void)();
+    expect(streamErrors).toBe(1);
+
+    const fallback = renderToStaticMarkup(MapCameraModalView({
+      device: camera,
+      roomLabel: 'Study',
+      liveFrameUrl: null,
+      usingSnapshot: true,
+      snapshotRevision: 17,
+      onStreamError: () => undefined,
+      onClose: () => undefined,
+      onRoomOpen: () => undefined,
+    }));
+    expect(fallback).toContain(
+      mapCameraSnapshotUrl(camera.entity_id, 17).replace('&', '&amp;'),
+    );
+
+    let scheduledDelay = 0;
+    let refresh: (() => void) | undefined;
+    let cancelled = false;
+    let revisions = 0;
+    const cleanup = startMapCameraSnapshotRefresh({
+      schedule: (callback, delay) => {
+        refresh = callback;
+        scheduledDelay = delay;
+        return 41;
+      },
+      cancel: (handle) => { cancelled = handle === 41; },
+      onRefresh: () => { revisions += 1; },
+    });
+    expect(MAP_CAMERA_SNAPSHOT_REFRESH_MS).toBe(2_000);
+    expect(scheduledDelay).toBe(MAP_CAMERA_SNAPSHOT_REFRESH_MS);
+    refresh?.();
+    refresh?.();
+    expect(revisions).toBe(2);
+    cleanup();
+    expect(cancelled).toBe(true);
+  });
+
+  test('the client reads MJPEG frames and clean close or failure activates fallback', async () => {
+    const camera = state.devices[1]!;
+    const jpeg = new Uint8Array([0xff, 0xd8, 0x4d, 0x41, 0x50, 0xff, 0xd9]);
+    const frames: Blob[] = [];
+    let requested = '';
+    await readMapCameraStream(
+      camera.entity_id,
+      (frame) => frames.push(frame),
+      undefined,
+      (async (input) => {
+        requested = String(input);
+        return new Response(new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('--eye\r\nContent-Type: image/jpeg\r\n\r\n'));
+            controller.enqueue(jpeg.slice(0, 3));
+            controller.enqueue(jpeg.slice(3));
+            controller.enqueue(new TextEncoder().encode('\r\n--eye--\r\n'));
+            controller.close();
+          },
+        }), {
+          headers: { 'content-type': 'multipart/x-mixed-replace; boundary=eye' },
+        });
+      }) as typeof fetch,
+    );
+    expect(requested).toBe(mapCameraStreamUrl(camera.entity_id));
+    expect(frames).toHaveLength(1);
+    expect(new Uint8Array(await frames[0]!.arrayBuffer())).toEqual(jpeg);
+
+    let closeStream!: () => void;
+    const cleanClose = new Promise<void>((resolve) => { closeStream = resolve; });
+    const fallbacks: string[] = [];
+    const published: string[] = [];
+    const revoked: string[] = [];
+    const cleanupClosed = startMapCameraStreamSession({
+      read: (onFrame) => {
+        onFrame(new Blob([jpeg], { type: 'image/jpeg' }));
+        return cleanClose;
+      },
+      createObjectUrl: () => 'blob:frame-1',
+      revokeObjectUrl: (url) => revoked.push(url),
+      onFrameUrl: (url) => published.push(url),
+      onFallback: () => fallbacks.push('closed'),
+    });
+    expect(published).toEqual(['blob:frame-1']);
+    closeStream();
+    await cleanClose;
+    await Promise.resolve();
+    expect(fallbacks).toEqual(['closed']);
+    cleanupClosed();
+    expect(revoked).toEqual(['blob:frame-1']);
+
+    let failStream!: (error: Error) => void;
+    const failed = new Promise<void>((_resolve, reject) => { failStream = reject; });
+    const cleanupFailed = startMapCameraStreamSession({
+      read: () => failed,
+      createObjectUrl: () => 'blob:unused',
+      revokeObjectUrl: () => undefined,
+      onFrameUrl: () => undefined,
+      onFallback: () => fallbacks.push('failed'),
+    });
+    failStream(new Error('camera disconnected'));
+    await failed.catch(() => undefined);
+    await Promise.resolve();
+    expect(fallbacks).toEqual(['closed', 'failed']);
+    cleanupFailed();
+  });
+
+  test('an unavailable camera is named honestly and renders no feed image', () => {
+    const unavailable: MapDevice = { ...state.devices[1]!, state: 'unavailable' };
+    const html = renderToStaticMarkup(MapCameraModalView({
+      device: unavailable,
+      roomLabel: 'Study',
+      liveFrameUrl: null,
+      usingSnapshot: false,
+      snapshotRevision: 0,
+      onStreamError: () => undefined,
+      onClose: () => undefined,
+      onRoomOpen: () => undefined,
+    }));
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain('Study eye');
+    expect(html).toContain('This camera is unavailable right now.');
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('/stream/');
+    expect(html).not.toContain('/snapshot/');
+    expect(html).toContain('Open the Study room');
+  });
+
   test('a candle click flips immediately and POSTs the toggle command', async () => {
     const originalFetch = globalThis.fetch;
     const requests: Array<{ path: string; method: string; body: unknown }> = [];
@@ -421,343 +568,50 @@ describe("Marauder's Map Phase 7 live layer", () => {
       onCameraOpen: (device) => events.push(`camera:${device.entity_id}`),
       onRoomOpen: (roomId) => events.push(`room:${roomId}`),
     });
-    const cameraComponent = findElement(
-      floor,
-      (element) => element.type === MapDeviceControl
-        && (element.props.device as MapDevice).entity_id === 'camera.hallway',
-    );
-    const camera = MapDeviceControl(
-      cameraComponent.props as Parameters<typeof MapDeviceControl>[0],
-    ) as DeviceControlElement | null;
-    if (!camera) throw new Error('the hero camera did not render');
-    (camera.props.onClick as () => void)();
+    // The camera is drawn as one tile in its room, and no room is opened by it.
+    expect(renderToStaticMarkup(floor)).toContain('data-entity-id="camera.hallway"');
+    const cameraDevice = state.devices.find((device) => device.entity_id === 'camera.hallway')!;
+    const camera = MapDeviceTile({
+      device: cameraDevice,
+      onCameraOpen: (device) => events.push(`camera:${device.entity_id}`),
+    }) as DeviceControlElement;
+    camera.props.onClick();
     expect(events).toEqual(['camera:camera.hallway']);
   });
 
-  test('camera stream failure falls back to cache-busted snapshots refreshed every two seconds', () => {
-    const camera = state.devices[1]!;
-    let streamErrors = 0;
-    const streamView = MapCameraModalView({
-      device: camera,
-      roomLabel: 'Study',
-      liveFrameUrl: 'blob:live-camera-frame',
-      usingSnapshot: false,
-      snapshotRevision: 0,
-      onStreamError: () => { streamErrors += 1; },
-      onClose: () => undefined,
-      onRoomOpen: () => undefined,
-    });
-    const streamImage = findElement(
-      streamView,
-      (element) => element.props.className === 'map-camera-modal-feed',
-    );
-    expect(streamImage.props.src).toBe('blob:live-camera-frame');
-    (streamImage.props.onError as () => void)();
-    expect(streamErrors).toBe(1);
-
-    const fallback = renderToStaticMarkup(MapCameraModalView({
-      device: camera,
-      roomLabel: 'Study',
-      liveFrameUrl: null,
-      usingSnapshot: true,
-      snapshotRevision: 17,
-      onStreamError: () => undefined,
-      onClose: () => undefined,
-      onRoomOpen: () => undefined,
-    }));
-    expect(fallback).toContain(
-      mapCameraSnapshotUrl(camera.entity_id, 17).replace('&', '&amp;'),
-    );
-
-    let scheduledDelay = 0;
-    let refresh: (() => void) | undefined;
-    let cancelled = false;
-    let revisions = 0;
-    const cleanup = startMapCameraSnapshotRefresh({
-      schedule: (callback, delay) => {
-        refresh = callback;
-        scheduledDelay = delay;
-        return 41;
-      },
-      cancel: (handle) => { cancelled = handle === 41; },
-      onRefresh: () => { revisions += 1; },
-    });
-    expect(MAP_CAMERA_SNAPSHOT_REFRESH_MS).toBe(2_000);
-    expect(scheduledDelay).toBe(MAP_CAMERA_SNAPSHOT_REFRESH_MS);
-    refresh?.();
-    refresh?.();
-    expect(revisions).toBe(2);
-    cleanup();
-    expect(cancelled).toBe(true);
-  });
-
-  test('the client reads MJPEG frames and clean close or failure activates fallback', async () => {
-    const camera = state.devices[1]!;
-    const jpeg = new Uint8Array([0xff, 0xd8, 0x4d, 0x41, 0x50, 0xff, 0xd9]);
-    const frames: Blob[] = [];
-    let requested = '';
-    await readMapCameraStream(
-      camera.entity_id,
-      (frame) => frames.push(frame),
-      undefined,
-      (async (input) => {
-        requested = String(input);
-        return new Response(new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new TextEncoder().encode('--eye\r\nContent-Type: image/jpeg\r\n\r\n'));
-            controller.enqueue(jpeg.slice(0, 3));
-            controller.enqueue(jpeg.slice(3));
-            controller.enqueue(new TextEncoder().encode('\r\n--eye--\r\n'));
-            controller.close();
-          },
-        }), {
-          headers: { 'content-type': 'multipart/x-mixed-replace; boundary=eye' },
-        });
-      }) as typeof fetch,
-    );
-    expect(requested).toBe(mapCameraStreamUrl(camera.entity_id));
-    expect(frames).toHaveLength(1);
-    expect(new Uint8Array(await frames[0]!.arrayBuffer())).toEqual(jpeg);
-
-    let closeStream!: () => void;
-    const cleanClose = new Promise<void>((resolve) => { closeStream = resolve; });
-    const fallbacks: string[] = [];
-    const published: string[] = [];
-    const revoked: string[] = [];
-    const cleanupClosed = startMapCameraStreamSession({
-      read: (onFrame) => {
-        onFrame(new Blob([jpeg], { type: 'image/jpeg' }));
-        return cleanClose;
-      },
-      createObjectUrl: () => 'blob:frame-1',
-      revokeObjectUrl: (url) => revoked.push(url),
-      onFrameUrl: (url) => published.push(url),
-      onFallback: () => fallbacks.push('closed'),
-    });
-    expect(published).toEqual(['blob:frame-1']);
-    closeStream();
-    await cleanClose;
-    await Promise.resolve();
-    expect(fallbacks).toEqual(['closed']);
-    cleanupClosed();
-    expect(revoked).toEqual(['blob:frame-1']);
-
-    let failStream!: (error: Error) => void;
-    const failed = new Promise<void>((_resolve, reject) => { failStream = reject; });
-    const cleanupFailed = startMapCameraStreamSession({
-      read: () => failed,
-      createObjectUrl: () => 'blob:unused',
-      revokeObjectUrl: () => undefined,
-      onFrameUrl: () => undefined,
-      onFallback: () => fallbacks.push('failed'),
-    });
-    failStream(new Error('camera disconnected'));
-    await failed.catch(() => undefined);
-    await Promise.resolve();
-    expect(fallbacks).toEqual(['closed', 'failed']);
-    cleanupFailed();
-  });
-
-  test('an unavailable camera is named honestly and renders no feed image', () => {
-    const unavailable: MapDevice = { ...state.devices[1]!, state: 'unavailable' };
-    const html = renderToStaticMarkup(MapCameraModalView({
-      device: unavailable,
-      roomLabel: 'Study',
-      liveFrameUrl: null,
-      usingSnapshot: false,
-      snapshotRevision: 0,
-      onStreamError: () => undefined,
-      onClose: () => undefined,
-      onRoomOpen: () => undefined,
-    }));
-    expect(html).toContain('role="dialog"');
-    expect(html).toContain('aria-modal="true"');
-    expect(html).toContain('Study eye');
-    expect(html).toContain('This camera is unavailable right now.');
-    expect(html).not.toContain('<img');
-    expect(html).not.toContain('/stream/');
-    expect(html).not.toContain('/snapshot/');
-    expect(html).toContain('Open the Study room');
-  });
-
-  test('hero objects, all-light washes, footprints, doors, temperature chips, and media stay alive', () => {
-    const html = renderToStaticMarkup(mapView({
-      activeMediaId: 'media.study',
-    }));
+  test('rooms show their devices as tiles: media, doors, temperatures and motion, with nothing hidden', () => {
+    const html = renderToStaticMarkup(mapView({ activeMediaId: 'media.study' }));
     expect(html).toContain('Concerning Hobbits');
     expect(html).toContain('by Howard Shore');
     expect(html).toContain('Pause the music');
     expect(html).toContain('tabindex="-1"');
-    expect(html).toContain(
-      'map-device map-device-media map-device-active map-device-button',
-    );
-    expect(html).not.toContain('map-device-remote-badge');
-    expect(html).toContain('map-gramophone');
-    expect(html).toContain('map-gramophone-notes');
-    expect(html.match(/class="map-gramophone-note"/g)).toHaveLength(6);
-    expect(html).toContain('map-device-playing');
+    expect(html).toContain('map-device-tile is-on');
     expect(html).toContain('aria-expanded="true"');
+
     const liveHtml = renderToStaticMarkup(mapView());
-    expect(liveHtml).toContain(
-      'map-footprints map-footprints-active',
-    );
-    expect(liveHtml).toContain('class="map-footprint"');
-    expect(liveHtml).toContain('class="map-room-wash map-room-wash-active"');
-    expect(liveHtml).toContain('data-map-wash-room="kitchen"');
-    expect(liveHtml).toContain('data-map-crop="40 40 340 390"');
-    expect(liveHtml.match(/class="map-footprint"/g)).toHaveLength(6);
+    expect(liveHtml).toContain('map-room-card');
+    expect(liveHtml).toContain('71°');
+    expect(liveHtml).toContain('map-room-chip');
+    expect(liveHtml).toContain('Guest door: open');
     expect(liveHtml).not.toContain('light.kitchen_nonhero');
     expect(liveHtml).not.toContain('binary_sensor.starter_kitchen_motion');
-    expect(liveHtml).toContain('class="map-temp-chip" aria-hidden="true">71°');
-    expect(liveHtml).toContain('map-door-leaf');
-    expect(liveHtml).toContain('Guest door: open');
-    expect(renderToStaticMarkup(mapView({
-      state: {
-        ...state,
-        devices: state.devices.map((device) => (
-          device.kind === 'motion' ? { ...device, state: 'off' } : device
-        )),
-      },
-    }))).toContain('map-footprints map-footprints-recent');
-    const activeWithoutRecentFlag = renderToStaticMarkup(mapView({
-      state: {
-        ...state,
-        floors: state.floors.map((floor) => ({
-          ...floor,
-          rooms: floor.rooms.map((room) => ({ ...room, motionRecent: false })),
-        })),
-      },
-    }));
-    expect(activeWithoutRecentFlag).toContain('map-footprints map-footprints-active');
-    const darkRoomHtml = renderToStaticMarkup(mapView({
-      state: {
-        ...state,
-        devices: state.devices.map((device) => (
-          device.kind === 'light' ? { ...device, state: 'off' } : device
-        )),
-      },
-    }));
-    expect(darkRoomHtml).toContain('class="map-room-wash"');
-    expect(darkRoomHtml).not.toContain('map-room-wash-active');
-    const quietRoomHtml = renderToStaticMarkup(mapView({
-      state: {
-        ...state,
-        floors: state.floors.map((floor) => ({
-          ...floor,
-          rooms: floor.rooms.map((room) => ({ ...room, motionRecent: false })),
-        })),
-        devices: state.devices.map((device) => (
-          device.kind === 'motion' ? { ...device, state: 'off' } : device
-        )),
-      },
-    }));
-    expect(quietRoomHtml).not.toContain('map-footprints');
-    expect(renderToStaticMarkup(mapView({
-      problem: 'That candle would not answer.',
-    }))).toContain('That candle would not answer.');
-
-    const leverHtml = renderToStaticMarkup(MapDeviceControl({
-      device: state.devices.find((device) => device.kind === 'switch')!,
-    }));
-    expect(leverHtml).toContain('map-lever');
-    expect(leverHtml).toContain('map-lever-arm');
-    expect(leverHtml).toContain('map-lever-knob');
-    expect(leverHtml).not.toContain('map-candle-flame');
-    const candleHtml = renderToStaticMarkup(MapDeviceControl({
-      device: state.devices[0]!,
-    }));
-    expect(candleHtml).toContain('map-candle-halo');
-    expect(candleHtml).toContain('map-candle-stick');
-    expect(candleHtml).toContain('map-candle-wick');
-    expect(candleHtml).toContain('map-candle-flame');
-    const eyeHtml = renderToStaticMarkup(MapDeviceControl({
-      device: state.devices[1]!,
-    }));
-    expect(eyeHtml).toContain('map-eye-lid');
-    expect(eyeHtml).toContain('map-eye-iris');
-    const pausedGramophone = renderToStaticMarkup(MapDeviceControl({
-      device: { ...state.devices[2]!, state: 'paused' },
-    }));
-    expect(pausedGramophone.match(/class="map-gramophone-note"/g)).toHaveLength(3);
-    expect(pausedGramophone).not.toContain('map-device-playing');
-
-    const map = source('client/src/screens/Map.tsx');
-    expect(map.length).toBeGreaterThan(0);
-    const removedMapTokens = ['clusterMapDevices', 'Nearby enchantments', '✦'];
-    expect(removedMapTokens.length).toBeGreaterThan(0);
-    for (const token of removedMapTokens) expect(map).not.toContain(token);
-    expect(map).toContain('mapPollDelay(document.visibilityState)');
-    expect(map).toContain("document.addEventListener('visibilitychange'");
-
-    const css = source('client/src/app.css');
-    const mapCss = css.slice(css.indexOf("/* ---------------- the Marauder's Map ---------------- */"));
-    expect(mapCss.length).toBeGreaterThan(0);
-    const removedCssTokens = ['map-motion-shimmer', 'map-device-cluster', 'map-cluster-'];
-    expect(removedCssTokens.length).toBeGreaterThan(0);
-    for (const token of removedCssTokens) expect(mapCss).not.toContain(token);
-    expect(css).toMatch(
-      /\.map-footprints-recent\s*\{[^}]*animation:\s*map-footprints-recent\s+30s/s,
-    );
-    expect(css).toContain('@keyframes map-footprint-step');
-    expect(css).toContain('@keyframes map-gramophone-note');
-    expect(css).toMatch(
-      /\.map-device-playing\s+\.map-gramophone-note\s*\{[^}]*animation:\s*map-gramophone-note/s,
-    );
-    expect(css).toMatch(
-      /\.map-room-wash\s*\{[^}]*pointer-events:\s*none[^}]*transition:\s*opacity\s+\.8s/s,
-    );
-    expect(css).toMatch(/\.map-footprints\s*\{[^}]*pointer-events:\s*none/s);
-    expect(css).toMatch(
-      /\.map-door-leaf\s*\{[^}]*transition:\s*transform\s+\.5s/s,
-    );
-    expect(css).toMatch(
-      /\.map-device\s*\{[^}]*pointer-events:\s*none/s,
-    );
-    expect(css).toMatch(
-      /\.map-device-button\s*\{[^}]*pointer-events:\s*auto/s,
-    );
-    expect(css).toMatch(
-      /\.map-media-action\s*\{[^}]*background-color:\s*var\(--accent\);[^}]*color:\s*var\(--surface\)/s,
-    );
-    expect(map).toContain("if (event.key === 'Escape')");
-    expect(map).toContain('opener?.isConnected');
+    // No plan, no art and no pins: the old parchment presentation is gone.
+    expect(liveHtml).not.toContain('map-floor-art');
+    expect(liveHtml).not.toContain('map-footprint');
+    expect(liveHtml).not.toContain('map-room-wash');
   });
 
-  test('the shared motion mark stays distinct while the top map legend uses static swatches', () => {
+  test('the shared motion mark stays distinct, and the map no longer draws a legend', () => {
     const motionHtml = renderToStaticMarkup(MapDeviceGlyph({ kind: 'motion' }));
-    expect(motionHtml).toContain('map-motion-mark');
-    expect(motionHtml).not.toContain('map-temp-mark');
+    const tempHtml = renderToStaticMarkup(MapDeviceGlyph({ kind: 'temp' }));
+    expect(motionHtml).not.toBe(tempHtml);
 
     const html = renderToStaticMarkup(mapView());
     expect(html).not.toContain('data-entity-id="binary_sensor.starter_kitchen_motion"');
-    const legend = html.match(/<div class="map-legend"[\s\S]*?<\/div>/)?.[0];
-    expect(legend).toBeDefined();
-    expect(legend).toContain('map-legend-candle-lit');
-    expect(legend).toContain('map-legend-candle-sleeping');
-    expect(legend).toContain('map-legend-eye');
-    expect(legend).toContain('map-legend-gramophone');
-    expect(legend).toContain('map-legend-footprint');
-    expect(legend).not.toContain('◉');
-    expect(legend).not.toContain('♪');
+    expect(html).not.toContain('map-legend');
 
     const keeper = source('client/src/screens/KeeperMap.tsx');
     expect(keeper).toContain("import { MapDeviceGlyph } from './Map.tsx'");
-
-    const css = source('client/src/app.css');
-    expect(css).toMatch(/\.map-motion-mark\s*\{[^}]*fill:\s*var\(--ink-2\)/s);
-    const legendCss = css.slice(
-      css.indexOf('.map-legend {'),
-      css.indexOf('.map-room-flap-backdrop {'),
-    );
-    expect(legendCss.length).toBeGreaterThan(0);
-    for (const swatch of [
-      '.map-legend-candle-lit',
-      '.map-legend-candle-sleeping',
-      '.map-legend-eye',
-      '.map-legend-gramophone',
-      '.map-legend-footprint',
-    ]) expect(legendCss).toContain(swatch);
-    expect(legendCss).not.toContain('animation:');
   });
 
   test('house art and devices are immediately visible with no reveal animation', () => {

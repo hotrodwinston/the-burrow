@@ -45,6 +45,7 @@ import {
   readMapFloor,
   writeMapFloor,
 } from './map-house.ts';
+import './map-modern.css';
 
 const canvas = MAP_PLAN.canvas;
 
@@ -468,8 +469,8 @@ export function MapSpellsStrip({
   if (!spells.length) return null;
   const groups = groupMapSpells(spells, zones);
   return (
-    <section className="map-spells-strip" aria-label="House spells">
-      <p className="map-spells-title">Spells</p>
+    <section className="map-spells-strip" aria-label="Quick actions">
+      <p className="map-spells-title">Quick actions</p>
       {groups.map((group) => (
         <div
           key={group.id}
@@ -490,7 +491,7 @@ export function MapSpellsStrip({
                   disabled={busyEntityId !== null}
                   onClick={() => onCast(spell, verb)}
                 >
-                  <span className="map-spell-glyph" aria-hidden="true">{spell.glyph}</span>
+                  <span className="map-spell-glyph" aria-hidden="true">{spell.glyph || '⚡'}</span>
                   <span>{spell.display_name}</span>
                 </button>
               );
@@ -736,53 +737,107 @@ export function MapDeviceGlyph({
 }: {
   kind: MapDevice['kind'];
 }): ReactElement {
-  return (
-    <>
-      {kind === 'light' ? (
-        <>
-          <span className="map-candle-halo" />
-          <span className="map-candle-stick" />
-          <span className="map-candle-wick" />
-          <span className="map-candle-flame" />
-        </>
-      ) : kind === 'switch' ? (
-        <svg className="map-lever" viewBox="0 0 24 24" aria-hidden="true">
-          <path className="map-lever-line" d="M6 20 L18 20" />
-          <path className="map-lever-line" d="M9 20 L9 16.5 L15 16.5 L15 20" />
-          <g className="map-lever-arm">
-            <path className="map-lever-line" d="M12 16 L12 6" />
-            <circle className="map-lever-knob" cx="12" cy="5" r="2.2" />
-          </g>
-        </svg>
-      ) : kind === 'camera' ? (
-        <svg viewBox="0 0 22 22" aria-hidden="true">
-          <path className="map-eye-lid" d="M2,11 Q11,3 20,11 Q11,19 2,11 Z" />
-          <circle className="map-eye-iris" cx="11" cy="11" r="3.4" />
-        </svg>
-      ) : kind === 'media' ? (
-        <span className="map-gramophone">
-          <svg viewBox="0 0 34 34" aria-hidden="true">
-            <rect className="map-gramophone-line" x="7" y="22" width="16" height="8" rx="1.5" />
-            <circle className="map-gramophone-line" cx="12" cy="26" r="1.2" />
-            <path className="map-gramophone-line" d="M16 22 L16 14 Q16 8 22 7 Q28 6 29 10 Q30 14 25 15 Q21 16 20 13" />
-            <ellipse className="map-gramophone-line" cx="25.5" cy="10.5" rx="4.5" ry="3.6" transform="rotate(-18 25.5 10.5)" />
-          </svg>
-          <span className="map-gramophone-notes" aria-hidden="true">
-            <span className="map-gramophone-note">♪</span>
-            <span className="map-gramophone-note">♩</span>
-            <span className="map-gramophone-note">♪</span>
-          </span>
+  const common = {
+    className: 'map-device-icon',
+    viewBox: '0 0 24 24',
+    'aria-hidden': true as const,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
+  switch (kind) {
+    case 'light':
+      return <svg {...common}><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.1.9 1.8V16h5.2v-.3c0-.7.3-1.3.9-1.8A6 6 0 0 0 12 3z" /></svg>;
+    case 'switch':
+      return <svg {...common}><path d="M12 3v9" /><path d="M6.4 6.4a8 8 0 1 0 11.2 0" /></svg>;
+    case 'media':
+      return <svg {...common}><path d="M4 9h4l6-4v14l-6-4H4z" /><path d="M17 9a4 4 0 0 1 0 6" /></svg>;
+    case 'camera':
+      return <svg {...common}><rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3z" /></svg>;
+    case 'door':
+      return <svg {...common}><path d="M5 21V4h10l4 3v14z" /><path d="M11 12h.01" /></svg>;
+    case 'motion':
+      return <svg {...common}><path d="M4 18c3-8 13-8 16 0M8 18c2-5 6-5 8 0" /></svg>;
+    default:
+      return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>;
+  }
+}
+
+/**
+ * One device as a Material-style tile: a drawn mark, its name and its state
+ * in words. It is the same control the old plan drew, no longer positioned
+ * over art, so it simply flows inside its room card.
+ */
+export function MapDeviceTile({
+  device,
+  busy = false,
+  expanded = false,
+  onToggle,
+  onCameraOpen,
+  onMediaOpen,
+  onRemoteOpen,
+}: MapDeviceControlProps): ReactElement {
+  const toggle = device.kind === 'light' || device.kind === 'switch';
+  const interactive = isMapPinInteractive(device);
+  const active = device.state === 'on'
+    || device.state === 'playing'
+    || device.extra?.open === true;
+  const state = deviceState(device);
+  const className = `map-device-tile${active ? ' is-on' : ''}`;
+
+  if (!interactive) {
+    return (
+      <span
+        className={className}
+        data-entity-id={device.entity_id}
+        role="img"
+        aria-label={`${device.display_name}: ${state}`}
+      >
+        <MapDeviceGlyph kind={device.kind} />
+        <span className="map-device-tile-copy">
+          <b>{device.display_name}</b>
+          <em>{state}</em>
         </span>
-      ) : kind === 'door' ? (
-        <span className="map-door-leaf" />
-      ) : kind === 'motion' ? (
-        <svg className="map-motion-mark" viewBox="0 0 22 22" aria-hidden="true">
-          <path d="M7 3c2 0 3 1.8 3 4 0 1.8-1 3-1.8 3.8-.5.5-.8 1-.8 1.7H6.6c0-.7-.3-1.2-.8-1.7C5 10 4 8.8 4 7c0-2.2 1-4 3-4zm7 7c2 0 3 1.8 3 4 0 1.8-1 3-1.8 3.8-.5.5-.8 1-.8 1.7h-.8c0-.7-.3-1.2-.8-1.7C12 17 11 15.8 11 14c0-2.2 1-4 3-4z" />
-        </svg>
-      ) : (
-        <span className="map-temp-mark">°</span>
-      )}
-    </>
+      </span>
+    );
+  }
+
+  const hasRemote = device.kind === 'media' && !!device.extra?.remote && !!onRemoteOpen;
+  const label = toggle
+    ? `${device.display_name}: ${state}. Turn ${active ? 'off' : 'on'}`
+    : device.kind === 'camera'
+      ? `Look through ${device.display_name}`
+      : hasRemote
+        ? `Open the remote for ${device.display_name}`
+        : `Open now playing for ${device.display_name}`;
+
+  return (
+    <button
+      type="button"
+      className={className}
+      data-entity-id={device.entity_id}
+      aria-label={label}
+      aria-pressed={toggle ? active : undefined}
+      aria-expanded={!toggle ? expanded : undefined}
+      disabled={busy}
+      onClick={() => {
+        if (toggle) onToggle?.(device);
+        else if (device.kind === 'camera') onCameraOpen?.(device);
+        else if (device.kind === 'media') {
+          if (hasRemote) onRemoteOpen?.(device);
+          else onMediaOpen?.(device);
+        }
+      }}
+    >
+      <MapDeviceGlyph kind={device.kind} />
+      <span className="map-device-tile-copy">
+        <b>{device.display_name}</b>
+        <em>{state}</em>
+      </span>
+      {hasRemote ? <span className="map-device-tile-badge">Remote</span> : null}
+    </button>
   );
 }
 
@@ -951,13 +1006,17 @@ function ResponsiveFloorPlan(props: ComponentProps<typeof FloorPlan>) {
   return <FloorPlan {...props} pinBounds={pinCanvas.bounds} pinRef={pinCanvas.ref} />;
 }
 
-export function FloorPlan({
-  floor,
-  dogs,
-  floors,
-  roomArt,
-  assetSources,
-  renderLabelsAsHtml,
+/** The small order controls are read in inside a room: lights, then the rest. */
+const MAP_TILE_ORDER: Record<string, number> = { light: 0, switch: 1, media: 2, camera: 3, door: 4 };
+
+/**
+ * One room as a flat card: its name, its temperature and motion when the
+ * house gives them, and one tile per device. Tapping the name opens the
+ * room's own view, exactly as the old room hotspot did.
+ */
+export function MapRoomCard({
+  room,
+  devices,
   busyDevices,
   activeMediaId,
   snapshotEntityId,
@@ -966,8 +1025,80 @@ export function FloorPlan({
   onMediaOpen,
   onRemoteOpen,
   onRoomOpen,
-  pinBounds,
-  pinRef,
+}: {
+  room: { id: string; label: string; temp?: number; motionRecent?: boolean };
+  devices: MapDevice[];
+  busyDevices: ReadonlySet<string>;
+  activeMediaId: string | null;
+  snapshotEntityId: string | null;
+  onToggle?: (device: MapDevice) => void;
+  onCameraOpen?: (device: MapDevice) => void;
+  onMediaOpen?: (device: MapDevice) => void;
+  onRemoteOpen?: (device: MapDevice) => void;
+  onRoomOpen?: (roomId: string) => void;
+}) {
+  // Like the old plan, the floor surface carries the hero devices; every other
+  // device (a second lamp, a socket) waits one tap away in the room's own view.
+  const controls = devices
+    .filter(isMapTopDevice)
+    .sort((a, b) => (MAP_TILE_ORDER[a.kind] ?? 9) - (MAP_TILE_ORDER[b.kind] ?? 9));
+  const motion = room.motionRecent
+    || devices.some((device) => device.kind === 'motion' && device.state === 'on');
+  const heading = (
+    <>
+      <span className="map-room-name">{room.label}</span>
+      <span className="map-room-meta">
+        {room.temp !== undefined ? `${Math.round(room.temp)}°` : null}
+        {motion ? <span className="map-room-chip">Motion</span> : null}
+      </span>
+    </>
+  );
+  return (
+    <article className="map-room-card" data-map-room={room.id}>
+      {onRoomOpen ? (
+        <button
+          type="button"
+          className="map-room-open"
+          aria-label={`Open ${room.label}`}
+          onClick={() => onRoomOpen(room.id)}
+        >
+          {heading}
+        </button>
+      ) : (
+        <div className="map-room-open">{heading}</div>
+      )}
+      <div className="map-room-devices">
+        {controls.length === 0 ? (
+          <p className="map-room-quiet">
+            {onRoomOpen ? 'Open the room for its devices' : 'No devices'}
+          </p>
+        ) : controls.map((device) => (
+          <MapDeviceTile
+            key={device.entity_id}
+            device={device}
+            busy={busyDevices.has(device.entity_id)}
+            expanded={activeMediaId === device.entity_id || snapshotEntityId === device.entity_id}
+            onToggle={onToggle}
+            onCameraOpen={onCameraOpen}
+            onMediaOpen={onMediaOpen}
+            onRemoteOpen={onRemoteOpen}
+          />
+        ))}
+      </div>
+    </article>
+  );
+}
+
+export function FloorPlan({
+  floor,
+  busyDevices,
+  activeMediaId,
+  snapshotEntityId,
+  onToggle,
+  onCameraOpen,
+  onMediaOpen,
+  onRemoteOpen,
+  onRoomOpen,
 }: {
   floor: MapFloorView;
   dogs: MapLiveState['dogs'];
@@ -986,254 +1117,42 @@ export function FloorPlan({
   pinBounds?: MapPinBounds | null;
   pinRef?: Ref<HTMLDivElement>;
 }) {
-  const topDevices = floor.devices.filter(isMapTopDevice);
-  const pins = topDevices.map((device) => {
-    const crop = device.room ? roomArt[device.room]?.crop : undefined;
-    return {
-      id: device.entity_id,
-      x: device.x!,
-      y: device.y!,
-      interactive: isMapPinInteractive(device),
-      box: crop ? {
-        left: mapPercentX(crop.x),
-        top: mapPercentY(crop.y),
-        right: mapPercentX(crop.x + crop.w),
-        bottom: mapPercentY(crop.y + crop.h),
-      } : undefined,
-    };
-  });
-  const fans = (pinBounds ? fitMapPins(pins, pinBounds) : null) ?? fanMapPins(pins, MAP_FLOOR_PIN_GAP);
-  const roomLabels = floor.rooms.filter(
-    (room) => room.id !== 'entry' && room.id !== 'hallway',
-  );
-
+  const roomIds = new Set(floor.rooms.map((room) => room.id));
+  const elsewhere = floor.devices.filter((device) => (
+    device.room === null || !roomIds.has(device.room)
+  ));
   return (
     <section className="map-floor">
-      <h2>{floor.floor === 1 ? 'The First Floor' : 'The Second Floor'}</h2>
-      <div className={`map-plan map-plan-f${floor.floor}`} style={{
-        aspectRatio: `${MAP_HOUSE_BOX.w} / ${MAP_HOUSE_BOX.h}`,
-        maxWidth: `${MAP_NATIVE_ART_WIDTH * MAP_HOUSE_BOX.w / canvas.width}px`,
-        '--map-aspect': MAP_HOUSE_BOX.w / MAP_HOUSE_BOX.h,
-      } as CSSProperties}>
-        <div ref={pinRef} className="map-plan-canvas" style={houseCanvasStyle(canvas)}>
-        <img
-          className="map-floor-art"
-          src={assetSources?.[floor.floor] ?? MAP_PLAN.floors[floor.floor].image}
-          alt={`Illustrated ${floor.floor === 1 ? 'first' : 'second'} floor plan. Rooms: ${floor.rooms.map((room) => room.label).join(', ')}.`}
-          width={canvas.width}
-          height={canvas.height}
-        />
-        {floor.rooms.flatMap((room) => {
-          const crop = roomArt[room.id]?.crop;
-          if (!crop) return [];
-          const lit = floor.devices.some((device) => (
-            device.kind === 'light'
-            && device.room === room.id
-            && device.state === 'on'
-          ));
-          return [(
-            <span
-              key={`wash:${room.id}`}
-              className={`map-room-wash${lit ? ' map-room-wash-active' : ''}`}
-              data-map-wash-room={room.id}
-              data-map-crop={`${crop.x} ${crop.y} ${crop.w} ${crop.h}`}
-              style={mapRoomRegion(crop)}
-              aria-hidden="true"
-            />
-          )];
-        })}
-        {/* Before the label layer on purpose: the dust must never paint over a
-            room's own printed name. */}
-        {renderLabelsAsHtml ? (
-          <div className="map-label-layer map-html-label-layer" aria-hidden="true">
-            {roomLabels.map((room) => {
-              const label = MAP_ROOM_LABEL_OVERRIDES[room.id];
-              return (
-                <span
-                  key={room.id}
-                  className={[
-                    'map-room-label',
-                    room.label.length > 9 ? 'map-room-label-small' : '',
-                    label?.size ? `map-room-label-${label.size}` : '',
-                    room.id === 'porch' ? 'map-on-parch' : '',
-                  ].filter(Boolean).join(' ')}
-                  style={{
-                    ...position(label ? mapPercentX(label.x) : room.cx, label ? mapPercentY(label.y) : room.cy),
-                    '--map-label-rotate': `${label?.rotate ?? 0}deg`,
-                  } as RoomLabelPosition}
-                >
-                  {label?.lines
-                    ? label.lines.map((line) => <span key={line} className="map-room-label-line">{line}</span>)
-                    : room.label}
-                </span>
-              );
-            })}
-            {MAP_SCRIBBLES[floor.floor].map((scribble) => (
-              <span
-                key={scribble.text}
-                className={`map-scribble${scribble.onParch ? ' map-on-parch' : ''}`}
-                style={{
-                  ...position(mapPercentX(scribble.x), mapPercentY(scribble.y)),
-                  '--map-rotate': `${scribble.rotate ?? 0}deg`,
-                } as MapLabelPosition}
-              >
-                {scribble.text}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <svg
-            className="map-label-layer"
-            viewBox={`0 0 ${canvas.width} ${canvas.height}`}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            {roomLabels.map((room) => {
-              const label = MAP_ROOM_LABEL_OVERRIDES[room.id];
-              const x = label?.x ?? mapPixelX(room.cx);
-              const y = label?.y ?? mapPixelY(room.cy);
-              return (
-                <text
-                  key={room.id}
-                  className={[
-                    'map-room-label',
-                    room.label.length > 9 ? 'map-room-label-small' : '',
-                    label?.size ? `map-room-label-${label.size}` : '',
-                    room.id === 'porch' ? 'map-on-parch' : '',
-                  ].filter(Boolean).join(' ')}
-                  x={x}
-                  y={y}
-                  transform={label?.rotate ? `rotate(${label.rotate} ${x} ${y})` : undefined}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                >
-                  {label?.lines
-                    ? label.lines.map((line, index) => (
-                      <tspan key={line} x={x} dy={index === 0 ? '-0.55em' : '1.1em'}>{line}</tspan>
-                    ))
-                    : room.label}
-                </text>
-              );
-            })}
-            {MAP_SCRIBBLES[floor.floor].map((scribble) => (
-              <text
-                key={scribble.text}
-                className={`map-scribble${scribble.onParch ? ' map-on-parch' : ''}`}
-                x={scribble.x}
-                y={scribble.y}
-                transform={scribble.rotate
-                  ? `rotate(${scribble.rotate} ${scribble.x} ${scribble.y})`
-                  : undefined}
-              >
-                {scribble.text}
-              </text>
-            ))}
-          </svg>
-        )}
-
-        {floor.rooms.flatMap((room) => {
-          const crop = roomArt[room.id]?.crop;
-          if (!crop) return [];
-          return [(
-            <button
-              key={`hotspot:${room.id}`}
-              type="button"
-              className="map-room-hotspot"
-              data-map-room-hotspot={room.id}
-              data-map-crop={`${crop.x} ${crop.y} ${crop.w} ${crop.h}`}
-              style={mapRoomRegion(crop)}
-              aria-label={`Step into ${room.label}`}
-              onClick={() => onRoomOpen?.(room.id)}
-            />
-          )];
-        })}
-
-        {floor.rooms
-          .flatMap((room) => {
-            const crop = roomArt[room.id]?.crop;
-            if (!crop) return [];
-            const active = floor.devices.some((device) => (
-              device.kind === 'motion'
-              && device.room === room.id
-              && device.state === 'on'
-            ));
-            if (!active && !room.motionRecent) return [];
-            return [(
-              <span
-                key={`motion:${room.id}`}
-                className={[
-                  'map-footprints',
-                  active
-                    ? 'map-footprints-active'
-                    : 'map-footprints-recent',
-                ].join(' ')}
-                data-map-footprints-room={room.id}
-                data-map-crop={`${crop.x} ${crop.y} ${crop.w} ${crop.h}`}
-                aria-hidden="true"
-              >
-                {Array.from({ length: 6 }, (_, index) => (
-                  <span
-                    key={index}
-                    className="map-footprint"
-                    style={footprintPosition(crop, index)}
-                  >
-                    <svg viewBox="0 0 9 15"><path d={MAP_FOOTPRINT_PATH} /></svg>
-                  </span>
-                ))}
-              </span>
-            )];
-          })}
-
-        {floor.rooms
-          .filter((room) => room.temp !== undefined)
-          .flatMap((room) => {
-            const crop = roomArt[room.id]?.crop;
-            if (!crop) return [];
-            const temperature = Math.round(room.temp!);
-            return [(
-              <span
-                key={room.id}
-                className="map-temp-region"
-                data-map-temperature-room={room.id}
-                data-map-crop={`${crop.x} ${crop.y} ${crop.w} ${crop.h}`}
-                style={mapRoomRegion(crop)}
-                role="img"
-                aria-label={`${room.label} temperature: ${temperature} degrees`}
-              >
-                <span className="map-temp-chip" aria-hidden="true">
-                  {temperature}°
-                </span>
-              </span>
-            )];
-          })}
-
-        <MapDogPair
-          dogs={dogs}
-          floors={floors}
-          roomArt={roomArt}
-          floor={floor.floor}
-        />
-
-        {topDevices.map((device) => (
-          <MapDeviceControl
-            key={device.entity_id}
-            device={device}
-            fan={fans.get(device.entity_id)}
-            busy={busyDevices.has(device.entity_id)}
-            expanded={
-              activeMediaId === device.entity_id
-              || snapshotEntityId === device.entity_id
-            }
+      <h2>{floor.floor === 1 ? 'Ground floor' : 'Upstairs'}</h2>
+      <div className="map-room-grid">
+        {floor.rooms.map((room) => (
+          <MapRoomCard
+            key={room.id}
+            room={room}
+            devices={floor.devices.filter((device) => device.room === room.id)}
+            busyDevices={busyDevices}
+            activeMediaId={activeMediaId}
+            snapshotEntityId={snapshotEntityId}
             onToggle={onToggle}
             onCameraOpen={onCameraOpen}
+            onMediaOpen={onMediaOpen}
             onRemoteOpen={onRemoteOpen}
-            onMediaOpen={(selected) => openMapRoomDevice(selected, {
-              onRoomOpen,
-              onMediaOpen,
-            })}
+            onRoomOpen={onRoomOpen}
           />
         ))}
-        </div>
+        {elsewhere.length ? (
+          <MapRoomCard
+            room={{ id: 'elsewhere', label: 'Elsewhere' }}
+            devices={elsewhere}
+            busyDevices={busyDevices}
+            activeMediaId={activeMediaId}
+            snapshotEntityId={snapshotEntityId}
+            onToggle={onToggle}
+            onCameraOpen={onCameraOpen}
+            onMediaOpen={onMediaOpen}
+            onRemoteOpen={onRemoteOpen}
+          />
+        ) : null}
       </div>
     </section>
   );
@@ -1444,9 +1363,7 @@ export function MapRoomFlapShell({
   roomLabel,
   art,
   still = false,
-  planClassName = '',
-  planFineTuneId,
-  closeLabel = 'Fold the room',
+  closeLabel = 'Close',
   planChildren,
   planRef,
   children,
@@ -1506,16 +1423,14 @@ export function MapRoomFlapShell({
           aria-label={closeLabel}
           onClick={onClose}
         >
-          Fold ×
+          Close ×
         </button>
-        <h2 id="map-room-flap-title">The {roomLabel}</h2>
+        <h2 id="map-room-flap-title">{roomLabel}</h2>
         <div
           ref={planRef}
-          className={`map-room-flap-plan${planClassName ? ` ${planClassName}` : ''}`}
+          className="map-room-flap-plan"
           data-map-room-art={art}
-          data-map-room-fine-tune={planFineTuneId}
         >
-          <img src={art} alt={`Illustrated plan of ${roomLabel}`} />
           {planChildren}
         </div>
         {children}
@@ -1753,7 +1668,7 @@ function ResponsiveMapRoomFlap(props: ComponentProps<typeof MapRoomFlap>) {
 export function MapRoomFlap({
   state,
   roomId,
-  still,
+  still = false,
   activeMediaId,
   snapshotCard,
   busyDevices,
@@ -1763,8 +1678,6 @@ export function MapRoomFlap({
   onMediaAction,
   onRemoteOpen,
   onClose,
-  pinBounds,
-  pinRef,
 }: {
   state: MapLiveState;
   roomId: string;
@@ -1784,7 +1697,6 @@ export function MapRoomFlap({
   const room = state.floors
     .flatMap((floor) => floor.rooms)
     .find((candidate) => candidate.id === roomId);
-  const roomArt = state.roomArt[roomId];
   const mediaDevice = activeMediaId
     ? state.devices.find((device) => (
       device.entity_id === activeMediaId && device.room === roomId
@@ -1799,111 +1711,97 @@ export function MapRoomFlap({
     ))
     : undefined;
   const visibleSnapshot = snapshotDevice ? snapshotCard : null;
-  const inventory = roomArt
-    ? state.devices.flatMap((device) => {
-      if (device.room !== roomId) return [];
-      const coordinates = roomDeviceCoords(device, roomArt.crop);
-      return coordinates ? [{ device, coordinates }] : [];
-    })
-    : [];
-  const pins = inventory.map(({ device, coordinates }) => ({
-    id: device.entity_id,
-    x: coordinates.x,
-    y: coordinates.y,
-    interactive: isMapPinInteractive(device),
-  }));
-  const fans = (pinBounds ? fitMapPins(pins, pinBounds) : null)
-    ?? fanMapPins(pins, roomArt ? roomPinGap(roomArt.crop) : MAP_FLOOR_PIN_GAP);
 
-  if (!room || !roomArt) return null;
+  if (!room) return null;
+
+  const devices = state.devices.filter((device) => (
+    device.room === roomId && isMapPinInteractive(device)
+  ));
 
   return (
     <MapRoomFlapShell
       roomLabel={room.label}
-      art={roomArt.art}
+      art=""
       still={still}
+      closeLabel="Close"
       onClose={onClose}
-      planRef={pinRef}
-      planChildren={inventory.map(({ device, coordinates }) => (
-            <MapDeviceControl
-              key={device.entity_id}
-              device={device}
-              coordinates={coordinates}
-              fan={fans.get(device.entity_id)}
-              roomView
-              busy={busyDevices.has(device.entity_id)}
-              expanded={
-                activeMediaId === device.entity_id
-                || snapshotCard?.entityId === device.entity_id
-              }
-              onToggle={onToggle}
-              onCameraOpen={onCameraOpen}
-              onRemoteOpen={onRemoteOpen ? (selected) => {
-                onRemoteOpen(selected);
-                onMediaOpen?.(selected);
-              } : undefined}
-              onMediaOpen={(selected) => openMapRoomDevice(selected, {
-                onMediaOpen,
-              })}
-            />
-          ))}
+      planChildren={devices.map((device) => (
+        <MapDeviceTile
+          key={device.entity_id}
+          device={device}
+          busy={busyDevices.has(device.entity_id)}
+          expanded={
+            activeMediaId === device.entity_id
+            || snapshotCard?.entityId === device.entity_id
+          }
+          onToggle={onToggle}
+          onCameraOpen={onCameraOpen}
+          onRemoteOpen={onRemoteOpen ? (selected) => {
+            onRemoteOpen(selected);
+            onMediaOpen?.(selected);
+          } : undefined}
+          onMediaOpen={(selected) => openMapRoomDevice(selected, {
+            onMediaOpen,
+          })}
+        />
+      ))}
     >
       {visibleSnapshot ? (
-          <section className="map-room-flap-card" aria-live="polite">
-            <div className="map-room-flap-card-copy">
-              <p className="map-room-flap-card-kicker">something watches</p>
-              <h3>{visibleSnapshot.name}</h3>
-              {visibleSnapshot.loading ? (
-                <p className="map-room-flap-card-note" role="status">the eye is opening…</p>
-              ) : visibleSnapshot.problem ? (
-                <p className="map-room-flap-card-note" role="alert">
-                  {visibleSnapshot.problem}
-                </p>
-              ) : null}
-            </div>
-            {visibleSnapshot.src ? (
-              <img
-                className="map-room-flap-snapshot"
-                src={visibleSnapshot.src}
-                alt={`A live look through ${visibleSnapshot.name}`}
-              />
-            ) : null}
-          </section>
-        ) : mediaDevice ? (
-          <section className="map-room-flap-card">
-            <div className="map-room-flap-card-copy">
-              <p className="map-room-flap-card-kicker">music lives here</p>
-              <h3>{mediaDevice.display_name}</h3>
-              <p className="map-now-playing">
-                {mediaDevice.extra?.title || 'Nothing named is playing'}
+        <section className="map-room-flap-card" aria-live="polite">
+          <div className="map-room-flap-card-copy">
+            <p className="map-room-flap-card-kicker">Camera</p>
+            <h3>{visibleSnapshot.name}</h3>
+            {visibleSnapshot.loading ? (
+              <p className="map-room-flap-card-note" role="status">Opening the camera…</p>
+            ) : visibleSnapshot.problem ? (
+              <p className="map-room-flap-card-note" role="alert">
+                {visibleSnapshot.problem}
               </p>
-              {mediaDevice.extra?.artist ? (
-                <p className="map-now-playing-artist">by {mediaDevice.extra.artist}</p>
-              ) : null}
-            </div>
-            {mediaRemote ? (
-              <button
-                className="map-media-action map-room-flap-remote"
-                type="button"
-                onClick={() => onRemoteOpen?.(mediaRemote)}
-              >
-                🎛 Remote
-              </button>
-            ) : (
-              <button
-                className="map-media-action"
-                type="button"
-                disabled={busyDevices.has(mediaDevice.entity_id)}
-                onClick={() => onMediaAction?.(
-                  mediaDevice,
-                  mediaDevice.state === 'playing' ? 'pause' : 'play',
-                )}
-              >
-                {mediaDevice.state === 'playing' ? 'Pause the music' : 'Play the music'}
-              </button>
-            )}
-          </section>
-        ) : null}
+            ) : null}
+          </div>
+          {visibleSnapshot.src ? (
+            <img
+              className="map-room-flap-snapshot"
+              src={visibleSnapshot.src}
+              alt={`A live look through ${visibleSnapshot.name}`}
+            />
+          ) : null}
+        </section>
+      ) : mediaDevice ? (
+        <section className="map-room-flap-card">
+          <div className="map-room-flap-card-copy">
+            <p className="map-room-flap-card-kicker">Now playing</p>
+            <h3>{mediaDevice.display_name}</h3>
+            <p className="map-now-playing">
+              {mediaDevice.extra?.title || 'Nothing named is playing'}
+            </p>
+            {mediaDevice.extra?.artist ? (
+              <p className="map-now-playing-artist">by {mediaDevice.extra.artist}</p>
+            ) : null}
+          </div>
+          {mediaRemote ? (
+            <button
+              className="map-media-action map-room-flap-remote"
+              type="button"
+              onClick={() => onRemoteOpen?.(mediaRemote)}
+            >
+              Remote
+            </button>
+          ) : (
+            <button
+              className="map-media-action"
+              type="button"
+              disabled={busyDevices.has(mediaDevice.entity_id)}
+              onClick={() => onMediaAction?.(
+                mediaDevice,
+                mediaDevice.state === 'playing' ? 'pause' : 'play',
+              )}
+            >
+              {mediaDevice.state === 'playing' ? 'Pause the music' : 'Play the music'}
+            </button>
+          )}
+        </section>
+      ) : null}
     </MapRoomFlapShell>
   );
 }
@@ -1964,7 +1862,7 @@ export function MapPresentation({
   still = false,
   problem,
   titleId,
-  title = 'The Family Map',
+  title = 'Rooms',
   renderLabelsAsHtml = false,
   assetSources,
   busyDevices = new Set<string>(),
@@ -2057,14 +1955,10 @@ export function MapPresentation({
       still ? 'map-still' : '',
     ].filter(Boolean).join(' ')}>
       <header className="map-masthead">
-        <p className="map-presents">
-          Messrs. Moony · Wormtail · Padfoot · Prongs{' '}
-          <br />
-          present
-        </p>
+        <p className="map-presents">Home</p>
         <h1 id={titleId}>{title}</h1>
         <p className="map-subtitle">
-          being a true &amp; faithful survey of the house, its candles &amp; its comforts
+          Lights, speakers and rooms at a glance — tap a room for its devices.
         </p>
         {stickerSpots?.masthead}
       </header>
@@ -2105,13 +1999,9 @@ export function MapPresentation({
           ))}
         </div>
         {spellStrip}
-        <div className="map-legend" aria-label="Map symbols">
-          <span><i className="map-legend-candle-lit" aria-hidden="true" />a candle burns</span>
-          <span><i className="map-legend-candle-sleeping" aria-hidden="true" />a candle sleeps</span>
-          <span><i className="map-legend-eye" aria-hidden="true" />something watches</span>
-          <span><i className="map-legend-gramophone" aria-hidden="true" />music lives here</span>
-          <span><i className="map-legend-footprint" aria-hidden="true" />someone is about</span>
-        </div>
+        <p className="map-hint">
+          A tile turns a light or switch, opens a camera, or shows what a speaker is playing.
+        </p>
         {stickerSpots?.legend}
       </div>
       {unfold ? <div

@@ -13,6 +13,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { MapDevice, MapState } from '../client/src/api.ts';
 import {
   FloorPlan,
+  MapDeviceTile,
+  MapRoomCard,
   MapRoomFlap,
   MapPresentation,
   mapRoomFlapKey,
@@ -158,7 +160,7 @@ function findElement(
 }
 
 describe("Marauder's Map room flap", () => {
-  test('a crop-backed room hotspot opens the matching room art', () => {
+  test('a room card opens the matching room', () => {
     const opened: string[] = [];
     const floor = FloorPlan({
       floor: { ...state.floors[0]!, devices: state.devices },
@@ -171,29 +173,43 @@ describe("Marauder's Map room flap", () => {
       snapshotEntityId: null,
       onRoomOpen: (roomId) => { opened.push(roomId); },
     });
-    const hotspot = findElement(
-      floor,
-      (element) => element.props['data-map-room-hotspot'] === 'kitchen',
+    const html = renderToStaticMarkup(floor);
+    expect(html).toContain('data-map-room="kitchen"');
+    expect(html).toContain('aria-label="Open Kitchen"');
+
+    const room = state.floors[0]!.rooms.find((candidate) => candidate.id === 'kitchen')!;
+    const card = MapRoomCard({
+      room,
+      devices: state.devices.filter((device) => device.room === 'kitchen'),
+      busyDevices: new Set(),
+      activeMediaId: null,
+      snapshotEntityId: null,
+      onRoomOpen: (roomId) => { opened.push(roomId); },
+    });
+    const open = findElement(
+      card,
+      (element) => element.type === 'button' && element.props['aria-label'] === 'Open Kitchen',
     );
-    (hotspot.props.onClick as () => void)();
+    (open.props.onClick as () => void)();
     expect(opened).toEqual(['kitchen']);
 
-    const html = renderToStaticMarkup(createElement(MapPresentation, {
+    const flapHtml = renderToStaticMarkup(createElement(MapPresentation, {
       state,
       still: true,
       problem: '',
       openRoomId: 'kitchen',
     }));
-    expect(html).toContain('role="dialog"');
-    expect(html).toContain('aria-labelledby="map-room-flap-title"');
-    expect(html).toContain('src="/map/rooms/kitchen.webp"');
-    expect(html).toContain('Step into Kitchen');
-    expect(html).toContain('map-room-flap-still');
+    expect(flapHtml).toContain('role="dialog"');
+    expect(flapHtml).toContain('aria-labelledby="map-room-flap-title"');
+    expect(flapHtml).toContain('id="map-room-flap-title">Kitchen');
+    expect(flapHtml).toContain('map-room-flap-still');
+    expect(flapHtml).not.toContain('/map/rooms/kitchen.webp');
   });
 
-  test('the room inventory includes non-heroes and uses derived or nudged coordinates', () => {
+  test('the room inventory includes non-heroes and listens to the same callbacks', () => {
     const hero = state.devices[0]!;
     const everyday = state.devices[1]!;
+    // The plan-coordinate helpers still exist for the Keeper's editor.
     const expected = roomCoords({
       room: hero.room,
       x: hero.x!,
@@ -202,36 +218,34 @@ describe("Marauder's Map room flap", () => {
       room_y: hero.room_y,
     }, kitchenCrop);
     expect(roomDeviceCoords(hero, kitchenCrop)).toEqual(expected);
-    expect(roomDeviceCoords(everyday, kitchenCrop)).toEqual({ x: 91, y: 8 });
 
-    const html = renderToStaticMarkup(createElement(MapPresentation, {
+    const toggled: string[] = [];
+    const flap = MapRoomFlap({
       state,
-      problem: '',
-      openRoomId: 'kitchen',
-    }));
-    expect(html).toContain('data-map-room-device="light.kitchen_hero"');
-    expect(html).toContain('data-map-room-device="light.kitchen_everyday"');
-    expect(html).toContain('data-map-room-device="binary_sensor.kitchen_door"');
-    expect(html).toContain('data-map-room-device="binary_sensor.starter_kitchen_motion"');
-    expect(html).toContain('data-map-room-device="sensor.kitchen_temperature"');
-    expect(html).toContain('class="map-motion-mark"');
-    expect(html).toContain('--map-x:91;--map-y:8');
-    expect(html.match(
-      /data-map-room-device="light\.kitchen_everyday"/g,
-    )).toHaveLength(1);
-
-    let toggled = '';
-    const roomToggle = MapDeviceControl({
-      device: everyday,
-      coordinates: roomDeviceCoords(everyday, kitchenCrop)!,
-      roomView: true,
-      onToggle: (device) => { toggled = device.entity_id; },
+      roomId: 'kitchen',
+      still: false,
+      activeMediaId: null,
+      snapshotCard: null,
+      busyDevices: new Set(),
+      onToggle: (device) => { toggled.push(device.entity_id); },
+      onClose: () => undefined,
     });
-    if (!roomToggle || roomToggle.type !== 'button') {
-      throw new Error('the room candle did not render as a live button');
-    }
-    (roomToggle as ReactElement<{ onClick: () => void }>).props.onClick();
-    expect(toggled).toBe(everyday.entity_id);
+    const children = (flap as ReactElement<{ planChildren: ReactNode }>).props.planChildren;
+    const tiles = Children.toArray(children) as ReactElement<{ device: MapDevice }>[];
+    const ids = tiles.map((tile) => tile.props.device.entity_id);
+    // Every device in the room gets a tile, hero or not; temp and motion do not.
+    expect(ids).toContain('light.kitchen_hero');
+    expect(ids).toContain('light.kitchen_everyday');
+    expect(ids).not.toContain('sensor.kitchen_temperature');
+    expect(ids).not.toContain('binary_sensor.starter_kitchen_motion');
+    expect(ids).toHaveLength(new Set(ids).size);
+
+    const everydayTile = tiles.find((tile) => tile.props.device.entity_id === everyday.entity_id)!;
+    const button = MapDeviceTile(
+      everydayTile.props as Parameters<typeof MapDeviceTile>[0],
+    ) as DeviceControlElement;
+    button.props.onClick();
+    expect(toggled).toEqual([everyday.entity_id]);
   });
 
   test('flap candles scale from the flap while the full-floor target stays unchanged', () => {
@@ -310,11 +324,11 @@ describe("Marauder's Map room flap", () => {
     });
     const cameraComponent = findElement(
       (flap as ReactElement<{ planChildren: ReactNode }>).props.planChildren,
-      (element) => element.type === MapDeviceControl
+      (element) => element.type === MapDeviceTile
         && (element.props.device as MapDevice).entity_id === 'camera.starter_kitchen',
     );
-    const camera = MapDeviceControl(
-      cameraComponent.props as Parameters<typeof MapDeviceControl>[0],
+    const camera = MapDeviceTile(
+      cameraComponent.props as Parameters<typeof MapDeviceTile>[0],
     ) as DeviceControlElement | null;
     if (!camera) throw new Error('the room camera did not render');
     (camera.props.onClick as () => void)();
@@ -354,7 +368,7 @@ describe("Marauder's Map room flap", () => {
 
     const map = source('client/src/screens/Map.tsx');
     expect(map).toContain('event.target === event.currentTarget');
-    expect(map).toContain('Fold the room');
+    expect(map).toContain('Close ×');
     expect(map).not.toMatch(/function LiveCard|map-live-card/);
     const css = source('client/src/app.css');
     expect(css).not.toContain('map-live-card');

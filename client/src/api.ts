@@ -3710,6 +3710,8 @@ export const api = {
       today: string;
       /** The house season; the wall follows a parent's switch on its next read. */
       season?: SeasonPayload;
+      /** The wall's Ask door is drawn only while the house has an assistant configured. */
+      assistant?: { configured: boolean; voice: boolean };
       branding?: HouseBranding;
       blocks: {
         christmas?: ChristmasPanelBlock;
