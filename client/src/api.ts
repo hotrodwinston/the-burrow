@@ -2275,6 +2275,30 @@ export type Progress = {
   studied_today: StudiedToday;
 };
 
+export type IntegrationFieldStatus = {
+  key: string;
+  label: string;
+  help: string;
+  kind: 'url' | 'text' | 'json';
+  secret: boolean;
+  /** Null for a secret, and for anything unset. */
+  value: string | null;
+  set: boolean;
+  source: 'ui' | 'env' | 'unset';
+};
+
+export type IntegrationGroupStatus = {
+  id: string;
+  title: string;
+  note: string;
+  fields: IntegrationFieldStatus[];
+};
+
+export type IntegrationsStatus = {
+  groups: IntegrationGroupStatus[];
+  applied: boolean;
+};
+
 export type AdminPerson = Omit<FamilyPerson, 'created_at'> & {
   disabled_at: string | null;
   /** Fills the house prayer: her/her by default, him/his (Phase 48). */
@@ -4002,6 +4026,12 @@ export const api = {
   adminRevokeToken: (id: string) =>
     call<{ ok: true }>(`/api/admin/tokens/${encodeURIComponent(id)}/revoke`, {
       method: 'POST',
+    }),
+  adminIntegrations: () => call<IntegrationsStatus>('/api/admin/integrations'),
+  adminSaveIntegrations: (input: { set?: Record<string, string>; clear?: string[] }) =>
+    call<IntegrationsStatus>('/api/admin/integrations', {
+      method: 'PUT',
+      body: JSON.stringify(input),
     }),
   adminScopes: () => call<ScopeOption[]>('/api/admin/scopes'),
   adminIlluminator: () => call<AdminIlluminator>('/api/admin/illuminator'),

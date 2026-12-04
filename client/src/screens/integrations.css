@@ -1,0 +1,67 @@
+.ig h2 { margin: 0 0 var(--sp-2); }
+.ig-intro { margin: 0 0 var(--sp-4); max-width: 72ch; color: var(--ink-2); }
+.ig-intro code { background: var(--surface); padding: 0 4px; border-radius: 4px; }
+
+.ig-status:empty { display: none; }
+.ig-status { margin: 0 0 var(--sp-3); color: var(--ink-2); }
+
+.ig-group {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: grid;
+  gap: var(--sp-3);
+}
+.ig-group legend {
+  padding: 0 var(--sp-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+.ig-note { margin: 0; max-width: 72ch; color: var(--ink-2); }
+
+.ig-field { display: grid; gap: 4px; }
+.ig-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: baseline;
+  color: var(--ink);
+  font-weight: 600;
+}
+.ig-source {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.ig-source[data-source='ui'] { color: var(--accent); }
+.ig-field input {
+  min-height: 44px;
+  padding: 10px var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.ig-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ig-help { color: var(--ink-2); }
+.ig-clear {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ig-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-4); }

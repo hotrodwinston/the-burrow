@@ -27,6 +27,8 @@ import {
   type UserPatch,
 } from './auth.ts';
 import { aiImageUsage } from './ai.ts';
+import { resetSharedHomeAssistant } from './ha.ts';
+import { integrationStatus, readIntegrationChange, saveIntegrationSettings } from './integrations.ts';
 import { openHabDoctor } from './openhab-doctor.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
@@ -489,6 +491,23 @@ export async function handleAdmin(
   // Read-only: which item names the wall will look for, and which openHAB lacks.
   if (sub === '/house/openhab' && req.method === 'GET') {
     return openHabDoctor(db);
+  }
+
+  // Integration endpoints and tokens typed in the UI. The response never
+  // carries a secret, and the audit row records key names only.
+  if (sub === '/integrations' && req.method === 'GET') {
+    return integrationStatus(db);
+  }
+
+  if (sub === '/integrations' && req.method === 'PUT') {
+    const input = await body<Record<string, unknown>>();
+    const change = readIntegrationChange(input);
+    const saved = saveIntegrationSettings(db, change);
+    // A new openHAB endpoint has to replace the client already talking to the
+    // old one; the next house call rebuilds it from the values just applied.
+    resetSharedHomeAssistant();
+    audit(db, actor, 'admin.integrations.set', 'integrations', saved);
+    return integrationStatus(db);
   }
 
   if (sub === '/people' && req.method === 'GET') {

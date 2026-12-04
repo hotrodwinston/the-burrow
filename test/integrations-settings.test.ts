@@ -1,0 +1,257 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from '../server/app.ts';
+import { COOKIE } from '../server/auth.ts';
+import { resetSharedHomeAssistant } from '../server/ha.ts';
+import {
+  applyStoredSettings,
+  integrationStatus,
+  readIntegrationChange,
+  saveIntegrationSettings,
+} from '../server/integrations.ts';
+import { rid, sha256 } from '../server/lib/ids.ts';
+import { seedUsers, userId } from '../server/seed.ts';
+
+type App = ReturnType<typeof createApp>;
+type Env = Record<string, string | undefined>;
+
+let tmp: string;
+
+function freshApp(): App {
+  return createApp(join(tmp, `${rid('integrations')}.sqlite`));
+}
+
+/** A session row the way the household UI carries one. */
+function sessionFor(app: App, name: string): string {
+  const raw = `${rid('sid')}${crypto.randomUUID().replaceAll('-', '')}`;
+  const id = sha256(raw);
+  app.db
+    .query(
+      `INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(
+      id,
+      userId(name),
+      new Date().toISOString(),
+      new Date(Date.now() + 86_400_000).toISOString(),
+      'integrations-test',
+    );
+  return `${COOKIE}=${raw}`;
+}
+
+function req(path: string, init: { method?: string; body?: unknown; cookie?: string } = {}): Request {
+  const headers: Record<string, string> = { origin: 'http://burrow.local', host: 'burrow.local' };
+  if (init.body !== undefined) headers['content-type'] = 'application/json';
+  if (init.cookie) headers.cookie = init.cookie;
+  return new Request(`http://burrow.local${path}`, {
+    method: init.method ?? 'GET',
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+}
+
+function field(status: ReturnType<typeof integrationStatus>, key: string) {
+  return status.groups.flatMap((group) => group.fields).find((entry) => entry.key === key)!;
+}
+
+beforeAll(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'burrow-integrations-test-'));
+});
+
+afterAll(() => {
+  rmSync(tmp, { recursive: true, force: true });
+  resetSharedHomeAssistant();
+});
+
+describe('stored settings win, and hand the key back when removed', () => {
+  test('a saved value overrides .env and applying again is stable', () => {
+    const app = freshApp();
+    const env: Env = { BURROW_OPENHAB_URL: 'http://from-env:8080', BURROW_OPENHAB_TOKEN: 'env-token' };
+
+    saveIntegrationSettings(
+      app.db,
+      { set: { BURROW_OPENHAB_URL: 'http://from-ui:8080' }, clear: [] },
+      env,
+    );
+    expect(env.BURROW_OPENHAB_URL).toBe('http://from-ui:8080');
+    expect(env.BURROW_OPENHAB_TOKEN).toBe('env-token'); // untouched, still from .env
+
+    applyStoredSettings(app.db, env);
+    expect(env.BURROW_OPENHAB_URL).toBe('http://from-ui:8080');
+  });
+
+  test('clearing a saved value restores what .env had before the UI overwrote it', () => {
+    const app = freshApp();
+    const env: Env = { BURROW_IMMICH_URL: 'http://env-immich:2283' };
+    saveIntegrationSettings(app.db, { set: { BURROW_IMMICH_URL: 'http://ui-immich:2283' }, clear: [] }, env);
+    expect(env.BURROW_IMMICH_URL).toBe('http://ui-immich:2283');
+
+    saveIntegrationSettings(app.db, { set: {}, clear: ['BURROW_IMMICH_URL'] }, env);
+    expect(env.BURROW_IMMICH_URL).toBe('http://env-immich:2283');
+  });
+
+  test('clearing a value with no .env behind it removes the variable entirely', () => {
+    const app = freshApp();
+    const env: Env = {};
+    saveIntegrationSettings(app.db, { set: { BURROW_MUSIC_ASSISTANT_TOKEN: 'abc' }, clear: [] }, env);
+    expect(env.BURROW_MUSIC_ASSISTANT_TOKEN).toBe('abc');
+    saveIntegrationSettings(app.db, { set: {}, clear: ['BURROW_MUSIC_ASSISTANT_TOKEN'] }, env);
+    expect('BURROW_MUSIC_ASSISTANT_TOKEN' in env).toBe(false);
+  });
+});
+
+describe('the status payload never carries a secret', () => {
+  test('a stored token reports set + source, and no value at all', () => {
+    const app = freshApp();
+    const env: Env = {};
+    saveIntegrationSettings(
+      app.db,
+      { set: { BURROW_OPENHAB_URL: 'http://house:8080', BURROW_OPENHAB_TOKEN: 'super-secret-token' }, clear: [] },
+      env,
+    );
+    const status = integrationStatus(app.db, env);
+    const token = field(status, 'BURROW_OPENHAB_TOKEN');
+    const url = field(status, 'BURROW_OPENHAB_URL');
+
+    expect(token.secret).toBe(true);
+    expect(token.set).toBe(true);
+    expect(token.source).toBe('ui');
+    expect(token.value).toBeNull();
+    expect(url.value).toBe('http://house:8080');
+
+    expect(JSON.stringify(status)).not.toContain('super-secret-token');
+  });
+
+  test('an unset field says so, and a .env value is reported as coming from the environment', () => {
+    const app = freshApp();
+    const status = integrationStatus(app.db, { BURROW_ANNOUNCE_ENTITY: 'text.kitchen_speaker' });
+    expect(field(status, 'BURROW_ANNOUNCE_ENTITY').source).toBe('env');
+    expect(field(status, 'BURROW_ANNOUNCE_ENTITY').value).toBe('text.kitchen_speaker');
+    expect(field(status, 'BURROW_OPENHAB_URL').source).toBe('unset');
+    expect(field(status, 'BURROW_OPENHAB_URL').set).toBe(false);
+  });
+});
+
+describe('validation', () => {
+  const change = (body: unknown) => () => readIntegrationChange(body);
+
+  test('rejects an unknown key', () => {
+    expect(change({ set: { BURROW_NOT_A_SETTING: 'x' } })).toThrow();
+  });
+
+  test('rejects a URL without a scheme', () => {
+    expect(change({ set: { BURROW_OPENHAB_URL: 'openhab.local:8080' } })).toThrow();
+  });
+
+  test('rejects a non-http scheme', () => {
+    expect(change({ set: { BURROW_OPENHAB_URL: 'file:///etc/passwd' } })).toThrow();
+  });
+
+  test('rejects item overrides that are not a JSON object', () => {
+    expect(change({ set: { BURROW_OPENHAB_ITEMS: '[1,2]' } })).toThrow();
+    expect(change({ set: { BURROW_OPENHAB_ITEMS: '{oops' } })).toThrow();
+  });
+
+  test('rejects an empty save', () => {
+    expect(change({ set: {}, clear: [] })).toThrow();
+  });
+
+  test('trims values and treats a blank as a clear', () => {
+    const parsed = readIntegrationChange({
+      set: { BURROW_OPENHAB_TOKEN: '  token-value  ', BURROW_MUSIC_ASSISTANT_ENTRY: '   ' },
+    });
+    expect(parsed.set).toEqual({ BURROW_OPENHAB_TOKEN: 'token-value' });
+  });
+});
+
+describe('the Keeper\'s Desk routes', () => {
+  test('saving as the keeper applies the value and writes an audit row without the secret', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const alex = sessionFor(app, 'Alex');
+    const before = {
+      url: process.env.BURROW_OPENHAB_URL,
+      token: process.env.BURROW_OPENHAB_TOKEN,
+    };
+
+    try {
+      const saved = await app.fetch(
+        req('/api/admin/integrations', {
+          method: 'PUT',
+          cookie: alex,
+          body: {
+            set: {
+              BURROW_OPENHAB_URL: 'http://ui-house:8080',
+              BURROW_OPENHAB_TOKEN: 'ui-secret-token',
+            },
+          },
+        }),
+      );
+      expect(saved.status).toBe(200);
+      const payload = await saved.json();
+      expect(JSON.stringify(payload)).not.toContain('ui-secret-token');
+
+      // The running process now answers the house with the saved endpoint.
+      expect(process.env.BURROW_OPENHAB_URL).toBe('http://ui-house:8080');
+      expect(process.env.BURROW_OPENHAB_TOKEN).toBe('ui-secret-token');
+
+      const read = await app.fetch(req('/api/admin/integrations', { cookie: alex }));
+      expect(read.status).toBe(200);
+      expect(JSON.stringify(await read.json())).not.toContain('ui-secret-token');
+
+      const auditRow = app.db
+        .query<{ action: string; meta: string }, []>(
+          "SELECT action, meta FROM audit_log WHERE action = 'admin.integrations.set' ORDER BY at DESC LIMIT 1",
+        )
+        .get();
+      expect(auditRow?.action).toBe('admin.integrations.set');
+      expect(auditRow?.meta).toContain('BURROW_OPENHAB_URL');
+      expect(auditRow?.meta).not.toContain('ui-secret-token');
+    } finally {
+      app.db.query('DELETE FROM integration_settings').run();
+      applyStoredSettings(app.db);
+      resetSharedHomeAssistant();
+      if (before.url === undefined) delete process.env.BURROW_OPENHAB_URL;
+      else process.env.BURROW_OPENHAB_URL = before.url;
+      if (before.token === undefined) delete process.env.BURROW_OPENHAB_TOKEN;
+      else process.env.BURROW_OPENHAB_TOKEN = before.token;
+    }
+  });
+
+  test('a family member cannot read or write the settings', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const nora = sessionFor(app, 'Nora');
+
+    const read = await app.fetch(req('/api/admin/integrations', { cookie: nora }));
+    expect(read.status).not.toBe(200);
+
+    const write = await app.fetch(
+      req('/api/admin/integrations', {
+        method: 'PUT',
+        cookie: nora,
+        body: { set: { BURROW_OPENHAB_URL: 'http://nope:8080' } },
+      }),
+    );
+    expect(write.status).not.toBe(200);
+    expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM integration_settings').get()?.n).toBe(0);
+  });
+
+  test('a rejected value changes nothing', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const alex = sessionFor(app, 'Alex');
+    const response = await app.fetch(
+      req('/api/admin/integrations', {
+        method: 'PUT',
+        cookie: alex,
+        body: { set: { BURROW_OPENHAB_URL: 'not-a-url' } },
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM integration_settings').get()?.n).toBe(0);
+  });
+});

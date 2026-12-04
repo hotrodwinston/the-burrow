@@ -59,6 +59,8 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
   bell_seen:
     'transient read-position state, not family content — same class as login_attempts',
   audit_log: 'a record of the running system, not family content',
+  integration_settings:
+    "keeper-entered endpoints and tokens for openHAB, Music Assistant, Immich and the calendar; an export is meant to be copyable, so credentials never travel in one (the household's own SQLite file keeps them)",
   scheduler_params: 'derived — refit from the review log with `bun run optimize`',
   scriptorium_params:
     "derived — the Remembrall's fitted weights per person and deck, refit from the answers in scriptorium_answers given after the switch; the switch leaves it empty (ISC-107)",

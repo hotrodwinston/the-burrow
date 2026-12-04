@@ -1,4 +1,5 @@
 import { createApp } from './app.ts';
+import { applyStoredSettings } from './integrations.ts';
 import { installShutdownGuard } from './lib/shutdown.ts';
 import { startModules } from './modules/index.ts';
 import { requestTimeoutSeconds } from './lib/request-timeout.ts';
@@ -16,6 +17,10 @@ const TRUST = process.env.BURROW_TRUST_PROXY === '1';
 const HOST = process.env.BURROW_HOST ?? '0.0.0.0';
 
 const { db, fetch } = createApp();
+
+// Settings saved in the UI win over .env, and are applied before any module
+// (or route) reads a provider endpoint for the first time.
+applyStoredSettings(db);
 
 // The one place background lanes come alive. `createApp` stays inert on
 // purpose, so tests, drills and scripts never acquire a ticking timer.

@@ -4,7 +4,7 @@
  * The wall never says when an item name is wrong: the light simply does nothing.
  * This page says what the house will ask for, what openHAB answered, and hands
  * the keeper a ready-made `BURROW_OPENHAB_ITEMS` JSON so the fix is a paste and
- * a restart rather than a hunt through item names.
+ * a paste on the Integrations page rather than a hunt through item names.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../api.ts';
@@ -164,8 +164,8 @@ export function HouseDoctorArea() {
             <div className="hd-fix">
               <h3>A mapping to start from</h3>
               <p>
-                Paste this into <code>BURROW_OPENHAB_ITEMS</code> in the house's env file and correct the item
-                names to the ones your openHAB actually has, then restart.
+                Paste this into <code>BURROW_OPENHAB_ITEMS</code> on the <b>Integrations</b> page and
+                correct the item names to the ones your openHAB actually has. It takes effect at once.
               </p>
               <textarea readOnly value={mapping} rows={Math.min(12, Math.max(3, data.counts.missing + 1))} aria-label="Suggested BURROW_OPENHAB_ITEMS JSON" />
               <button type="button" className="cta quiet" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy JSON'}</button>
