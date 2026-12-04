@@ -389,6 +389,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       season,
       branding: readBranding(),
       assistant: assistantStatus(),
+      announce: announceStatus(),
       health: panelHealth(db),
       blocks,
     });

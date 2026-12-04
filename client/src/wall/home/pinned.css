@@ -24,7 +24,7 @@
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface); color: var(--ink);
   font-family: var(--wall-serif); font-size: 20px; font-weight: 600; line-height: 1.1;
-  cursor: pointer; touch-action: manipulation; white-space: nowrap; overflow: hidden;
+  cursor: pointer; touch-action: manipulation; white-space: normal; overflow: hidden; text-align: center;
   box-shadow: var(--shadow);
 }
 
@@ -34,8 +34,20 @@
   flex: none; font-size: 24px; line-height: 1;
 }
 
+.wall-pinned-svg {
+  flex: none; width: 24px; height: 24px;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+
+.wall-pinned-announce {
+  border-color: var(--accent);
+}
+
 .wall-pinned-words {
-  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  min-width: 0; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-clamp: 2; text-overflow: ellipsis;
 }
 
 /* While the house is being asked, the button says so and takes no second tap. */

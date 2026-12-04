@@ -8,6 +8,8 @@ import { TasksCard } from './TasksCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
 import { VerseCard } from './VerseCard.tsx';
 import { Dock } from './Dock.tsx';
+import { PINNED_MAX } from './pinned.tsx';
+import { dinnerOn } from '../dinner/dinner.ts';
 import { PinnedActions, pinnedSpells } from './pinned.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
 import { NoteSlip } from '../note/NoteSlip.tsx';
@@ -64,7 +66,10 @@ export function HomeBoard({
   const day = houseDay(now);
   const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
   // The short row of household scenes, only while the house has a castable one.
-  const pinned = pinnedSpells(blocks?.map?.spells);
+  // When the house can speak, one of its four slots says dinner is ready.
+  const dinner = dinnerOn(blocks?.grocery?.dinner, day);
+  const announceText = panel?.announce?.configured === true && dinner ? `Dinner is ready: ${dinner}` : null;
+  const pinned = pinnedSpells(blocks?.map?.spells, announceText ? PINNED_MAX - 1 : PINNED_MAX);
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
@@ -74,7 +79,7 @@ export function HomeBoard({
       <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} health={panel?.health?.music} />
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
-      {pinned.length > 0 ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} /></div> : null}
+      {pinned.length > 0 || announceText ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} announceText={announceText} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} />
       <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
       <Dock onDoor={onDoor} pat={pat} ask={panel?.assistant?.configured === true} />

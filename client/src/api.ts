@@ -3722,6 +3722,8 @@ export const api = {
       season?: SeasonPayload;
       /** The wall's Ask door is drawn only while the house has an assistant configured. */
       assistant?: { configured: boolean; voice: boolean };
+      /** True when the house has a text entity to speak announcements through. */
+      announce?: { configured: boolean };
       /** Per-integration honesty: the wall says when a card is drawing sample data. */
       health?: PanelHealth;
       branding?: HouseBranding;

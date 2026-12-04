@@ -85,6 +85,35 @@ describe('the pinned row draws four finger-sized buttons', () => {
   });
 });
 
+describe('the row can also say dinner is ready', () => {
+  const spells = [
+    spell(1, 'scene.goodnight', 'Goodnight'),
+    spell(2, 'scene.morning', 'Good morning'),
+    spell(3, 'script.all_off', 'All lights off'),
+    spell(4, 'script.dinner', 'Dinner ready'),
+  ];
+
+  test('a configured house reserves one of the four slots for the announcement', () => {
+    const html = renderToStaticMarkup(createElement(PinnedActions, { spells, announceText: 'Dinner is ready: Soup' }));
+    expect(html.match(/data-wall-pinned="/g)).toHaveLength(3);
+    expect(html).toContain('data-wall-announce="dinner"');
+    expect(html).toContain('Say dinner');
+    expect(html).toContain('data-wall-pinned-count="4"');
+    expect(html).not.toContain('Dinner ready');
+  });
+
+  test('it still says dinner when the house has no scenes left to pin', () => {
+    const html = renderToStaticMarkup(createElement(PinnedActions, { spells: [], announceText: 'Dinner is ready: Soup' }));
+    expect(html).toContain('data-wall-announce="dinner"');
+    expect(html.match(/data-wall-pinned="/g)).toBeNull();
+  });
+
+  test('without a sentence the row stays scenes only', () => {
+    const html = renderToStaticMarkup(createElement(PinnedActions, { spells }));
+    expect(html).not.toContain('data-wall-announce');
+  });
+});
+
 describe('a cast says plainly what happened', () => {
   test('the house taking it is success', async () => {
     const calls: [string, string][] = [];
