@@ -375,6 +375,56 @@ export async function applyKeeperPassword(db: DB): Promise<string | null> {
   return keeper.username;
 }
 
+/** The value both compose files ship; the app warns while it is still in force. */
+export const SHIPPED_KEEPER_PASSWORD = 'burrow-keeper';
+
+export type KeeperLoginState = {
+  username: string | null;
+  /** `BURROW_KEEPER_PASSWORD` is setting the password at every start. */
+  env_override: boolean;
+  /** The stored secret is literally the value the compose files ship. */
+  shipped_default: boolean;
+};
+
+/** Verified hashes, so the Argon2 check runs once per password, not per load. */
+const shippedMatches = new Map<string, boolean>();
+
+/**
+ * Whether the Keeper's sign-in is still the one a fresh stack ships with.
+ *
+ * The notice in the app needs both answers: an in-app change cannot survive a
+ * restart while the environment variable is set, and the shipped value is known
+ * to anyone who reads the repository. Never returns the secret itself.
+ */
+export async function keeperLoginState(db: DB): Promise<KeeperLoginState> {
+  const envPassword = process.env.BURROW_KEEPER_PASSWORD?.trim();
+  const envOverride = Boolean(envPassword && envPassword.length >= 8);
+  const keeper = keeperAccount(db);
+  if (!keeper) return { username: null, env_override: envOverride, shipped_default: false };
+  const hash =
+    db
+      .query<{ secret_hash: string | null }, [string]>('SELECT secret_hash FROM users WHERE id = ?')
+      .get(keeper.id)?.secret_hash ?? null;
+  let shipped = false;
+  if (hash) {
+    const known = shippedMatches.get(hash);
+    if (known === undefined) {
+      try {
+        shipped = await Bun.password.verify(SHIPPED_KEEPER_PASSWORD, hash);
+      } catch {
+        shipped = false;
+      }
+      // One entry per password ever set in this process; keep it from growing
+      // without a bound on a long-lived house.
+      if (shippedMatches.size > 200) shippedMatches.clear();
+      shippedMatches.set(hash, shipped);
+    } else {
+      shipped = known;
+    }
+  }
+  return { username: keeper.username, env_override: envOverride, shipped_default: shipped };
+}
+
 /**
  * Give every account a secret, once.
  *

@@ -83,6 +83,30 @@ body {
   }
 }
 
+/* Says the Keeper is still on the shipped or stack-set password. It is not a
+   status ribbon but a chore: it leaves when the password changes. */
+.keeper-password-banner {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: var(--paper);
+  color: var(--ink);
+  border-bottom: 2px solid var(--crimson);
+  text-align: center;
+  font-size: 14px;
+
+  @media (max-width: 1099px) {
+    /* The owl's width, its 16 px inset (the page gutter) and a 10 px gap. */
+    padding-right: calc(70px + 16px + 10px);
+  }
+}
+
+
 /* Chrome-free screens only (Review, SignIn, the panel) — everything else
    lives inside .shell beside the menu. */
 .inner { position: relative; z-index: 2; min-height: 100%; }

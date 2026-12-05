@@ -118,6 +118,13 @@ export type HouseBranding = {
   coinName: string;
 };
 
+/** Whether the Keeper's sign-in is still the shipped or stack-set password. */
+export type KeeperLoginState = {
+  username: string | null;
+  env_override: boolean;
+  shipped_default: boolean;
+};
+
 export type SessionPayload = {
   user: Person | null;
   nav?: NavItem[];
@@ -4029,6 +4036,7 @@ export const api = {
     call<{ ok: true }>(`/api/admin/tokens/${encodeURIComponent(id)}/revoke`, {
       method: 'POST',
     }),
+  adminKeeperLogin: () => call<KeeperLoginState>('/api/admin/keeper-login'),
   adminIntegrations: () => call<IntegrationsStatus>('/api/admin/integrations'),
   adminSaveIntegrations: (input: { set?: Record<string, string>; clear?: string[] }) =>
     call<IntegrationsStatus>('/api/admin/integrations', {

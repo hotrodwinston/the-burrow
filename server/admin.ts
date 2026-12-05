@@ -30,6 +30,7 @@ import { aiImageUsage } from './ai.ts';
 import { resetSharedHomeAssistant } from './ha.ts';
 import { integrationStatus, readIntegrationChange, saveIntegrationSettings } from './integrations.ts';
 import { openHabDoctor } from './openhab-doctor.ts';
+import { keeperLoginState } from './seed.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { MODULES, restartSettingsLanes } from './modules/index.ts';
@@ -517,6 +518,12 @@ export async function handleAdmin(
 
   if (sub === '/people' && req.method === 'GET') {
     return listUsers(db).map((user) => adminPerson(db, user));
+  }
+
+  // Whether the Keeper is still on the shipped or environment-set password.
+  // Admin-only, and the answer never names the secret.
+  if (sub === '/keeper-login' && req.method === 'GET') {
+    return keeperLoginState(db);
   }
 
   if (sub === '/illuminator' && req.method === 'GET') {

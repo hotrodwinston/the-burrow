@@ -2,9 +2,20 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createApp } from '../server/app.ts';
+import { COOKIE, setSecret } from '../server/auth.ts';
 import { openDb, type DB } from '../server/db.ts';
+import { sha256 } from '../server/lib/ids.ts';
 import { allMigrations } from '../server/modules/index.ts';
-import { applyKeeperPassword, issueSecrets, keeperAccount, seed } from '../server/seed.ts';
+import {
+  SHIPPED_KEEPER_PASSWORD,
+  applyKeeperPassword,
+  issueSecrets,
+  keeperAccount,
+  keeperLoginState,
+  seed,
+  userId,
+} from '../server/seed.ts';
 
 let dir: string;
 let db: DB;
@@ -80,5 +91,74 @@ describe('the compose stack default Keeper sign-in', () => {
     expect(lines).toHaveLength(6);
     expect(lines.some((line) => line.includes('BURROW_KEEPER_PASSWORD'))).toBe(false);
     expect(hashOf('alex')).not.toBeNull();
+  });
+});
+
+describe('the in-app warning state', () => {
+  test('a random seeded secret is neither the shipped value nor an env override', async () => {
+    await issueSecrets(db);
+    expect(await keeperLoginState(db)).toEqual({
+      username: 'alex',
+      env_override: false,
+      shipped_default: false,
+    });
+  });
+
+  test('the shipped value is reported until a real password replaces it', async () => {
+    await setSecret(db, userId('Alex'), SHIPPED_KEEPER_PASSWORD);
+    expect(await keeperLoginState(db)).toEqual({
+      username: 'alex',
+      env_override: false,
+      shipped_default: true,
+    });
+    await setSecret(db, userId('Alex'), 'a-real-passphrase-9');
+    expect(await keeperLoginState(db)).toEqual({
+      username: 'alex',
+      env_override: false,
+      shipped_default: false,
+    });
+  });
+
+  test('the environment override is reported on its own too', async () => {
+    process.env.BURROW_KEEPER_PASSWORD = 'family-secret-9';
+    await applyKeeperPassword(db);
+    expect(await keeperLoginState(db)).toEqual({
+      username: 'alex',
+      env_override: true,
+      shipped_default: false,
+    });
+  });
+});
+
+describe('the admin endpoint that feeds the warning', () => {
+  function cookieFor(app: ReturnType<typeof createApp>, name: string): string {
+    const raw = `keeper-login-${crypto.randomUUID()}`;
+    app.db
+      .query('INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
+      .run(sha256(raw), userId(name), new Date().toISOString(), '2099-01-01T00:00:00.000Z', 'keeper-login-test');
+    return `${COOKIE}=${raw}`;
+  }
+
+  test('an admin reads the flags and a member is refused', async () => {
+    const app = createApp(':memory:');
+    seed(app.db);
+    process.env.BURROW_KEEPER_PASSWORD = SHIPPED_KEEPER_PASSWORD;
+    await applyKeeperPassword(app.db);
+
+    const ask = (name: string) =>
+      app.fetch(
+        new Request('http://burrow.local/api/admin/keeper-login', {
+          headers: { host: 'burrow.local', cookie: cookieFor(app, name) },
+        }),
+        '127.0.0.1',
+        false,
+      );
+
+    const admin = await ask('Alex');
+    expect(admin.status).toBe(200);
+    expect(await admin.json()).toEqual({ username: 'alex', env_override: true, shipped_default: true });
+
+    const member = await ask('Maya');
+    expect(member.status).toBe(403);
   });
 });

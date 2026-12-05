@@ -9,6 +9,7 @@ import {
   type PerchChannel,
   type Person,
   type SessionPayload,
+  type KeeperLoginState,
 } from './api.ts';
 import { Icon } from './icons.tsx';
 import { identify, currentVisit, onRefusedCopy } from './kept.ts';
@@ -229,6 +230,67 @@ export function ImpersonationBanner({
       </button>
     </div>
   );
+}
+
+/**
+ * The Keeper's sign-in is still the one a fresh stack ships with, or the stack
+ * is setting it at every start. The notice carries no dismiss button: it goes
+ * away when the password does.
+ */
+export function KeeperPasswordBanner({
+  state,
+  go,
+}: {
+  state: KeeperLoginState;
+  go: (href: string) => void;
+}) {
+  const who = state.username ?? 'the Keeper';
+  return (
+    <div className="keeper-password-banner" role="alert">
+      <span>
+        <b>Set a real Keeper password.</b>{' '}
+        {state.shipped_default
+          ? `${who} is still using the password shipped in the compose files, so anyone who can read the repository knows it. `
+          : ''}
+        {state.env_override
+          ? 'BURROW_KEEPER_PASSWORD sets it at every start, so a change made in the app is undone on restart. Set the password here, then remove that variable from the stack.'
+          : 'Change it under People & secrets; this notice stays until you do.'}
+      </span>
+      <button className="cta quiet" type="button" onClick={() => go('/admin')}>
+        Open People &amp; secrets
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Asks the server whether the Keeper notice is needed. Its own state lives
+ * here, not in `App`, because the page-region contract pins App's exact
+ * useState order.
+ */
+function KeeperPasswordNotice({
+  me,
+  go,
+  path,
+}: {
+  me: Person;
+  go: (href: string) => void;
+  path: string;
+}) {
+  const [state, setState] = useState<KeeperLoginState | null>(null);
+  useEffect(() => {
+    if (me.role !== 'admin') {
+      setState(null);
+      return;
+    }
+    let live = true;
+    api.adminKeeperLogin()
+      .then((next) => { if (live) setState(next); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [me.id, me.role, path]);
+  if (!state || (!state.env_override && !state.shipped_default)) return null;
+  return <KeeperPasswordBanner state={state} go={go} />;
 }
 
 export function afterSignOut(request: Promise<unknown>, signedOutInPlace: () => void, stillSignedIn: () => void): void {
@@ -470,6 +532,7 @@ export function App() {
       {impersonating ? (
         <ImpersonationBanner as={impersonating.as} onExit={exitImpersonation} />
       ) : null}
+      <KeeperPasswordNotice me={me} go={go} path={path} />
       <div className="shell">
         <aside className="side desk-only">
           <p className="wordmark">
