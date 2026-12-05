@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb, type DB } from '../server/db.ts';
+import { allMigrations } from '../server/modules/index.ts';
+import { applyKeeperPassword, issueSecrets, keeperAccount, seed } from '../server/seed.ts';
+
+let dir: string;
+let db: DB;
+let savedUser: string | undefined;
+let savedPassword: string | undefined;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'burrow-keeper-login-'));
+  db = openDb(join(dir, 'house.sqlite'), allMigrations());
+  seed(db);
+  savedUser = process.env.BURROW_KEEPER_USERNAME;
+  savedPassword = process.env.BURROW_KEEPER_PASSWORD;
+  delete process.env.BURROW_KEEPER_USERNAME;
+  delete process.env.BURROW_KEEPER_PASSWORD;
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+  if (savedUser === undefined) delete process.env.BURROW_KEEPER_USERNAME;
+  else process.env.BURROW_KEEPER_USERNAME = savedUser;
+  if (savedPassword === undefined) delete process.env.BURROW_KEEPER_PASSWORD;
+  else process.env.BURROW_KEEPER_PASSWORD = savedPassword;
+});
+
+function hashOf(username: string): string | null {
+  return (
+    db
+      .query<{ secret_hash: string | null }, [string]>('SELECT secret_hash FROM users WHERE username = ?')
+      .get(username)?.secret_hash ?? null
+  );
+}
+
+describe('the compose stack default Keeper sign-in', () => {
+  test('a password from the environment arms the first grown-up', async () => {
+    expect(keeperAccount(db)?.username).toBe('alex');
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    expect(await applyKeeperPassword(db)).toBe('alex');
+    expect(await Bun.password.verify('burrow-keeper', hashOf('alex')!)).toBe(true);
+  });
+
+  test('BURROW_KEEPER_USERNAME picks a different account', async () => {
+    process.env.BURROW_KEEPER_USERNAME = 'Sam';
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    expect(await applyKeeperPassword(db)).toBe('sam');
+    expect(await Bun.password.verify('burrow-keeper', hashOf('sam')!)).toBe(true);
+    expect(hashOf('alex')).toBeNull();
+  });
+
+  test('a short password and an unknown name are refused without stopping the house', async () => {
+    process.env.BURROW_KEEPER_PASSWORD = 'short';
+    expect(await applyKeeperPassword(db)).toBeNull();
+    expect(hashOf('alex')).toBeNull();
+
+    process.env.BURROW_KEEPER_USERNAME = 'nobody';
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    expect(await applyKeeperPassword(db)).toBeNull();
+  });
+
+  test('the generated credentials file never repeats the environment password', async () => {
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    const lines = await issueSecrets(db);
+    expect(lines).toHaveLength(6);
+    const keeperLine = lines.find((line) => line.startsWith('alex'))!;
+    expect(keeperLine).toContain('BURROW_KEEPER_PASSWORD');
+    expect(keeperLine).not.toContain('burrow-keeper');
+    expect(await Bun.password.verify('burrow-keeper', hashOf('alex')!)).toBe(true);
+    // Everyone else still gets their own generated passphrase.
+    expect(lines.filter((line) => line.includes('BURROW_KEEPER_PASSWORD'))).toHaveLength(1);
+  });
+
+  test('with no environment password, seeding behaves as before', async () => {
+    const lines = await issueSecrets(db);
+    expect(lines).toHaveLength(6);
+    expect(lines.some((line) => line.includes('BURROW_KEEPER_PASSWORD'))).toBe(false);
+    expect(hashOf('alex')).not.toBeNull();
+  });
+});

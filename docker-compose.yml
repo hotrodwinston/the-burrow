@@ -37,6 +37,14 @@ services:
       BURROW_COIN_NAME: ${BURROW_COIN_NAME:-}
       BURROW_FAMILY_CONFIG: ${BURROW_FAMILY_CONFIG:-}
 
+      # Default Keeper sign-in. Seeded passwords are written to
+      # /app/var/initial-credentials.txt inside the volume; when that file is not
+      # reachable, this pair is the way in. It is applied at every start, so
+      # change it here (or remove it) once you have set your own password in the
+      # app. Unset username = the first grown-up in the family roster.
+      BURROW_KEEPER_USERNAME: ${BURROW_KEEPER_USERNAME:-}
+      BURROW_KEEPER_PASSWORD: ${BURROW_KEEPER_PASSWORD:-burrow-keeper}
+
       # Google Calendar mirror (tokens from `bun tools/calendar-auth.ts`)
       BURROW_CAL_CLIENT_ID: ${BURROW_CAL_CLIENT_ID:-}
       BURROW_CAL_CLIENT_SECRET: ${BURROW_CAL_CLIENT_SECRET:-}

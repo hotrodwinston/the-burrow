@@ -1,5 +1,6 @@
 import { createApp } from './app.ts';
 import { applyStoredSettings } from './integrations.ts';
+import { applyKeeperPassword } from './seed.ts';
 import { installShutdownGuard } from './lib/shutdown.ts';
 import { startModules } from './modules/index.ts';
 import { requestTimeoutSeconds } from './lib/request-timeout.ts';
@@ -21,6 +22,11 @@ const { db, fetch } = createApp();
 // Settings saved in the UI win over .env, and are applied before any module
 // (or route) reads a provider endpoint for the first time.
 applyStoredSettings(db);
+
+// A compose stack that cannot open `initial-credentials.txt` arms its own
+// default login here. Unset, this is a no-op and the seeded passwords stand.
+const keeper = await applyKeeperPassword(db);
+if (keeper) console.log(`The default sign-in from BURROW_KEEPER_PASSWORD is armed for ${keeper}.`);
 
 // The one place background lanes come alive. `createApp` stays inert on
 // purpose, so tests, drills and scripts never acquire a ticking timer.

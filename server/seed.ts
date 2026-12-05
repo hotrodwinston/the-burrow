@@ -325,15 +325,71 @@ export const passphrase = (): string => {
 };
 
 /**
+ * Which account the compose stack's default sign-in belongs to.
+ *
+ * `BURROW_KEEPER_USERNAME` names it (username or person's name, case-insensitive).
+ * Unset, it is the household's first grown-up, so a family that renamed its
+ * roster still has a way in without editing anything else.
+ */
+export function keeperAccount(db: DB): { id: string; username: string; name: string } | null {
+  const wanted = process.env.BURROW_KEEPER_USERNAME?.trim().toLowerCase();
+  const rows = db
+    .query<{ id: string; username: string; name: string; role: string }, []>(
+      'SELECT id, username, name, role FROM users ORDER BY sort, rowid',
+    )
+    .all();
+  if (wanted) {
+    return (
+      rows.find(
+        (row) => row.username.toLowerCase() === wanted || slugify(row.name) === slugify(wanted),
+      ) ?? null
+    );
+  }
+  return rows.find((row) => row.role === 'admin') ?? rows[0] ?? null;
+}
+
+/**
+ * Put the compose stack's default sign-in on the Keeper, at every start.
+ *
+ * The generated passwords land in `var/initial-credentials.txt` inside the data
+ * volume, which a stack deployed from a web editor cannot open. A password set
+ * here is the way in — and the way back in after a lockout — because it is
+ * applied at boot; removing the variable hands control back to the app. Nothing
+ * is printed or stored in clear: the operator already knows what they typed.
+ */
+export async function applyKeeperPassword(db: DB): Promise<string | null> {
+  const password = process.env.BURROW_KEEPER_PASSWORD?.trim();
+  if (!password) return null;
+  if (password.length < 8) {
+    console.error(
+      'BURROW_KEEPER_PASSWORD is shorter than the eight characters a password needs; ignoring it.',
+    );
+    return null;
+  }
+  const keeper = keeperAccount(db);
+  if (!keeper) {
+    console.error('BURROW_KEEPER_USERNAME names nobody in this house; no default sign-in was set.');
+    return null;
+  }
+  await setSecret(db, keeper.id, password);
+  return keeper.username;
+}
+
+/**
  * Give every account a secret, once.
  *
  * Nothing is hardcoded and nothing secret reaches the repository: the values are
- * generated here, hashed with argon2id into the database, and written in clear
- * to a gitignored mode-600 file so the operator can deliver the passwords — then
+ * generated here — except the Keeper's, which may come from
+ * `BURROW_KEEPER_PASSWORD` so a stack that cannot open the file still has a way
+ * in — hashed with argon2id into the database, and written in clear to a
+ * gitignored mode-600 file so the operator can deliver the passwords, then
  * delete it. Accounts that already have a secret are left alone.
  */
 export async function issueSecrets(db: DB): Promise<string[]> {
   const members = readFamilyConfig().members;
+  const keeper = keeperAccount(db);
+  const shared = process.env.BURROW_KEEPER_PASSWORD?.trim();
+  const keeperPassword = shared && shared.length >= 8 ? shared : null;
   const lines: string[] = [];
   for (const u of members) {
     const id = userId(u.name);
@@ -341,9 +397,14 @@ export async function issueSecrets(db: DB): Promise<string[]> {
       .query<{ secret_hash: string | null }, [string]>('SELECT secret_hash FROM users WHERE id = ?')
       .get(id);
     if (row?.secret_hash) continue;
-    const secret = passphrase();
+    const fromEnv = keeperPassword !== null && keeper?.id === id;
+    const secret = fromEnv && keeperPassword ? keeperPassword : passphrase();
     await setSecret(db, id, secret);
-    lines.push(`${u.username.padEnd(16)} ${secret}`);
+    lines.push(
+      fromEnv
+        ? `${u.username.padEnd(16)} the password from BURROW_KEEPER_PASSWORD`
+        : `${u.username.padEnd(16)} ${secret}`,
+    );
   }
   return lines;
 }
