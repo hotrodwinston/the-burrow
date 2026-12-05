@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
@@ -127,6 +127,23 @@ describe('the in-app warning state', () => {
       env_override: true,
       shipped_default: false,
     });
+  });
+});
+
+describe('the shipped compose defaults cannot drift', () => {
+  const root = join(import.meta.dir, '..');
+  // `Bun.YAML` is newer than the pinned @types/bun, so name its shape here.
+  const yaml = (Bun as unknown as { YAML: { parse(text: string): unknown } }).YAML;
+
+  test.each(['docker-compose.yml', 'docker-compose.portainer.yml'])('%s ships SHIPPED_KEEPER_PASSWORD', (file) => {
+    const doc = yaml.parse(readFileSync(join(root, file), 'utf8')) as {
+      services: { burrow: { environment: Record<string, string> } };
+    };
+    const value = doc.services.burrow.environment.BURROW_KEEPER_PASSWORD;
+    // The whole point: a compose default that differs from the constant the
+    // warning checks would make the notice lie in one direction or the other.
+    expect(value).toBe(`\${BURROW_KEEPER_PASSWORD:-${SHIPPED_KEEPER_PASSWORD}}`);
+    expect(SHIPPED_KEEPER_PASSWORD.length).toBeGreaterThanOrEqual(8);
   });
 });
 
