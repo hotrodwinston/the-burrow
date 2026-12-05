@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { ankiMark } from './modules/scriptorium/anki-state.ts';
 import { studySwitched } from './modules/scriptorium/study/state.ts';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
 import { openDb, defaultDbPath } from './db.ts';
@@ -140,9 +140,56 @@ export function createApp(dbPath = defaultDbPath()): {
         // `handle` answers its own throws; this catches one from outside it, so even that answer leaves stamped.
         response = errorResponse(err);
       }
-      return stampAnswer(req, response);
+      return withSecurityHeaders(req, stampAnswer(req, response));
     },
   };
+}
+
+/**
+ * Headers every answer carries.
+ *
+ * The session cookie is HttpOnly and mutations are same-origin, so the document
+ * is the remaining scripting surface: a CSP with no inline script, no `eval`
+ * and no remote origin keeps anything echoed into a card inert. Recording a
+ * voice letter needs the microphone for this origin and `blob:` for the clip.
+ *
+ * The login-free wall is the one document meant to be put inside another page
+ * (a kiosk or a home-automation dashboard), so it alone is allowed to be
+ * framed; every signed-in screen refuses framing to keep its buttons out from
+ * under a click, and `/api` answers are never framed at all.
+ */
+function withSecurityHeaders(req: Request, response: Response): Response {
+  let path = '/';
+  try { path = new URL(req.url).pathname; } catch { /* a malformed URL is not framable */ }
+  const wall = path === '/panel' || path.startsWith('/panel/');
+  const headers: Record<string, string> = {
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'same-origin',
+    'permissions-policy': 'camera=(), geolocation=(), payment=(), usb=(), microphone=(self)',
+    'content-security-policy': [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "media-src 'self' data: blob:",
+      "font-src 'self' data:",
+      "connect-src 'self'",
+      "worker-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      ...(wall ? [] : ["frame-ancestors 'self'"]),
+    ].join('; '),
+    ...(wall ? {} : { 'x-frame-options': 'SAMEORIGIN' }),
+  };
+  try {
+    for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+    return response;
+  } catch {
+    const copy = new Response(response.body, response);
+    for (const [name, value] of Object.entries(headers)) copy.headers.set(name, value);
+    return copy;
+  }
 }
 
 /**
@@ -747,13 +794,16 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
       { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } },
     );
   }
-  // No traversal: resolve inside dist and refuse anything that escapes.
+  // No traversal: resolve inside dist and refuse anything that escapes. The
+  // boundary is a whole path segment, so a sibling like `dist-backup` is not
+  // "inside" because its name merely begins with the dist path.
+  const inside = clientRoot.endsWith(sep) ? clientRoot.slice(0, -1) : clientRoot;
   const wanted = join(clientRoot, path);
   // A DIRECTORY at the wanted path is not a file — /map collides with dist/map/ (the art
   // assets), and readFileSync on a directory is EISDIR. Directories fall through to the SPA.
   const isFile =
     !path.endsWith('/') &&
-    wanted.startsWith(clientRoot) &&
+    (wanted === inside || wanted.startsWith(inside + sep)) &&
     existsSync(wanted) &&
     statSync(wanted).isFile();
   const target = isFile ? wanted : join(clientRoot, 'index.html');
