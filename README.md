@@ -51,7 +51,7 @@ Both paths serve the wall at `http://<host>:7780/panel`.
 ### Open Your Screens
 
 - **Kitchen Wall Dashboard (1920×1080, login-free on LAN)**: [`http://localhost:7780/panel`](http://localhost:7780/panel)
-- **Family Portal (Phone & Desktop)**: [`http://localhost:7780/`](http://localhost:7780/) (initial parent sign-in credentials are written to `var/initial-credentials.txt` on first seed, or in Docker via `docker compose exec burrow cat /app/var/initial-credentials.txt`; the compose stacks also arm a default Keeper sign-in, `${BURROW_KEEPER_USERNAME:-<first grown-up>}` / `${BURROW_KEEPER_PASSWORD:-burrow-keeper}`, for stacks where that file cannot be opened — change it on your first visit; kids' demo wall PINs are `1111`, `2222`, `3333`, `4444`).
+- **Family Portal (Phone & Desktop)**: [`http://localhost:7780/`](http://localhost:7780/) (initial parent sign-in credentials are written to `var/initial-credentials.txt` on first seed, or in Docker via `docker compose exec burrow cat /app/var/initial-credentials.txt`; the compose stacks also arm a default Keeper sign-in, `${BURROW_KEEPER_USERNAME:-<first grown-up>}` / `${BURROW_KEEPER_PASSWORD:-burrow-keeper}`, for stacks where that file cannot be opened — set your own in the app and it wins from then on; kids' demo wall PINs are `1111`, `2222`, `3333`, `4444`).
 
 ---
 

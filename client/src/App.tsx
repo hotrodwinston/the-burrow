@@ -234,8 +234,8 @@ export function ImpersonationBanner({
 
 /**
  * The Keeper's sign-in is still the one a fresh stack ships with, or the stack
- * is setting it at every start. The notice carries no dismiss button: it goes
- * away when the password does.
+ * default still applies until a password is set here. The notice carries no
+ * dismiss button: it goes away when the password does.
  */
 export function KeeperPasswordBanner({
   state,
@@ -253,7 +253,7 @@ export function KeeperPasswordBanner({
           ? `${who} is still using the password shipped in the compose files, so anyone who can read the repository knows it. `
           : ''}
         {state.env_override
-          ? 'BURROW_KEEPER_PASSWORD sets it at every start, so a change made in the app is undone on restart. Set the password here, then remove that variable from the stack.'
+          ? 'BURROW_KEEPER_PASSWORD is still setting this sign-in. Set a real password here; once you do, the app keeps it at every start and the variable stops applying.'
           : 'Change it under People & secrets; this notice stays until you do.'}
       </span>
       <button className="cta quiet" type="button" onClick={() => go('/admin')}>

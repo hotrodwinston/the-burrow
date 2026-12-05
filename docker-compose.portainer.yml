@@ -38,9 +38,9 @@ services:
 
       # Default Keeper sign-in. Seeded passwords are written to
       # /app/var/initial-credentials.txt inside the volume; when that file is not
-      # reachable, this pair is the way in. It is applied at every start, so
-      # change it here (or remove it) once you have set your own password in the
-      # app. Unset username = the first grown-up in the family roster.
+      # reachable, this pair is the way in. It applies until the Keeper sets a
+      # password in the app; after that the app keeps its own at every start, so
+      # there is nothing to remove here. Unset username = the first grown-up.
       BURROW_KEEPER_USERNAME: ${BURROW_KEEPER_USERNAME:-}
       BURROW_KEEPER_PASSWORD: ${BURROW_KEEPER_PASSWORD:-burrow-keeper}
 

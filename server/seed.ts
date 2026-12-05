@@ -348,14 +348,20 @@ export function keeperAccount(db: DB): { id: string; username: string; name: str
   return rows.find((row) => row.role === 'admin') ?? rows[0] ?? null;
 }
 
+/** The value both compose files ship; the app warns while it is still in force. */
+export const SHIPPED_KEEPER_PASSWORD = 'burrow-keeper';
+
 /**
- * Put the compose stack's default sign-in on the Keeper, at every start.
+ * Put the compose stack's default sign-in on the Keeper.
  *
  * The generated passwords land in `var/initial-credentials.txt` inside the data
  * volume, which a stack deployed from a web editor cannot open. A password set
- * here is the way in — and the way back in after a lockout — because it is
- * applied at boot; removing the variable hands control back to the app. Nothing
- * is printed or stored in clear: the operator already knows what they typed.
+ * here is the way in. It is applied while the Keeper still has the password the
+ * stack ships with (or none): once a password is set in the app, that one wins
+ * at every start, so nothing has to be removed from the stack.
+ * `BURROW_KEEPER_PASSWORD_FORCE=1` on one start overrides it deliberately (a
+ * lockout, or a database seeded before the variable was set). Nothing is
+ * printed or stored in clear: the operator already knows what they typed.
  */
 export async function applyKeeperPassword(db: DB): Promise<string | null> {
   const password = process.env.BURROW_KEEPER_PASSWORD?.trim();
@@ -371,57 +377,78 @@ export async function applyKeeperPassword(db: DB): Promise<string | null> {
     console.error('BURROW_KEEPER_USERNAME names nobody in this house; no default sign-in was set.');
     return null;
   }
+  const stored =
+    db
+      .query<{ secret_hash: string | null }, [string]>('SELECT secret_hash FROM users WHERE id = ?')
+      .get(keeper.id)?.secret_hash ?? null;
+  const forced = ['1', 'true', 'yes', 'on'].includes(
+    (process.env.BURROW_KEEPER_PASSWORD_FORCE ?? '').trim().toLowerCase(),
+  );
+  if (stored && !forced) {
+    // Already this password: nothing to write, but it is still armed.
+    if (await verifyAgainst(password, stored)) return keeper.username;
+    // A password that is not the one the compose files ship was chosen in the
+    // app, so the app keeps it — no stack edit needed.
+    if (!(await verifyAgainst(SHIPPED_KEEPER_PASSWORD, stored))) {
+      console.log(
+        'BURROW_KEEPER_PASSWORD is set, but the Keeper has a password of their own; leaving it alone. ' +
+          'Set BURROW_KEEPER_PASSWORD_FORCE=1 once to reset it.',
+      );
+      return null;
+    }
+  }
   await setSecret(db, keeper.id, password);
   return keeper.username;
 }
 
-/** The value both compose files ship; the app warns while it is still in force. */
-export const SHIPPED_KEEPER_PASSWORD = 'burrow-keeper';
-
 export type KeeperLoginState = {
   username: string | null;
-  /** `BURROW_KEEPER_PASSWORD` is setting the password at every start. */
+  /** `BURROW_KEEPER_PASSWORD` will still set the password at the next start. */
   env_override: boolean;
   /** The stored secret is literally the value the compose files ship. */
   shipped_default: boolean;
 };
 
 /** Verified hashes, so the Argon2 check runs once per password, not per load. */
-const shippedMatches = new Map<string, boolean>();
+const verified = new Map<string, boolean>();
+
+async function verifyAgainst(candidate: string, hash: string): Promise<boolean> {
+  const key = `${candidate}\u0000${hash}`;
+  const known = verified.get(key);
+  if (known !== undefined) return known;
+  let ok = false;
+  try {
+    ok = await Bun.password.verify(candidate, hash);
+  } catch {
+    ok = false;
+  }
+  // One entry per password and candidate this process has seen; keep it bounded
+  // on a long-lived house.
+  if (verified.size > 200) verified.clear();
+  verified.set(key, ok);
+  return ok;
+}
 
 /**
- * Whether the Keeper's sign-in is still the one a fresh stack ships with.
+ * Whether the Keeper's sign-in is still a known default.
  *
- * The notice in the app needs both answers: an in-app change cannot survive a
- * restart while the environment variable is set, and the shipped value is known
- * to anyone who reads the repository. Never returns the secret itself.
+ * The notice in the app needs both answers: the shipped value is known to
+ * anyone who reads the repository, and the environment default still signs in
+ * (or will be applied at the next start). Once a password is set in the app
+ * both are false. Never returns the secret itself.
  */
 export async function keeperLoginState(db: DB): Promise<KeeperLoginState> {
   const envPassword = process.env.BURROW_KEEPER_PASSWORD?.trim();
-  const envOverride = Boolean(envPassword && envPassword.length >= 8);
   const keeper = keeperAccount(db);
-  if (!keeper) return { username: null, env_override: envOverride, shipped_default: false };
+  if (!keeper) return { username: null, env_override: false, shipped_default: false };
   const hash =
     db
       .query<{ secret_hash: string | null }, [string]>('SELECT secret_hash FROM users WHERE id = ?')
       .get(keeper.id)?.secret_hash ?? null;
-  let shipped = false;
-  if (hash) {
-    const known = shippedMatches.get(hash);
-    if (known === undefined) {
-      try {
-        shipped = await Bun.password.verify(SHIPPED_KEEPER_PASSWORD, hash);
-      } catch {
-        shipped = false;
-      }
-      // One entry per password ever set in this process; keep it from growing
-      // without a bound on a long-lived house.
-      if (shippedMatches.size > 200) shippedMatches.clear();
-      shippedMatches.set(hash, shipped);
-    } else {
-      shipped = known;
-    }
-  }
+  const shipped = hash ? await verifyAgainst(SHIPPED_KEEPER_PASSWORD, hash) : false;
+  const envOverride =
+    Boolean(envPassword && envPassword.length >= 8) &&
+    (hash === null || (await verifyAgainst(envPassword!, hash)) || shipped);
   return { username: keeper.username, env_override: envOverride, shipped_default: shipped };
 }
 

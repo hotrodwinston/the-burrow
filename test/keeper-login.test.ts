@@ -21,6 +21,7 @@ let dir: string;
 let db: DB;
 let savedUser: string | undefined;
 let savedPassword: string | undefined;
+let savedForce: string | undefined;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'burrow-keeper-login-'));
@@ -28,8 +29,10 @@ beforeEach(() => {
   seed(db);
   savedUser = process.env.BURROW_KEEPER_USERNAME;
   savedPassword = process.env.BURROW_KEEPER_PASSWORD;
+  savedForce = process.env.BURROW_KEEPER_PASSWORD_FORCE;
   delete process.env.BURROW_KEEPER_USERNAME;
   delete process.env.BURROW_KEEPER_PASSWORD;
+  delete process.env.BURROW_KEEPER_PASSWORD_FORCE;
 });
 
 afterEach(() => {
@@ -38,6 +41,8 @@ afterEach(() => {
   else process.env.BURROW_KEEPER_USERNAME = savedUser;
   if (savedPassword === undefined) delete process.env.BURROW_KEEPER_PASSWORD;
   else process.env.BURROW_KEEPER_PASSWORD = savedPassword;
+  if (savedForce === undefined) delete process.env.BURROW_KEEPER_PASSWORD_FORCE;
+  else process.env.BURROW_KEEPER_PASSWORD_FORCE = savedForce;
 });
 
 function hashOf(username: string): string | null {
@@ -46,6 +51,14 @@ function hashOf(username: string): string | null {
       .query<{ secret_hash: string | null }, [string]>('SELECT secret_hash FROM users WHERE username = ?')
       .get(username)?.secret_hash ?? null
   );
+}
+
+function cookieFor(app: ReturnType<typeof createApp>, name: string): string {
+  const raw = `keeper-login-${crypto.randomUUID()}`;
+  app.db
+    .query('INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
+    .run(sha256(raw), userId(name), new Date().toISOString(), '2099-01-01T00:00:00.000Z', 'keeper-login-test');
+  return `${COOKIE}=${raw}`;
 }
 
 describe('the compose stack default Keeper sign-in', () => {
@@ -148,14 +161,6 @@ describe('the shipped compose defaults cannot drift', () => {
 });
 
 describe('the admin endpoint that feeds the warning', () => {
-  function cookieFor(app: ReturnType<typeof createApp>, name: string): string {
-    const raw = `keeper-login-${crypto.randomUUID()}`;
-    app.db
-      .query('INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
-      .run(sha256(raw), userId(name), new Date().toISOString(), '2099-01-01T00:00:00.000Z', 'keeper-login-test');
-    return `${COOKIE}=${raw}`;
-  }
-
   test('an admin reads the flags and a member is refused', async () => {
     const app = createApp(':memory:');
     seed(app.db);
@@ -177,5 +182,75 @@ describe('the admin endpoint that feeds the warning', () => {
 
     const member = await ask('Maya');
     expect(member.status).toBe(403);
+  });
+});
+
+describe('a password set in the app outranks the stack', () => {
+  test('the environment leaves an in-app password alone at the next start', async () => {
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    expect(await applyKeeperPassword(db)).toBe('alex');
+
+    await setSecret(db, userId('Alex'), 'our-own-passphrase-9');
+
+    expect(await applyKeeperPassword(db)).toBeNull();
+    expect(await Bun.password.verify('our-own-passphrase-9', hashOf('alex')!)).toBe(true);
+    expect(await Bun.password.verify('burrow-keeper', hashOf('alex')!)).toBe(false);
+    expect(await keeperLoginState(db)).toEqual({
+      username: 'alex',
+      env_override: false,
+      shipped_default: false,
+    });
+  });
+
+  test('a password the environment already set is not rewritten', async () => {
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    expect(await applyKeeperPassword(db)).toBe('alex');
+    const first = hashOf('alex');
+    expect(await applyKeeperPassword(db)).toBe('alex');
+    expect(hashOf('alex')).toBe(first);
+  });
+
+  test('BURROW_KEEPER_PASSWORD_FORCE resets an in-app password', async () => {
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    await applyKeeperPassword(db);
+    await setSecret(db, userId('Alex'), 'our-own-passphrase-9');
+
+    process.env.BURROW_KEEPER_PASSWORD = 'recovery-passphrase-9';
+    process.env.BURROW_KEEPER_PASSWORD_FORCE = '1';
+    expect(await applyKeeperPassword(db)).toBe('alex');
+    expect(await Bun.password.verify('recovery-passphrase-9', hashOf('alex')!)).toBe(true);
+
+    delete process.env.BURROW_KEEPER_PASSWORD_FORCE;
+    expect(await applyKeeperPassword(db)).toBe('alex');
+    expect(await Bun.password.verify('recovery-passphrase-9', hashOf('alex')!)).toBe(true);
+  });
+
+  test('the People & secrets route hands control to the app', async () => {
+    const app = createApp(':memory:');
+    seed(app.db);
+    process.env.BURROW_KEEPER_PASSWORD = 'burrow-keeper';
+    expect(await applyKeeperPassword(app.db)).toBe('alex');
+
+    const response = await app.fetch(
+      new Request(`http://burrow.local/api/admin/people/${userId('Alex')}/secret`, {
+        method: 'POST',
+        headers: {
+          host: 'burrow.local',
+          origin: 'http://burrow.local',
+          'content-type': 'application/json',
+          cookie: cookieFor(app, 'Alex'),
+        },
+        body: JSON.stringify({ secret: 'our-own-passphrase-9' }),
+      }),
+      '127.0.0.1',
+      false,
+    );
+    expect(response.status).toBe(200);
+    expect(await applyKeeperPassword(app.db)).toBeNull();
+    expect(await keeperLoginState(app.db)).toEqual({
+      username: 'alex',
+      env_override: false,
+      shipped_default: false,
+    });
   });
 });
