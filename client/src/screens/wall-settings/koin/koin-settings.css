@@ -63,7 +63,9 @@ button.btn.koin-switch[aria-pressed="true"] { border-color: var(--gold); box-sha
 
 .koin-choice { display: flex; flex-wrap: wrap; gap: 8px; }
 .koin-choice .btn { min-width: 64px; min-height: 56px; border: 2px solid var(--line); }
-.koin-choice .btn[aria-pressed="true"] { border: 4px solid var(--gold); font-weight: 700; }
+/* A picked chip and a picked picture hold their size: the border stays 2 px and
+   the gold is a ring drawn inside it, as the picker cards and the earns switch do. */
+.koin-choice .btn[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); font-weight: 700; }
 .koin-send { min-height: 64px; }
 .koin-after, .koin-why, .koin-note, .koin-empty, .koin-message { margin: 0; }
 .koin-why { font-weight: 700; }
@@ -88,8 +90,28 @@ button.btn.koin-shoprow { display: flex; flex-wrap: wrap; align-items: center; j
 .koin-label { display: flex; justify-content: space-between; margin: 0; font-weight: 700; }
 .koin-label span { font-weight: 400; color: var(--ink-2); }
 .koin-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.koin-picture { display: grid; justify-items: center; gap: 4px; min-height: 96px; padding: 6px 4px; border: 2px solid var(--line); border-radius: var(--radius); font-size: 20px; }
-.koin-picture[aria-pressed="true"] { border: 4px solid var(--gold); font-weight: 700; }
+/* A picture is a `btn` too, so the card states its column on
+   `button.btn.koin-picture`: the picture, then its word below it, reading across
+   rather than one letter per line. */
+button.btn.koin-picture {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-height: 96px;
+  padding: 6px 4px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--surface-3);
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+button.btn.koin-picture[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); font-weight: 700; }
 .koin-ask-card .koin-choice .btn { flex: 1; min-height: 64px; }
 .koin-ask-who, .koin-ask-after, .koin-answered-line { margin: 0; }
 .koin-ask-item { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 24px; }
