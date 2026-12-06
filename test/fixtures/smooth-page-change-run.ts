@@ -29,7 +29,7 @@ mock.module('../../client/src/kept.ts', () => ({
 }));
 
 // The page: its path, whether it holds a still element ([data-no-page-motion]), and whether reduced motion is on.
-const page = { scrollY: 0, innerHeight: 800, scrollHeight: 5000, path: '/owlery', still: false, reduced: false };
+const page = { scrollY: 0, innerHeight: 800, scrollHeight: 5000, path: '/mail', still: false, reduced: false };
 const mutationCallbacks = new Set<() => void>();
 (globalThis as any).window = {
   get scrollY() { return page.scrollY; },
@@ -108,7 +108,7 @@ if (scenario === 'plays') {
   commit({ direction: 'back' });
   const back = entry();
   const restart = [...timeline];
-  page.path = '/owlery';
+  page.path = '/mail';
   commit({ motion: false });                       // a Back the app did not start (the phone's edge swipe)
   const browserBack = entry();
   page.reduced = true;
@@ -142,7 +142,7 @@ if (scenario === 'plays') {
   const afterOtherName = entry();
   animationEnd(firstChild, 'burrow-page-fade-forward');
   const afterEnd = entry();
-  page.path = '/owlery';
+  page.path = '/mail';
   commit();
   const started = Date.now();
   while (entry() !== null && Date.now() - started < 1000) await wait(5);
@@ -161,7 +161,7 @@ if (scenario === 'plays') {
   observe();
   await wait(5);
   // The next door: the run's page is long gone, so the entry plays.
-  page.path = '/owlery';
+  page.path = '/mail';
   commit();
   const nextDoor = entry();
 
@@ -204,7 +204,7 @@ if (scenario === 'plays') {
   result = { leavingWarm, nextDoor, afterRunLogged, leavingCold, entering };
 } else if (scenario === 'late-still') {
   // Today's Zone countdown renders after the commit (its clock is read fresh): the entry already running stops.
-  page.path = '/owlery';
+  page.path = '/mail';
   commit();
   page.path = '/';
   commit();
@@ -213,7 +213,7 @@ if (scenario === 'plays') {
   observe();
   const afterCountdown = entry();
   await wait(5);
-  page.path = '/owlery';                           // she leaves while the countdown still runs
+  page.path = '/mail';                           // she leaves while the countdown still runs
   page.still = false;
   commit();
   result = { atCommit, afterCountdown, afterwards: entry() };
@@ -225,13 +225,13 @@ if (scenario === 'plays') {
   region.regionRef(second as unknown as HTMLElement);   // the shell mounts in that render
   commit();                                        // and the push's visit commits, with motion asked for
   const outOfReview = entry();
-  page.path = '/owlery';
+  page.path = '/mail';
   commit();
   result = { outOfReview, next: entry() };
 } else if (scenario === 'excluded') {
   // Alex's pick, Fade in, through the real exclusions (ISC-57), leaving and entering.
   const cases: Record<string, string | null> = {};
-  for (const [from, to] of [['/', '/owlery'], ['/', '/review'], ['/review', '/'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
+  for (const [from, to] of [['/', '/mail'], ['/', '/review'], ['/review', '/'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
     ['/', '/videos'], ['/videos', '/'], ['/', '/videos/shelf'], ['/', '/panel'], ['/panel/tasks', '/panel'], ['/typing', '/tasks']] as const) {
     page.path = from;
     commit();

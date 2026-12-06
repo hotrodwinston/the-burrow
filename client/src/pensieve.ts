@@ -65,7 +65,7 @@ export function formatAsOf(iso: string | null | undefined, now: Date = new Date(
  * the "as of" beside them, from `staleLine`.
  */
 export function statusLine(status: PensieveStatus, hasPhotos: boolean): string | null {
-  if (status === 'not_connected') return 'The Pensieve is not connected to the house photo server yet.';
+  if (status === 'not_connected') return 'Memories cannot reach the house photo server yet.';
   if (status === 'offline' && !hasPhotos) return 'The house photo server is not answering right now.';
   if (!hasPhotos) return 'No photos from this day yet.';
   return null;

@@ -508,7 +508,7 @@ export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPa
       <>
         {bar}
         <div className="wall-view-body wall-house">
-          {lost ? <p className="wall-pane-empty" role="status" data-wall-house-lost="">{lost}</p> : <p className="wall-pane-empty">The Map is not on the wall today.</p>}
+          {lost ? <p className="wall-pane-empty" role="status" data-wall-house-lost="">{lost}</p> : <p className="wall-pane-empty">The house map is not on the wall today.</p>}
         </div>
       </>
     );
@@ -587,7 +587,7 @@ export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPa
             </button>
             <button
               type="button"
-              className="wall-map-card-ctrl wall-map-card-ctrl-next"
+              className="wall-map-card-ctrl"
               aria-label="Next song"
               disabled={busy.has(music.entity_id)}
               data-wall-map-media-action="next"

@@ -585,7 +585,7 @@ describe('earlier copy', () => {
       await Bun.sleep(450);
       expect(heard.length).toBe(1);
       expect(heard[0]!.why).toBe('slow');
-      beginVisit('/owlery');
+      beginVisit('/mail');
       expect(heard[1]).toBeNull();
     } finally { stop(); }
   }, 5000);
@@ -642,7 +642,7 @@ describe('visits', () => {
     expect(await state(settled)).toBe('pending');
     sent[1]!.answer(json({}, 500));
     expect(await settled).toBe('settled');
-    const v2 = beginVisit('/owlery');
+    const v2 = beginVisit('/mail');
     void call('/api/m/owlery/mailbox');
     const started = performance.now();
     expect(await visitSettled(v2, 60, performance.now())).toBe('cap');
@@ -653,7 +653,7 @@ describe('visits', () => {
   test('an aborted read settles its visit at once', async () => {
     openAs(STAMP.a);
     holdFetches();
-    const v = beginVisit('/pensieve');
+    const v = beginVisit('/memories');
     const controller = new AbortController();
     const reading = call('/api/m/pensieve/years', { signal: controller.signal });
     const settled = visitSettled(v, 5000, Date.now());
@@ -680,7 +680,7 @@ describe('visits', () => {
     copyOf('/api/m/grocery/state');
     holdFetches();
     void call('/api/m/grocery/state?all=1');
-    beginVisit('/owlery');
+    beginVisit('/mail');
     expect(errors).toEqual(['kept: seed for /api/m/grocery/state but the page read /api/m/grocery/state?all=1']);
     expect(keptStats().seedsReported).toBe(5);
     expect(sent.length).toBe(1);                                        // capture sent nothing
@@ -691,7 +691,7 @@ describe('visits', () => {
     land('/api/m/grocery/state', { items: ['old'] });
     beginVisit('/grocery');
     copyOf('/api/m/grocery/state');
-    const v = beginVisit('/owlery');                                    // the person moved on, then wrote elsewhere
+    const v = beginVisit('/mail');                                    // the person moved on, then wrote elsewhere
     answerFetches(() => json({ items: ['new'] }));
     await call<unknown>('/api/m/owlery/letters', { method: 'POST', body: '{}', }).catch(() => undefined);
     wrote('/api/m/grocery/items', 'POST');

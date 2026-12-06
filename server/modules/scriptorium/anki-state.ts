@@ -38,7 +38,7 @@ export function installAnkiFreeze(db: DB): void {
 }
 
 export type AnkiMark = 'off' | 'switching' | 'on';
-export const ANKI_REFUSAL = 'Your verses are in Anki now: open the Remembrall';
+export const ANKI_REFUSAL = 'Your verses are in Anki now: open Memory';
 /** Live lookup, also usable during old-schema restore rehearsals. Never cached. */
 export function ankiMark(db: DB, user: string): AnkiMark {
   if (!db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='anki_switch'").get()) return 'off';
@@ -52,7 +52,7 @@ export function oldSchedulerSql(db: DB, userColumn: string): string {
 export function usesOldScheduler(db: DB, user: string): boolean { return ankiMark(db, user) === 'off'; }
 export function requireOldScheduler(db: DB, user: string): void {
   const state = ankiMark(db, user);
-  if (state !== 'off') throw new HttpError(409, state === 'on' ? ANKI_REFUSAL : 'Your verses are moving to Anki: open the Remembrall', 'anki_required');
+  if (state !== 'off') throw new HttpError(409, state === 'on' ? ANKI_REFUSAL : 'Your verses are moving to Anki: open Memory', 'anki_required');
 }
 
 export function ankiDeletionRefusal(kind: string): HttpError {

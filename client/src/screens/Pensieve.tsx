@@ -33,7 +33,7 @@ import {
 import '../pensieve.css';
 
 /**
- * THE PENSIEVE — `/pensieve` (page mockup A, C31, C32, C42–C44).
+ * MEMORIES — `/memories` (page mockup A, C31, C32, C42–C44).
  *
  * Search on top; while anyone is typing, the results replace everything below
  * it. Otherwise: today's memories as album pages, one chapter per year, newest
@@ -423,7 +423,7 @@ export function Pensieve({ now = new Date() }: { now?: Date }) {
 
   return (
     <main className="pv-page">
-      <DeskMasthead heading="The Pensieve" title="The Pensieve" sub={librarySubtitle(library)} />
+      <DeskMasthead heading="Memories" title="Memories" sub={librarySubtitle(library)} />
       <div className="pv-pad">
         <form
           className="pv-find"
@@ -572,7 +572,7 @@ export function PensieveChapters({
     return (
       <section aria-label="On this day">
         <SectionHead title="On this day" />
-        <SheetLine>{failed ? 'The Pensieve could not be reached just now.' : 'Looking in the Pensieve…'}</SheetLine>
+        <SheetLine>{failed ? 'Memories could not be reached just now.' : 'Looking in Memories…'}</SheetLine>
       </section>
     );
   }
@@ -710,7 +710,7 @@ export function PensieveFoot({ today, now }: { today: PensieveToday | null; now:
   const at = formatAsOf(today.asOf, now);
   return (
     <p className="pv-asof">
-      Photos live on the house photo server. The Pensieve looks in every 15 minutes{at ? ` · last look ${at}` : ''}
+      Photos live on the house photo server. Memories checks every 15 minutes{at ? ` · last look ${at}` : ''}
     </p>
   );
 }
@@ -751,7 +751,7 @@ export function PensieveResults({
   const count = current && !searching ? `${items.length} for “${query}”` : undefined;
   let line: string | null = null;
   if (!current || searching) line = 'Looking…';
-  else if (current.failed) line = 'The Pensieve could not search just now. Try again in a moment.';
+  else if (current.failed) line = 'Memories could not search just now. Try again in a moment.';
   else if (current.status === 'not_connected' || (current.status === 'offline' && items.length === 0)) line = statusLine(current.status, false);
   else if (items.length === 0) line = `Nothing found for “${query}”. Try another word, a place or a name.`;
   return (
@@ -798,7 +798,7 @@ export function PensievePersonPhotos({
   const face = pensieveSrc(view.person.face);
   let line: string | null = null;
   if (view.items === null) line = 'Looking…';
-  else if (view.failed) line = 'The Pensieve could not find those photos just now.';
+  else if (view.failed) line = 'Memories could not find those photos just now.';
   else if (items.length === 0) line = `No photos of ${view.person.name} yet.`;
   return (
     <section aria-label={view.person.name}>
@@ -844,7 +844,7 @@ export function PensieveYearPhotos({
   const items = view.items ?? [];
   let line: string | null = null;
   if (view.items === null) line = 'Looking…';
-  else if (view.failed && items.length === 0) line = `The Pensieve could not open ${view.year} just now.`;
+  else if (view.failed && items.length === 0) line = `Memories could not open ${view.year} just now.`;
   else if (view.status === 'not_connected') line = statusLine('not_connected', false);
   else if (view.status === 'offline' && items.length === 0) line = statusLine('offline', false);
   else if (items.length === 0 && view.nextPage === null) line = `No photos from ${view.year} on the house photo server.`;

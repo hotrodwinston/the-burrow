@@ -40,14 +40,14 @@ describe('keeper desk client policy', () => {
   test('only named registry permissions can become checkboxes', () => {
     const options: ScopeOption[] = [
       { scope: 'core:read', label: 'The Burrow (core) — read' },
-      { scope: 'memory:write', label: 'The Remembrall — write' },
+      { scope: 'memory:write', label: 'Memory — write' },
       { scope: '*', label: 'Everything' },
       { scope: 'admin', label: 'Administrator' },
     ];
 
     expect(visibleScopeOptions(options)).toEqual(options.slice(0, 2));
     expect(labelsForScopes(['memory:write', 'gone:read'], options)).toEqual([
-      'The Remembrall — write',
+      'Memory — write',
       'retired scope',
     ]);
   });
@@ -56,16 +56,16 @@ describe('keeper desk client policy', () => {
     const options: ScopeOption[] = [
       { scope: 'core:read', label: 'The Burrow (core) — read' },
       { scope: 'core:write', label: 'The Burrow (core) — write' },
-      { scope: 'scriptorium:read', label: 'The Remembrall — read' },
-      { scope: 'scriptorium:write', label: 'The Remembrall — write' },
-      { scope: 'map:read', label: "Marauder's Map — read" },
-      { scope: 'map:write', label: "Marauder's Map — write" },
+      { scope: 'scriptorium:read', label: 'Memory — read' },
+      { scope: 'scriptorium:write', label: 'Memory — write' },
+      { scope: 'map:read', label: "House map — read" },
+      { scope: 'map:write', label: "House map — write" },
       { scope: 'retired:read', label: 'Retired — read' },
     ];
 
     expect(guestModuleOptions(options)).toEqual([
-      { id: 'scriptorium', label: 'The Remembrall' },
-      { id: 'map', label: "Marauder's Map" },
+      { id: 'scriptorium', label: 'Memory' },
+      { id: 'map', label: "House map" },
     ]);
   });
 
@@ -91,8 +91,8 @@ describe('keeper desk client policy', () => {
     const html = renderToStaticMarkup(GuestAccessFields({
       person: guest,
       modules: [
-        { id: 'scriptorium', label: 'The Remembrall' },
-        { id: 'map', label: "Marauder's Map" },
+        { id: 'scriptorium', label: 'Memory' },
+        { id: 'map', label: "House map" },
       ],
       pending: false,
       onGrantChange: () => undefined,
@@ -100,8 +100,8 @@ describe('keeper desk client policy', () => {
     }));
 
     expect(html).toContain('Rooms this guest can enter');
-    expect(html).toContain('The Remembrall');
-    expect(html).toContain("Marauder&#x27;s Map");
+    expect(html).toContain('Memory');
+    expect(html).toContain('House map');
     expect(html.match(/type="checkbox"/g)).toHaveLength(2);
     expect(html).toMatch(/<input(?=[^>]*value="map")(?=[^>]*checked="")[^>]*>/);
     expect(html).toContain('Disable this guest');

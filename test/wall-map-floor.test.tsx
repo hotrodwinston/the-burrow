@@ -19,7 +19,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { MapDevice, MapPanelBlock } from '../client/src/api.ts';
 import type { WallMapFloorProps } from '../client/src/wall/map/contract.ts';
 import { WallMapFloor } from '../client/src/wall/map/WallMapFloor.tsx';
-import { WallMap, wallMapLit } from '../client/src/wall/map/WallMap.tsx';
+import { WallMap, wallMapLit, wallMapRoster } from '../client/src/wall/map/WallMap.tsx';
+import { wallMapColumns } from '../client/src/wall/map/WallMapFloor.tsx';
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -73,8 +74,6 @@ function floorProps(over: Partial<WallMapFloorProps> = {}): WallMapFloorProps {
     state,
     busy: new Set<string>(),
     ink: 'rest',
-    width: 660,
-    height: 800,
     onLamp: () => {},
     onSwitch: () => {},
     onCamera: () => {},
@@ -182,6 +181,59 @@ describe('the wall floor as a room grid', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     expect(css).not.toMatch(/transition:[^;]*background/);
   });
+
+  test('the floor fills its panel in balanced columns, so no card is cut off', () => {
+    // The floor used to be handed a fixed 936x612 box inside an 884 px panel, in a row grid that
+    // stretched every card to the tallest in its row: the lowest row spilled out of both floors.
+    const css = source('client/src/wall/map/wall-map-floor.css');
+    expect(css).toMatch(/\.wmf-grid\s*\{[^}]*display:\s*flex/);
+    expect(css).toMatch(/\.wmf-col\s*\{[^}]*flex-direction:\s*column/);
+    expect(css).toMatch(/\.wmf\s*\{[^}]*flex:\s*1/);
+    const markup = renderToStaticMarkup(WallMapFloor(floorProps()));
+    expect(markup).not.toContain('style="width:');
+    expect(markup).not.toContain('style="height:');
+  });
+
+  test('the tallest room seeds a column and the short rooms fill in under it', () => {
+    const items = [100, 80, 60, 40, 20].map((h, index) => ({ id: String(index), h }));
+    const columns = wallMapColumns(items, 2, (item) => item.h);
+    expect(columns.length).toBe(2);
+    expect(columns.flat().map((item) => item.id).sort()).toEqual(['0', '1', '2', '3', '4']);
+    // Each column keeps the house's own room order.
+    for (const column of columns) {
+      expect(column.map((item) => Number(item.id))).toEqual(column.map((item) => Number(item.id)).sort((a, b) => a - b));
+    }
+    const totals = columns.map((column) => column.reduce((sum, item) => sum + item.h, 0));
+    expect(Math.max(...totals)).toBeLessThanOrEqual(160);
+  });
+});
+
+describe('the columns are packed once, for the house rather than its weather', () => {
+  test('a device turning on, or a motion chip arriving, leaves the roster as it was', () => {
+    const base = wallMapRoster(state);
+    const chipped = {
+      ...state,
+      floors: state.floors.map((floor) => ({ ...floor, rooms: floor.rooms.map((room) => ({ ...room, motionRecent: true })) })),
+    };
+    expect(wallMapRoster(chipped)).toBe(base);
+    const quiet = { ...state, devices: state.devices.map((item) => ({ ...item, state: 'off' })) };
+    expect(wallMapRoster(quiet)).toBe(base);
+  });
+
+  test('a new device, a renamed one, a removed room or a room gaining a temperature is a new roster', () => {
+    const base = wallMapRoster(state);
+    const extra = device({ entity_id: 'light.new', kind: 'light', display_name: 'New light' });
+    expect(wallMapRoster({ ...state, devices: [...state.devices, extra] })).not.toBe(base);
+    const renamed = state.devices.map((item) => (item.entity_id === 'light.kitchen' ? { ...item, display_name: 'Kitchen lamp' } : item));
+    expect(wallMapRoster({ ...state, devices: renamed })).not.toBe(base);
+    const [ground, upstairs] = state.floors;
+    expect(wallMapRoster({ ...state, floors: [{ ...ground!, rooms: ground!.rooms.slice(1) }, upstairs!] })).not.toBe(base);
+    const warmed = {
+      ...state,
+      floors: [{ ...ground!, rooms: ground!.rooms.map((room) => (room.id === 'study' ? { ...room, temp: 20 } : room)) }, upstairs!],
+    };
+    expect(wallMapRoster(warmed)).not.toBe(base);
+  });
 });
 
 describe('the wall shell', () => {
@@ -245,5 +297,15 @@ describe('the wall shell', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     expect(css).not.toMatch(/transition:[^;]*background/);
     expect(css).not.toContain('parchment');
+  });
+
+  test('the open card is drawn as a wall card: a surface, padding and 64 px buttons', () => {
+    // The music, camera and remote cards were left on an unstyled sheet: bare text, a photo at
+    // full size in a scrolling box, and a Close that ran past the sheet's bottom edge.
+    const css = source('client/src/wall/map/wall-map.css');
+    expect(css).toMatch(/\.wall-map-card\s*\{[^}]*padding:\s*20px/);
+    expect(css).toMatch(/\.wall-map-card\s*\{[^}]*background:\s*var\(--surface\)/);
+    expect(css).toMatch(/\.wall-map-card-action,\s*\n?\.wall-map-card-close\s*\{[^}]*min-height:\s*64px/);
+    expect(css).toMatch(/\.wall-map-card-shot img\s*\{[^}]*max-height:\s*300px/);
   });
 });

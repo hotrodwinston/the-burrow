@@ -45,7 +45,7 @@ export type HomeItem = {
   /** One more sentence the Up next card may carry. */
   note?: string;
   letter?: boolean;
-  /** Still opens its page from the Done today fold (the new Remembrall's line, ISC-18). */
+  /** Still opens its page from the Done today fold (Memory's line, ISC-18). */
   opens?: boolean;
 };
 
@@ -134,7 +134,7 @@ function breadLine(widget: DevotionsWidget | undefined, bread: DevotionToday | n
 }
 
 function lettersLine(widget: OwleryWidget | undefined): Line {
-  // Reading is private: the Owlery never says a letter was opened, so a letter
+  // Reading is private: Mail never says a letter was opened, so a letter
   // is never "done" here — it simply stops waiting.
   if (!widget || widget.sealed <= 0) return {};
   const one = widget.sealed === 1;
@@ -143,8 +143,8 @@ function lettersLine(widget: OwleryWidget | undefined): Line {
       key: 'letters',
       icon: 'letter',
       title: one ? 'A letter is waiting for you' : `${widget.sealed} letters are waiting for you`,
-      meta: 'in the Owlery',
-      href: '/owlery',
+      meta: 'in Mail',
+      href: '/mail',
       slot: 'any',
       cta: one ? 'Open your letter' : 'Open your letters',
       letter: true,
@@ -163,7 +163,7 @@ function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undef
   if (widget.mode === 'anki') return { pending: {
     key: 'verses', icon: 'orb', title: 'Your verses in Anki',
     meta: widget.due === null ? ('state' in widget.status && widget.status.state === 'switching' ? 'Moving to Anki' : 'Anki is not connected') : `${widget.due} waiting in Anki`,
-    href: '/remembrall', slot: 'any', cta: 'Open the Remembrall',
+    href: '/memory', slot: 'any', cta: 'Open Memory',
   } };
   // A recitation keeps its own minutes, so it can have parts waiting after the
   // shared day is spent and the global count reads zero (Review.ts, 2026-11-12).
@@ -180,7 +180,7 @@ function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undef
         icon: 'orb',
         title: 'Your verses',
         meta: decks.length > 0 ? `${waiting} waiting · ${joinWords(decks)}` : `${waiting} waiting`,
-        href: choose ? '/remembrall' : '/review',
+        href: choose ? '/memory' : '/review',
         slot: 'any',
         cta: choose ? 'Choose what to study' : 'Begin',
       },
@@ -194,7 +194,7 @@ function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undef
       icon: 'orb',
       title: 'Your verses',
       meta: `${widget.studied_today.reviews} reviewed`,
-      href: '/remembrall',
+      href: '/memory',
       slot: 'any',
       cta: 'Begin',
     },
@@ -202,7 +202,7 @@ function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undef
 }
 
 /**
- * The new Remembrall's line (tracked issue ISC-18): the sum of her deck list numbers, New, Learn and
+ * Memory's line (tracked issue ISC-18): the sum of her deck list numbers, New, Learn and
  * Due over every deck she studies, and the deck list's door. With nothing waiting it folds into
  * Done today; with no deck it says nothing.
  */
@@ -211,11 +211,11 @@ function studyLine(widget: StudyWidget): Line {
   const line: HomeItem = {
     key: 'verses',
     icon: 'orb',
-    title: 'Remembrall',
+    title: 'Memory',
     meta: `${widget.waiting} waiting`,
     href: widget.href,
     slot: 'any',
-    cta: 'Open the Remembrall',
+    cta: 'Open Memory',
     opens: true,
   };
   return widget.waiting > 0 ? { pending: line } : { done: line };

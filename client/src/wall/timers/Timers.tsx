@@ -20,6 +20,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { TimerBell } from './bell.tsx';
 import type { FeedBridge } from './bridge.ts';
 import { createWallTimers, type WallTimers } from './controller.ts';
 import {
@@ -77,10 +78,12 @@ interface TimersActions {
   startLocal: (ask: { seconds: number; name: string | null }) => void;
   /** The timers' state this instant, before React has drawn it. */
   current: () => TimersState;
+  /** A voice assistant answers on this wall, so it rings and takes the Stop; otherwise the wall does both. */
+  voice: () => boolean;
 }
 
 const QUIET = initialTimersState(0);
-const NO_ACTIONS: TimersActions = { openList: () => {}, closeList: () => {}, page: () => {}, touchList: () => {}, stop: () => {}, dismiss: () => {}, cancel: () => {}, leaveHome: () => {}, startLocal: () => {}, current: () => QUIET };
+const NO_ACTIONS: TimersActions = { openList: () => {}, closeList: () => {}, page: () => {}, touchList: () => {}, stop: () => {}, dismiss: () => {}, cancel: () => {}, leaveHome: () => {}, startLocal: () => {}, current: () => QUIET, voice: () => true };
 
 // Two contexts: the state changes every second while a timer runs, and only
 // the pills and the layer should draw again for it; the actions never change.
@@ -108,6 +111,7 @@ export function TimersProvider({ bridge, children }: { bridge: FeedBridge; child
         setState(next);
       },
       send: (command) => bridge.send(command),
+      voice: () => bridge.voice(),
     });
     ref.current = timers;
     const off = bridge.listen(timers.frame);
@@ -146,11 +150,16 @@ export function TimersProvider({ bridge, children }: { bridge: FeedBridge; child
       );
     },
     current: () => stateRef.current,
-  }), []);
+    voice: () => bridge.voice(),
+  }), [bridge]);
 
   return (
     <TimersActionsContext.Provider value={actions}>
-      <TimersShow state={state}>{children}</TimersShow>
+      <TimersShow state={state}>
+        {/* The wall's own bell: silent whenever a voice assistant is there to sound the alarm. */}
+        <TimerBell ringing={state.ringing !== null} voice={bridge.voice()} />
+        {children}
+      </TimersShow>
     </TimersActionsContext.Provider>
   );
 }
@@ -328,6 +337,7 @@ export function TimersLayer({ home }: { home: boolean }) {
     <TimersLayerView
       state={state}
       home={home}
+      voice={actions.voice()}
       onStop={actions.stop}
       onCloseList={actions.closeList}
       onPage={actions.page}
@@ -342,6 +352,8 @@ export interface TimersLayerViewProps {
   state: TimersState;
   /** The home board is showing: the list opens only over it (its pills live in the home board's header). */
   home: boolean;
+  /** A voice assistant answers here, so the done card may speak of saying “Stop”. */
+  voice?: boolean;
   onStop: () => void;
   onCloseList: () => void;
   onPage: (delta: 1 | -1) => void;
@@ -357,12 +369,12 @@ export interface TimersLayerViewProps {
  * card is the last thing drawn and sits above every layer of the stage,
  * Pat's included (ISC-125).
  */
-export function TimersLayerView({ state, home, onStop, onCloseList, onPage, onTouchList, onCancel, cancellingId }: TimersLayerViewProps) {
+export function TimersLayerView({ state, home, voice = true, onStop, onCloseList, onPage, onTouchList, onCancel, cancellingId }: TimersLayerViewProps) {
   return (
     <div className="wall-timers" data-timers="layer">
       {home && state.list.open && !state.ringing ? listView(state, onCloseList, onPage, onTouchList, onCancel, cancellingId) : null}
       {state.pop && !state.ringing ? popView(state) : null}
-      {state.ringing ? doneView(state, onStop) : null}
+      {state.ringing ? doneView(state, onStop, voice) : null}
     </div>
   );
 }
@@ -448,7 +460,7 @@ function ListName({ label }: { label: string }) {
 }
 
 /** A timer is done: the whole screen until someone stops it, or the alarm rings out (ISC-120, ISC-121, ISC-123). */
-function doneView(state: TimersState, onStop: () => void): ReactNode {
+function doneView(state: TimersState, onStop: () => void, voice: boolean): ReactNode {
   const words = ringWords(state.ringing!);
   return (
     <div className="wall-timer-done" data-timers="done" role="alertdialog" aria-modal="true" aria-label={`${words.name} ${words.is}`}>
@@ -461,7 +473,7 @@ function doneView(state: TimersState, onStop: () => void): ReactNode {
         <button type="button" className="wall-timer-stop" data-timers="stop" onClick={onStop}>STOP</button>
         {state.ringing!.stopOwed
           ? <p className="wall-timer-done-say" data-timers="stop-owed" role="status">Stopping as soon as Pat’s speaker answers. You can also say “Stop”.</p>
-          : <p className="wall-timer-done-say">or say “Stop”</p>}
+          : voice ? <p className="wall-timer-done-say">or say “Stop”</p> : null}
       </div>
     </div>
   );

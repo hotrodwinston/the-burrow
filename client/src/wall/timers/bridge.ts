@@ -17,17 +17,30 @@ export interface FeedBridge {
   listen: (fn: (raw: unknown) => void) => () => void;
   /** Send a command on the feed: true when it went out, false with no feed or no open link. */
   send: (command: string) => boolean;
+  /**
+   * A voice assistant has answered on this page since it loaded: its feed opened, so it is the one that rings a
+   * timer and takes a Stop. False on a wall with no satellite (no `?voice=1`, or a service that never came up),
+   * where the wall itself has to ring and stop.
+   */
+  voice: () => boolean;
+  /** Pat's side calls this the moment its feed opens. */
+  feedOpened: () => void;
 }
 
 export function createFeedBridge(): FeedBridge {
   const listeners = new Set<(raw: unknown) => void>();
   let sender: ((command: string) => boolean) | null = null;
+  let voiced = false;
   return {
     frame: (raw) => {
       for (const fn of listeners) fn(raw);
     },
     attach: (send) => {
       sender = send;
+    },
+    voice: () => voiced,
+    feedOpened: () => {
+      voiced = true;
     },
     listen: (fn) => {
       listeners.add(fn);

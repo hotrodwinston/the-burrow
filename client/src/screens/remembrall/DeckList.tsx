@@ -39,10 +39,10 @@ export function DeckListView(p: DeckListViewProps) {
   const [deckWord, ...numberWords] = list.columns;
   const numberKeys = ['new', 'learn', 'due'] as const;
   return (
-    <section className="ak-decks-screen" aria-label="Remembrall">
-      <h1 className="pvisually-hidden">Remembrall</h1>
+    <section className="ak-decks-screen" aria-label="Memory">
+      <h1 className="pvisually-hidden">Memory</h1>
       {top.length > 0 && (
-        <nav className="ak-topbar" aria-label="Remembrall">
+        <nav className="ak-topbar" aria-label="Memory">
           {top.map((a: StudyListAction) => {
             const to = TOP_ROUTES[a.id]!(user);
             return (
@@ -180,7 +180,7 @@ export function DeckList({ go, user = null }: { go: (to: string) => void; user?:
 
   if (!list) {
     return (
-      <section className="ak-decks-screen" aria-label="Remembrall">
+      <section className="ak-decks-screen" aria-label="Memory">
         {failed ? (
           <p className="ak-failed" role="alert">
             The decks did not load.{' '}

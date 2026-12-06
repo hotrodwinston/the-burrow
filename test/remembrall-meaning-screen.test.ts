@@ -98,7 +98,7 @@ describe('ISC-65 · adding a verse produces two to four drafted meaning question
     const s = await addVerse(h);
     expect(textOf(s.html())).toContain('Meaning: 3 questions are drafted for Romans 15:13. They wait for a parent to approve, and are not in this pile.');
     expect(controlsOf(s.html())).toContain('a:Waiting for a parent');
-    expect(s.html()).toContain('href="/remembrall/decks/family-verses/waiting"');
+    expect(s.html()).toContain('href="/memory/decks/family-verses/waiting"');
 
     const w = await waiting(h, SAM);
     expect(w.props().drafts.length).toBe(3);

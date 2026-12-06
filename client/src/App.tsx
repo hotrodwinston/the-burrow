@@ -77,7 +77,7 @@ export { MOBILE_PINNED_HREFS };
 
 export function remembrallUsesAnki(path: string, me: Pick<Person, 'anki' | 'role' | 'remembrall'>): boolean {
   if (switchedRemembrall(me)) return false;
-  return me.role !== 'guest' && me.anki !== undefined && (path === '/review' || path === '/remembrall' || path.startsWith('/remembrall/') || path.startsWith('/decks/'));
+  return me.role !== 'guest' && me.anki !== undefined && (path === '/review' || path === '/memory' || path.startsWith('/memory/') || path.startsWith('/decks/'));
 }
 
 export function perchChannelsToMark(_data: PerchState | null): PerchChannel[] {
@@ -88,9 +88,9 @@ export function navHrefIsActive(href: string, path: string): boolean {
   return (
     href === path ||
     (href === '/family' && path.startsWith('/family/')) ||
-    (href === '/remembrall' &&
+    (href === '/memory' &&
       (path.startsWith('/decks/') ||
-        path.startsWith('/remembrall/') ||
+        path.startsWith('/memory/') ||
         path === '/illuminator')) ||
     (['/calendar', '/tasks', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
   );
@@ -201,7 +201,7 @@ export function familyMoreDialogKey(
 export function remembrallRedirect(location: LegacyLocation): string | null {
   const { pathname, search, hash } = location;
   if (pathname !== '/scriptorium' && !pathname.startsWith('/scriptorium/')) return null;
-  return `/remembrall${pathname.slice('/scriptorium'.length)}${search}${hash}`;
+  return `/memory${pathname.slice('/scriptorium'.length)}${search}${hash}`;
 }
 
 function routedPath(): string {
@@ -368,7 +368,7 @@ export function App() {
     const refresh = () => { void loadSession(); };
     refresh();
     window.addEventListener('focus', refresh);
-    const inRemembrall = !switchedRemembrall(me) && (path === '/review' || path === '/remembrall' || path.startsWith('/remembrall/') || path.startsWith('/decks/'));
+    const inRemembrall = !switchedRemembrall(me) && (path === '/review' || path === '/memory' || path.startsWith('/memory/') || path.startsWith('/decks/'));
     const timer = inRemembrall ? setInterval(refresh, 5000) : undefined;
     return () => { sessionReader.invalidate(); clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, [path, me?.id]);
@@ -484,13 +484,13 @@ export function App() {
       <Family me={me} go={go} seenAs={!!impersonating} />
     ) : familySlug ? (
       <Profile me={me} slug={familySlug} go={go} />
-    ) : path === '/owlery' ? (
+    ) : path === '/mail' ? (
       <Owlery me={me} />
     ) : path === '/map' ? (
       <Map />
     ) : path === '/music' && me.role !== 'guest' ? (
       <Music key={me.id} me={me} go={go} />
-    ) : path === '/pensieve' && me.role !== 'guest' ? (
+    ) : path === '/memories' && me.role !== 'guest' ? (
       <Pensieve key={me.id} />
     ) : path === '/tasks/family' && me.role === 'admin' ? (
       <TasksFamily key={me.id} go={go} />
@@ -506,11 +506,11 @@ export function App() {
       <CalendarKeeper />
     ) : path === '/calendar' ? (
       <Calendar me={me} go={go} />
-    ) : path === '/remembrall/stats' ? (
+    ) : path === '/memory/stats' ? (
       <Stats me={me} />
     ) : deckSlug ? (
       <DeckBrowser slug={deckSlug} me={me} go={go} />
-    ) : path === '/remembrall' ? (
+    ) : path === '/memory' ? (
       <Shelf go={go} me={me} />
     ) : path === '/illuminator' && me.role === 'admin' ? (
       <Illuminator go={go} />
@@ -547,7 +547,7 @@ export function App() {
             data={perch}
             open={perchOpen}
             onToggle={togglePerch}
-            onLetters={() => { setPerchOpen(false); go('/owlery'); }}
+            onLetters={() => { setPerchOpen(false); go('/mail'); }}
             className="perch-desk desk-only"
           />
           <div className="side-foot">
@@ -574,7 +574,7 @@ export function App() {
         data={perch}
         open={perchOpen}
         onToggle={togglePerch}
-        onLetters={() => { setPerchOpen(false); go('/owlery'); }}
+        onLetters={() => { setPerchOpen(false); go('/mail'); }}
         className="perch-touch touch-only"
       />
 
@@ -829,8 +829,8 @@ function PerchBell({
           {letters > 0 ? (
             <button className="perch-line perch-letter-line" type="button" onClick={onLetters}>
               {letters === 1
-                ? '1 letter waits in the Owlery'
-                : `${letters} letters wait in the Owlery`}
+                ? '1 letter waits in Mail'
+                : `${letters} letters wait in Mail`}
             </button>
           ) : (
             <p className="perch-line">Nothing waits. All is well.</p>

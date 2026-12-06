@@ -160,12 +160,12 @@ test('ISC-377: Owlery masks retained guest audiences and carriers, preserving re
     .toEqual({ sender: alex, audience: guest.id });
 });
 
-test('ISC-377: Owlery recipient captions use Someone and missing carriers use an owl', () => {
+test('ISC-377: Mail recipient captions use Someone and missing carriers use a messenger', () => {
   const roster = new Map([['fixture-alex', { name: 'Alex' }]]);
   expect(owleryClient.owleryAudienceName('', roster)).toBe('Someone');
   expect(owleryClient.owleryAudienceName('everyone', roster)).toBe('everyone');
   expect(owleryClient.owleryAudienceName('fixture-alex', roster)).toBe('Alex');
-  expect(owleryClient.owleryCarrierName(null)).toBe('an owl');
+  expect(owleryClient.owleryCarrierName(null)).toBe('a messenger');
   expect(owleryClient.owleryCarrierName('Fixture owl')).toBe('Fixture owl');
 });
 

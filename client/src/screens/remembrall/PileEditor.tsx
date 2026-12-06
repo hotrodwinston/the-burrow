@@ -769,7 +769,7 @@ export function VerseAdder({ deck, parent, go }: { deck: StudyDeckRef; parent: b
 
 // ── the route ─────────────────────────────────────────────────────────────────
 
-/** /remembrall/decks/:slug/add — Add a verse for a verses deck, Anki's Add for any other deck. */
+/** /memory/decks/:slug/add — Add a verse for a verses deck, Anki's Add for any other deck. */
 export function PileEditor({ slug, go }: { slug: string; go: (to: string) => void }) {
   const [browse, setBrowse] = useState<BrowseWithTypes | null>(() => (kept(() => api.studyBrowse()) as BrowseWithTypes | undefined) ?? null);
   const [failed, setFailed] = useState(false);

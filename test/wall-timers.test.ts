@@ -144,6 +144,8 @@ function rig(start?: number): Rig {
     connect: (replay) => {
       const s = r.socket();
       s.onopen?.({});
+      // PatProvider tells the bridge the feed opened, so the timers leave ringing and stopping to the Pi.
+      bridge.feedOpened();
       s.event('snapshot', { muted: false, volume: 0.6, ha_connected: true, last_stt_text: null, last_tts_text: null });
       if (replay) s.event(replay.event, replay.data);
       clock.advance(PAT_TIMING.connectSettleMs);
@@ -173,10 +175,12 @@ function layerTree(
   home = true,
   on: Partial<Record<'stop' | 'close' | 'page' | 'touch' | 'cancel', (arg?: unknown) => void>> = {},
   cancellingId?: string | null,
+  voice?: boolean,
 ): ReactElement {
   return TimersLayerView({
     state,
     home,
+    voice,
     onStop: on.stop ?? noop,
     onCloseList: on.close ?? noop,
     onPage: (delta) => (on.page ?? noop)(delta), onTouchList: () => (on.touch ?? noop)(),
@@ -647,6 +651,35 @@ describe('ISC-120 to ISC-123, ISC-150: a timer is done', () => {
     expect(layer(r.timers.state())).not.toContain('data-timers="done"');
     // Gone by unmounting, so no fade can hold it past 500 ms.
     expect(rule('.wall-timer-done')).not.toMatch(/transition/);
+  });
+
+  test('no voice assistant: the wall rings the timer itself, and STOP stops it here with no speaker to wait for', () => {
+    const clock = new FakeClock();
+    const asked: string[] = [];
+    const timers = createWallTimers({
+      now: clock.now,
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+      onChange: () => {},
+      // No feed to carry it: the tap is tried on nothing, and the wall stops the alarm itself.
+      send: (command) => {
+        asked.push(command);
+        return false;
+      },
+      voice: () => false,
+    });
+    timers.frame(JSON.stringify({ event: 'timer_ticking', data: { id: 'local_1', name: 'pasta', total_seconds: 60, seconds_left: 60 } }));
+    clock.advance(60_000 + TIMER_TIMING.ringGraceMs);
+    expect(timers.state().ringing?.timers.map((t) => t.id)).toEqual(['local_1']);
+    // The card does not offer a voice that is not there.
+    const html = renderToStaticMarkup(layerTree(timers.state(), true, {}, null, false));
+    expect(html).toContain('data-timers="done"');
+    expect(html).not.toContain('or say “Stop”');
+    // One tap ends it, and no speaker is asked to stop an alarm it never rang.
+    timers.stop();
+    expect(timers.state().ringing).toBeNull();
+    expect(timers.state().missed).toBeNull();
+    expect(asked).toEqual(['stop_timer_ringing']);
   });
 
   test('stop offline: Stop tapped while the feed is down keeps the card up, says the stop is on its way, and sends it as soon as the link is back', () => {
@@ -1219,6 +1252,10 @@ describe('ISC-95 for timers: a timer\'s name is something a person said', () => 
     // A bridge with no feed behind it sends nothing and never throws.
     const bridge = createFeedBridge();
     expect(bridge.send('stop_timer_ringing')).toBe(false);
+    // Until a voice assistant's feed has opened, it is the wall that rings and stops a timer.
+    expect(bridge.voice()).toBe(false);
+    bridge.feedOpened();
+    expect(bridge.voice()).toBe(true);
     bridge.frame('{"event":"timer_ticking"}');
   });
 });

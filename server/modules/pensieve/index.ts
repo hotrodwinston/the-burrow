@@ -39,14 +39,14 @@ import {
 import { demoFacePath, demoImageResponse, demoPhotoPath, isPensieveDemo } from '../../demo/index.ts';
 
 /**
- * Pensieve is for the family (C2). The router already refuses a guest, who
+ * Memories is for the family (C2). The router already refuses a guest, who
  * can never hold `pensieve:read`; this is the same answer inside the handler,
  * for a person or for the agent bound to one, read live on every request.
  */
 function familyViewer(ctx: Ctx): string {
   const id = ctx.actor.kind === 'user' ? ctx.actor.user.id : ctx.actor.kind === 'agent' ? ctx.actor.user_id : null;
   const person = id ? getUser(ctx.db, id) : null;
-  if (!person || person.disabled_at || person.role === 'guest') throw forbidden('Pensieve is for the family.');
+  if (!person || person.disabled_at || person.role === 'guest') throw forbidden('Memories is for the family.');
   return person.id;
 }
 
@@ -90,7 +90,7 @@ async function wallPhotosApi({ db, req, ip, method, subPath }: PanelApiCtx): Pro
  * (`faces.ts`), the front page's settings (`front.ts`) and the moving half of
  * a Live Photo (`motion.ts`) are lane stubs, each off until its lane sets
  * `READY` (`server/lib/lane-seams.ts`). Off, they add no migration, route,
- * panel field, wall route or export file, and Pensieve answers as before.
+ * panel field, wall route or export file, and Memories answers as before.
  */
 function exportPensieve(db: DB, text?: TextNormalization): ExportFile[] {
   return [
@@ -114,8 +114,8 @@ function restorePensieve(db: DB, files: readonly ExportFile[], people: RestorePe
 
 export const pensieve: BurrowModule = {
   id: 'pensieve',
-  title: 'Pensieve',
-  nav: { label: 'Pensieve', glyph: '🌀', href: '/pensieve', order: 77 },
+  title: 'Memories',
+  nav: { label: 'Memories', glyph: '🌀', href: '/memories', order: 77 },
   migrations: [
     { name: 'pensieve/001_schema.sql', sql: readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8') },
     ...laneList(faces, faces.MIGRATIONS),

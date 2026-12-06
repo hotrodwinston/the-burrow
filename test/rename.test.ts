@@ -48,12 +48,12 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-describe('The Remembrall rename', () => {
+describe('The Memory rename', () => {
   test('reader-facing module metadata changes while machine identity stays frozen', () => {
-    expect(scriptorium.title).toBe('The Remembrall');
+    expect(scriptorium.title).toBe('Memory');
     expect(scriptorium.nav).toMatchObject({
-      label: 'Remembrall',
-      href: '/remembrall',
+      label: 'Memory',
+      href: '/memory',
     });
     expect(scriptorium.id).toBe('scriptorium');
     expect(scriptorium.migrations.map((migration) => migration.name)).toEqual(
@@ -174,12 +174,12 @@ describe('The Remembrall rename', () => {
 
     const redirect = app.remembrallRedirect;
     expect(redirect?.({ pathname: '/scriptorium', search: '', hash: '' })).toBe(
-      '/remembrall',
+      '/memory',
     );
     expect(redirect?.({ pathname: '/scriptorium/stats', search: '?user=nora', hash: '#week' }))
-      .toBe('/remembrall/stats?user=nora#week');
+      .toBe('/memory/stats?user=nora#week');
     expect(redirect?.({ pathname: '/scriptorium/decks/family', search: '?q=hope', hash: '' }))
-      .toBe('/remembrall/decks/family?q=hope');
+      .toBe('/memory/decks/family?q=hope');
     expect(redirect?.({ pathname: '/scriptoriumish', search: '?q=hope', hash: '#no' })).toBeNull();
   });
 });

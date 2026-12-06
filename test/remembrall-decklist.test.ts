@@ -151,8 +151,8 @@ describe('ISC-16 · Anki\'s deck-list actions (the screen, P8a)', () => {
     const at = (s: string) => html.indexOf(s);
     expect(at('<nav class="ak-topbar"')).toBeLessThan(at('<table class="ak-decks">'));
     expect(at('</table>')).toBeLessThan(at('<div class="ak-actions">'));
-    expect(html).toContain('href="/remembrall/browse"');
-    expect(html).toContain('href="/remembrall/stats"');
+    expect(html).toContain('href="/memory/browse"');
+    expect(html).toContain('href="/memory/stats"');
     // No Import File (milestone 2), no Get Shared, no Anki door.
     expect(html).not.toMatch(/Import|Get Shared|Anki/);
 
@@ -162,7 +162,7 @@ describe('ISC-16 · Anki\'s deck-list actions (the screen, P8a)', () => {
 
     // A person who studies no deck: the one line with its Browse link, the top bar and Create Deck.
     const none = list((await h.call(NORA, 'GET', '/study/decks')).body);
-    expect(textOf(none)).toBe('Remembrall Browse Stats No decks yet. Browse to start one. Create Deck');
+    expect(textOf(none)).toBe('Memory Browse Stats No decks yet. Browse to start one. Create Deck');
     expect(controlsOf(none)).toEqual(['a:Browse', 'a:Stats', 'a:Browse', 'button:Create Deck']);
 
     // Create Deck opens Anki's one question, the new deck's name, beneath the list.
@@ -181,7 +181,7 @@ describe('ISC-16 · Anki\'s deck-list actions (the screen, P8a)', () => {
       h.signIn(ALEX);
       const top = list((await h.call(ALEX, 'GET', '/study/decks')).body, went);
       const hrefs = [...top.matchAll(/<a class="ak-link" href="([^"]+)"[^>]*data-action="([a-z]+)"/g)].map((m) => [m[2], m[1]]);
-      expect(hrefs).toEqual([['browse', '/remembrall/browse'], ['stats', '/remembrall/stats']]);
+      expect(hrefs).toEqual([['browse', '/memory/browse'], ['stats', '/memory/stats']]);
       /** The screen the router puts at that address, mounted with its real state. */
       const open = async (path: string) => {
         const el = RemembrallRouter({ me: alex, path, go: (to: string) => went.push(to) }) as ReactElement<any>;
@@ -190,13 +190,13 @@ describe('ISC-16 · Anki\'s deck-list actions (the screen, P8a)', () => {
         return textOf(s.html());
       };
       // Browse: every deck in the house, each with its start or stop control.
-      const browse = await open('/remembrall/browse');
+      const browse = await open('/memory/browse');
       expect(browse).not.toContain('not built yet');
       expect(browse).toContain('Catechism');
       expect(browse).toContain('Family Verses');
       expect(browse).toContain('Stop studying');
       // Stats: the parents' page, with the girl who studies.
-      const stats = await open('/remembrall/stats');
+      const stats = await open('/memory/stats');
       expect(stats).not.toContain('not built yet');
       expect(stats).toContain('Stats');
       expect(stats).toContain('Maya');
@@ -210,8 +210,8 @@ describe('ISC-16 · Anki\'s deck-list actions (the screen, P8a)', () => {
     const { body } = await h.call(MAYA, 'GET', '/study/decks');
     const went: string[] = [];
     const html = list(body, went);
-    expect(textOf(html)).toBe('Remembrall Browse Stats Deck New Learn Due Catechism New 5 Learn 1 Due 2 Family Verses New 5 Learn 1 Due 2 Create Deck');
-    for (const d of body.decks) expect(html).toContain(`<a class="ak-deck-name" href="/remembrall/study/${d.slug}">${d.name}</a>`);
+    expect(textOf(html)).toBe('Memory Browse Stats Deck New Learn Due Catechism New 5 Learn 1 Due 2 Family Verses New 5 Learn 1 Due 2 Create Deck');
+    for (const d of body.decks) expect(html).toContain(`<a class="ak-deck-name" href="/memory/study/${d.slug}">${d.name}</a>`);
   });
 });
 

@@ -421,10 +421,10 @@ describe('the Perch client contract', () => {
     expect(app.indexOf("if (path === '/review')")).toBeLessThan(app.indexOf('<PerchBell'));
     expect(app).toContain('window.setInterval(refresh, 120_000)');
     expect(app.match(/window\.setInterval/g)).toHaveLength(1);
-    expect(app).toContain("go('/owlery')");
+    expect(app).toContain("go('/mail')");
     expect(app).toContain('const waiting = letters > 0;');
-    expect(app).toContain('1 letter waits in the Owlery');
-    expect(app).toContain('${letters} letters wait in the Owlery');
+    expect(app).toContain('1 letter waits in Mail');
+    expect(app).toContain('${letters} letters wait in Mail');
     expect(app).toContain('Nothing waits. All is well.');
 
     expect(api).toContain("call<Perch>('/api/perch')");

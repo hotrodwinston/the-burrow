@@ -228,7 +228,7 @@ export function authorizeUnknownDeviceCommand(
   }
   if (suppliedToken) boundLease(state, identity.personId, identity.clientId, identity.controlToken);
   if (state.byToken.size > 0) {
-    throw conflict('A device is in use. Wait for its controls to close before casting that spell.');
+    throw conflict('A device is in use. Wait for its controls to close before running that quick action.');
   }
 }
 

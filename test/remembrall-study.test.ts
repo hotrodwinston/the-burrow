@@ -339,7 +339,7 @@ describe('the study screen (client half)', () => {
     s = await h.study(fv.slug, (to) => went.push(to));
     expect(controlsOf(s.html())).toEqual(['button:Show Answer', 'button:Undo', 'button:Edit', 'button:More']);
     s.view().props.onEdit();
-    expect(went).toEqual([`/remembrall/notes/${encodeURIComponent(s.view().props.view.card.note_id)}/edit?deck=${fv.slug}`]);
+    expect(went).toEqual([`/memory/notes/${encodeURIComponent(s.view().props.view.card.note_id)}/edit?deck=${fv.slug}`]);
   });
 
   test('no text input or draggable word is on the study screen', async () => {

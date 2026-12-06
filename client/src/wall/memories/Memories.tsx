@@ -2,7 +2,7 @@
  * The wall's memories viewer (run ISA burrow-wall-memories; approved look:
  * design/wall-memories-mockup.html, Alex 2026-11-22: "Yes, build it").
  *
- * A tap on any Pensieve photo on the wall opens this over the stage: the
+ * A tap on any Memories photo on the wall opens this over the stage: the
  * photo whole in its cream frame, the gallery label beside it (the year, how
  * long ago, who and where), the years of this day down the left and the year's
  * photos as thumbnails. Arrows, a sideways swipe, a thumbnail, a year or the
@@ -76,7 +76,7 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
       <div className="wall-view-name">
         <div>
           <h1>ON THIS DAY</h1>
-          <p>{date ? `${date} · from the Pensieve` : 'from the Pensieve'}</p>
+          <p>{date ? `${date} · from Memories` : 'from Memories'}</p>
         </div>
       </div>
       {current ? (
@@ -210,7 +210,7 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
       </div>
 
       <aside className="wall-card wall-mem-side" aria-label="About this photo">
-        <p className="wall-label">The Pensieve</p>
+        <p className="wall-label">Memories</p>
         <p className="wall-mem-yr">{current.year}</p>
         <p className="wall-mem-ago">{current.ago}</p>
         {who ? <p className="wall-mem-who" data-mem-who="" style={{ WebkitLineClamp: nameLines }}>{who}</p> : null}
@@ -231,7 +231,7 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
           </button>
         ) : more > 0 ? (
           <p className="wall-mem-more" data-mem-more={more}>
-            {more === 1 ? '1 more photo from this day is' : `${more} more photos from this day are`} on the Pensieve page.
+            {more === 1 ? '1 more photo from this day is' : `${more} more photos from this day are`} on the Memories page.
           </p>
         ) : null}
         <div className="wall-mem-thumbs">

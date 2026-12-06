@@ -1,5 +1,5 @@
 // ISC-18 (P9): the Today page's Remembrall line shows the sum of the person's deck list
-// numbers and opens /remembrall. Read through the real app, laid out by the real Home pieces.
+// numbers and opens /memory. Read through the real app, laid out by the real Home pieces.
 import { afterEach, describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -23,7 +23,7 @@ async function both(h: ReturnType<typeof taskHouse>, who: string) {
   return { widget: home.scriptorium, decks, sum, plan };
 }
 
-describe('ISC-18 · the Today line shows the sum of her deck list numbers and opens /remembrall', () => {
+describe('ISC-18 · the Today line shows the sum of her deck list numbers and opens /memory', () => {
   test('Today line number and link equal the deck list sum and its door, after every answer', async () => {
     const h = taskHouse();
     const verses = h.deck('Family Verses', ['Maya', 'Alex'], 3);
@@ -34,12 +34,12 @@ describe('ISC-18 · the Today line shows the sum of her deck list numbers and op
       // Audit the audit: two decks, and a number the line could get wrong.
       expect(decks).toHaveLength(2);
       expect(sum).toBeGreaterThan(0);
-      expect(widget).toEqual({ mode: 'study', decks: 2, waiting: sum, href: '/remembrall' });
+      expect(widget).toEqual({ mode: 'study', decks: 2, waiting: sum, href: '/memory' });
       const line = [plan.next, ...plan.today].find((item) => item?.key === 'verses')!;
-      expect(line).toMatchObject({ title: 'Remembrall', meta: `${sum} waiting`, href: '/remembrall' });
+      expect(line).toMatchObject({ title: 'Memory', meta: `${sum} waiting`, href: '/memory' });
       const html = renderToStaticMarkup(createElement(HomeUpNext, { plan, go: NOOP }));
       expect(html).toContain(`${sum} waiting`);
-      expect(html).toContain('data-href="/remembrall"');
+      expect(html).toContain('data-href="/memory"');
       seen += 1;
       // One answer moves a card out of New (into Learn or out of the day); the line follows the deck list.
       grade(h.db, userId('Maya'), verses.cards[i % 3]!, i % 2 ? 3 : 4, h.now());
@@ -47,7 +47,7 @@ describe('ISC-18 · the Today line shows the sum of her deck list numbers and op
     expect(seen).toBe(4);
     // Alex studies Family Verses only: his line is his own deck list's sum.
     const alex = await both(h, 'Alex');
-    expect(alex.widget).toEqual({ mode: 'study', decks: 1, waiting: alex.sum, href: '/remembrall' });
+    expect(alex.widget).toEqual({ mode: 'study', decks: 1, waiting: alex.sum, href: '/memory' });
   });
 
   test('with nothing waiting the line folds into Done today, still with its number and its door', async () => {
@@ -57,8 +57,8 @@ describe('ISC-18 · the Today line shows the sum of her deck list numbers and op
     const { sum, plan } = await both(h, 'Maya');
     expect(sum).toBe(0);
     expect(plan.next).toBeNull();
-    expect(plan.done).toEqual([expect.objectContaining({ key: 'verses', meta: '0 waiting', href: '/remembrall' })]);
-    expect(renderToStaticMarkup(createElement(HomeDoneFold, { plan, go: NOOP }))).toContain('data-href="/remembrall"');
+    expect(plan.done).toEqual([expect.objectContaining({ key: 'verses', meta: '0 waiting', href: '/memory' })]);
+    expect(renderToStaticMarkup(createElement(HomeDoneFold, { plan, go: NOOP }))).toContain('data-href="/memory"');
   });
 
   test('no deck, no line; and before the switch the old Today widget is untouched', async () => {

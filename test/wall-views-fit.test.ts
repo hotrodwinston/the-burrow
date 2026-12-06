@@ -755,7 +755,7 @@ describe('ISC-3 a pane draws nothing that carries words under the readable floor
 
   test('a heading over a picture too tall for the pane: the heading keeps reading size, so the page is not shrunk under it', () => {
     withStyleStub(() => {
-      const { view, inner } = paneOf(700, [{ tag: 'p', cls: 'label', kids: [words(40, 'The Pensieve')] }, { tag: 'img', h: 1200 }]);
+      const { view, inner } = paneOf(700, [{ tag: 'p', cls: 'label', kids: [words(40, 'Memories')] }, { tag: 'img', h: 1200 }]);
       const photo = inner.querySelectorAll('img')[0]!;
       const seen = walkPane(view, inner, [photo]);
       for (const zoom of seen.zooms) expect(zoom).toBeGreaterThanOrEqual(WALL_PANE_MIN_ZOOM);

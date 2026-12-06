@@ -72,7 +72,7 @@ export function TasksListView({today,actions,title='Yours today',phoneTitle,desk
       {next.your_turn?<span className="chip">Your turn</span>:null}
       {next.state==='sent_back'?<p className="tasks-note">↩ Have another look{next.note?`: ${next.note}`:'.'}</p>:null}
       <TaskSteps item={next} actions={actions}/>
-      {ticksItself(next)?<a className="btn tasks-main" href={next.href}>Open the {next.name}</a>:<button className="btn tasks-main" data-saving={savingMark(actions,next)} onClick={event=>actions.onMark(next,undefined,tapPoint(event))}>Done ✓</button>}
+      {ticksItself(next)?<a className="btn tasks-main" href={next.href}>Open {next.name}</a>:<button className="btn tasks-main" data-saving={savingMark(actions,next)} onClick={event=>actions.onMark(next,undefined,tapPoint(event))}>Done ✓</button>}
     </section>:<section className="card tasks-next tasks-all-done"><h2 className="page-title">All done for today.</h2><span aria-hidden="true">✓</span></section>}
     <section className="card"><h2 className="label">Still to do</h2>{todo.length?todo.map(item=><TaskRow key={taskKey(item)} item={item} readAloud={today.read_aloud} actions={actions}/>):<p className="tasks-meta">Nothing else for now.</p>}</section>
     <details className="card tasks-done"><summary className="label">Done today</summary>{done.length?done.map(item=><TaskRow key={taskKey(item)} item={item} readAloud={today.read_aloud} actions={actions}/>):<p className="tasks-meta">Finished tasks will be here.</p>}</details>

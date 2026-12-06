@@ -79,6 +79,8 @@ function pageWantsFeed(): boolean {
 export interface PatFeedShare {
   frame: (raw: unknown) => void;
   attach: (send: ((command: string) => boolean) | null) => void;
+  /** The feed opened: a voice assistant answers here, so the wall leaves ringing and stopping to it. */
+  opened?: () => void;
 }
 
 export function PatProvider({ children, share }: { children: ReactNode; share?: PatFeedShare }) {
@@ -121,6 +123,13 @@ export function PatProvider({ children, share }: { children: ReactNode; share?: 
       feedRef.current = null;
     };
   }, [wanted, share]);
+
+  // The feed opened at some point: a voice assistant is on this wall, so a ringing timer is the Pi's to sound and
+  // stop. Until then (no ?voice=1, or a service that never came up) the wall rings and stops its own timers.
+  const open = state.link === 'open';
+  useEffect(() => {
+    if (open) share?.opened?.();
+  }, [open, share]);
 
   const toggle = useCallback(() => feedRef.current?.tap(), []);
   const current = useCallback(() => stateRef.current, []);

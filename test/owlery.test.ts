@@ -159,9 +159,9 @@ describe('owlery registry and schema', () => {
   test('the registered object has the full contract and filtering it removes its own hooks', () => {
     const registered = MODULES.find((module) => module.id === 'owlery');
     expect(registered).toBe(owlery);
-    expect(registered?.title).toBe('The Owlery');
-    expect(owlery.nav).toEqual({ label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 });
-    expect(navigation().some((entry) => entry.href === '/owlery')).toBe(true);
+    expect(registered?.title).toBe('Mail');
+    expect(owlery.nav).toEqual({ label: 'Mail', glyph: '✉', href: '/mail', order: 40 });
+    expect(navigation().some((entry) => entry.href === '/mail')).toBe(true);
     expect(owlery.migrations.map((migration) => migration.name)).toEqual([
       'owlery/001_schema.sql',
       'owlery/002_objects.sql',
@@ -198,7 +198,7 @@ describe('owlery registry and schema', () => {
 
     const without = MODULES.filter((module) => module.id !== 'owlery');
     const filteredDb = openDb(join(tmp, `${rid('without-owlery')}.sqlite`), allMigrations(without));
-    expect(navigation(without).some((entry) => entry.href === '/owlery')).toBe(false);
+    expect(navigation(without).some((entry) => entry.href === '/mail')).toBe(false);
     expect(allMigrations(without).some((migration) => migration.name.startsWith('owlery/'))).toBe(
       false,
     );
@@ -366,7 +366,7 @@ describe('owlery flight physics and validation', () => {
       name: 'Juniper',
     });
     expect(() => claimOwl(db, nora, 1, 'Another', claimedAt)).toThrow(
-      'already has an owl',
+      'already has a messenger',
     );
     expect(rowCount(db, 'owlery_owls')).toBe(1);
   });
@@ -1566,7 +1566,7 @@ describe('owlery client surface contract', () => {
       'Ready to fly.',
       'Away',
       '— flying your letter to',
-      'An owl is winging its way to you…',
+      'A messenger is winging its way to you…',
       "You'll know whose when it lands.",
       'Sealed letters',
       'Break the seal',
@@ -1580,7 +1580,7 @@ describe('owlery client surface contract', () => {
       'still sealed',
       'Opened ',
       'Sent to everyone',
-      'Choose your owl',
+      'Choose your messenger',
       'And her name?',
       'She will carry every letter you ever send. Choose well.',
       "She's mine ❧",
@@ -1615,12 +1615,12 @@ describe('owlery client surface contract', () => {
     expect(source).toContain('← back');
   });
 
-  test('App wires /owlery and the phase CSS stays isolated under ow- selectors', () => {
+  test('App wires /mail and the phase CSS stays isolated under ow- selectors', () => {
     const app = client('App.tsx');
     const css = client('app.css');
 
     expect(app).toContain("import { Owlery } from './screens/Owlery.tsx'");
-    expect(app).toContain("path === '/owlery'");
+    expect(app).toContain("path === '/mail'");
     expect(app).toContain('<Owlery me={me} />');
 
     for (const selector of [
@@ -1682,7 +1682,7 @@ describe('owlery client surface contract', () => {
       '🎙 Voice',
       '🎙 Your voice rides along ·',
       'Mommy and Daddy can read the post.',
-      'That is the house rule, said out loud — the owls keep everything else to themselves.',
+      'That is the house rule, said out loud — the messengers keep everything else to themselves.',
       'Give it to',
       'takes somewhere between two and ten minutes. She has her ways.',
     ]) {
@@ -1905,10 +1905,10 @@ describe('owlery client surface contract', () => {
 
     expect(panel).toContain('<WallPost key="post" post={blocks.owlery} />,');
     expect(panel).toContain('The post');
-    expect(panel).toContain('An owl is winging its way to {flight.to}…');
+    expect(panel).toContain('A messenger is winging its way to {flight.to}…');
     expect(panel).toContain('post.broadcasts.map');
     expect(panel).toContain('<LayeredLetter');
-    expect(panel).toContain('Sealed letters stay sealed. The wall only ever knows that an owl flew.');
+    expect(panel).toContain('Sealed letters stay sealed. The wall only ever knows that a messenger flew.');
     // Its approved position: one tap from the home board, behind THE DAY; since 2026-11-22 the home board also
     // carries the family's note from this block (run ISA wall-kit F6, mockup beats-1-home).
     expect(contract).toContain("owlery: ['home', 'day'],");

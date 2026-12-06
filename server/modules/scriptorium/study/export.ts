@@ -259,7 +259,7 @@ function deckPage(deck: Row, verses: Row[], notes: (Row & { cards: Row[] })[]): 
   };
   let page =
     `# ${oneLine(deck.name)}\n\n` +
-    `The Remembrall deck as a person reads it. A restore reads the JSON files beside this page, not this page.\n\n`;
+    `The Memory deck as a person reads it. A restore reads the JSON files beside this page, not this page.\n\n`;
   if (deck.kind === 'verses') {
     for (const v of verses) {
       page += `## ${oneLine(v.reference)}${v.status === 'waiting' ? ' (waiting in Add a verse)' : ''}\n\n${oneLine(v.text)}\n\n`;

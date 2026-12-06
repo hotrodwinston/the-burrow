@@ -881,7 +881,7 @@ function spellCastInput(
   const expectedVerb = SPELL_VERB_BY_DOMAIN[domain];
   if (body.verb !== expectedVerb) throw badRequest('that verb does not cast this spell');
   if (!includeAdults && spell.cast_by === 'adults') {
-    throw forbidden('that spell is for grown-ups');
+    throw forbidden('that quick action is for grown-ups');
   }
   const service = expectedVerb.slice(expectedVerb.indexOf('.') + 1);
   return { spell, verb: expectedVerb, domain, service };
@@ -957,11 +957,11 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
   if (isDinnerScript(body.entity_id)) throw badRequest('dinner call uses its own parent control');
   const client = await requiredHomeAssistant();
   const candidate = client.getState(body.entity_id);
-  if (!candidate) throw badRequest('that spell is not in the house');
+  if (!candidate) throw badRequest('that quick action is not in the house');
   if (db.query<{ id: number }, [string]>(
     'SELECT id FROM map_spells WHERE entity_id = ?',
   ).get(body.entity_id)) {
-    throw badRequest('that spell is already in the book');
+    throw badRequest('that quick action is already pinned');
   }
   const displayName = body.display_name === undefined
     ? houseDisplayName(candidate)

@@ -3882,7 +3882,7 @@ export const api = {
       }),
     }),
 
-  // The family-facing name is The Remembrall. This machine-facing mount stays
+  // The family-facing name is Memory. This machine-facing mount stays
   // `/api/m/scriptorium/*` because scopes, tokens, exports and audit history
   // all derive from the frozen module id.
   queue: (limit = 40, deckId?: string) =>

@@ -139,7 +139,7 @@ export function Shelf({ go, me }: { go: (href: string) => void; me: Person }) {
 
   return (
     <div className="touch scripture-page">
-      <Masthead title="The Remembrall" sub="every deck in the house" />
+      <Masthead title="Memory" sub="every deck in the house" />
 
       <div className="pad stack">
         {study && study.mode !== 'anki' ? (
@@ -215,7 +215,7 @@ export function Shelf({ go, me }: { go: (href: string) => void; me: Person }) {
         ) : (
           <div className="rm-shelf-actions">
             <button className="cta" onClick={() => setMaking(true)}>＋ New deck</button>
-            <button className="cta quiet" onClick={() => go('/remembrall/stats')}>
+            <button className="cta quiet" onClick={() => go('/memory/stats')}>
               How it is going
             </button>
           </div>

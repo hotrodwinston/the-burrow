@@ -1,5 +1,5 @@
 /**
- * Operator-run Owlery genuine-touch probe. It starts no server or browser.
+ * Operator-run Mail genuine-touch probe. It starts no server or browser.
  *
  * Usage:
  *   bun tools/touch-probe.ts --user <slug> --secret <value>
@@ -211,7 +211,7 @@ async function signInAndPrepareOwl(config: Config): Promise<{
       })
     ).body;
   }
-  if (mailbox.owl === null) throw new Error('the Owlery account still has no owl after claim');
+  if (mailbox.owl === null) throw new Error('the Mail account still has no messenger after claim');
   if (mailbox.owl_away) {
     throw new Error('the owl is away; use an account whose owl is home so compose can open');
   }
@@ -427,16 +427,16 @@ async function run(): Promise<void> {
     });
     if (installed.success !== true) throw new Error('Chrome refused the session cookie');
 
-    await step(1, 'navigate to /owlery and enter compose', async () => {
-      const destination = apiUrl(config.base, '/owlery').toString();
+    await step(1, 'navigate to /mail and enter compose', async () => {
+      const destination = apiUrl(config.base, '/mail').toString();
       const navigation = await cdp.call<{ errorText?: string }>('Page.navigate', {
         url: destination,
       });
       if (navigation.errorText) throw new Error(navigation.errorText);
-      await waitFor('the Owlery mailbox', () =>
+      await waitFor('the Mail mailbox', () =>
         evaluate<boolean>(
           cdp,
-          `location.pathname === "/owlery" &&
+          `location.pathname === "/mail" &&
             document.readyState === "complete" &&
             document.querySelector(".ow-send") !== null`,
         ),

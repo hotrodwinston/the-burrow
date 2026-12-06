@@ -847,17 +847,16 @@ class InMemoryDemoHomeAssistant {
     return { ok: true };
   }
 
-  async cameraSnapshot(_entityId: string): Promise<{ bytes: Uint8Array; contentType: string }> {
-    const p = join(DEMO_DIR, 'photo-1.jpg');
-    return {
-      bytes: new Uint8Array(readFileSync(p)),
-      contentType: 'image/jpeg',
-    };
+  /**
+   * A demo camera's still, in the shape the house client promises (`snapshot`, not the old
+   * `cameraSnapshot`), so the wall's camera card opens on a picture instead of a server error.
+   */
+  async snapshot(_entityId: string): Promise<Response> {
+    return demoImageResponse(join(DEMO_DIR, 'photo-1.jpg'));
   }
 
-  async openCameraStream(_entityId: string): Promise<{ body: ReadableStream<Uint8Array>; contentType: string }> {
-    const p = join(DEMO_DIR, 'photo-1.jpg');
-    const jpg = new Uint8Array(readFileSync(p));
+  async stream(_entityId: string): Promise<Response> {
+    const jpg = new Uint8Array(readFileSync(join(DEMO_DIR, 'photo-1.jpg')));
     const boundary = 'frame';
     const header = new TextEncoder().encode(
       `--${boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpg.byteLength}\r\n\r\n`,
@@ -871,7 +870,7 @@ class InMemoryDemoHomeAssistant {
         controller.close();
       },
     });
-    return { body, contentType: `multipart/x-mixed-replace; boundary=${boundary}` };
+    return new Response(body, { headers: { 'content-type': `multipart/x-mixed-replace; boundary=${boundary}` } });
   }
 
   async weatherForecasts(

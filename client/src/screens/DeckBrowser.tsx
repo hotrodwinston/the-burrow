@@ -209,7 +209,7 @@ export function DeckBrowser({
       <Masthead title={deck?.name ?? 'Deck'} sub={cards ? `${plural(cards.length, 'card')}${answered ? ' found' : ''}` : undefined} />
 
       <div className="pad stack">
-        <button className="back" onClick={() => back('/remembrall', go)}>Back to the shelf</button>
+        <button className="back" onClick={() => back('/memory', go)}>Back to the shelf</button>
         <div className="db-actions">
           <button className="cta" onClick={() => openEditor(NEW_CARD)}>＋ Add a card</button>
           {me.role === 'admin' ? (

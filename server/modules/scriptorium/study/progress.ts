@@ -275,7 +275,7 @@ export function importProgress(db: DB, input: ProgressInput): ProgressResult {
   const day = dayOf(atMs, zone);
 
   // ── before the transaction: refusals that change nothing ──
-  if (!studySwitched(db)) throw new ProgressRefused('not_switched', 'the Remembrall is not switched yet: the progress import runs after the switch');
+  if (!studySwitched(db)) throw new ProgressRefused('not_switched', 'Memory is not switched yet: the progress import runs after the switch');
   const marker = progressMarker(db);
   if (marker) throw new ProgressRefused('already_imported', `the progress import already ran at ${marker.at}: it runs once, and this run changed nothing`);
   checkRehearsal(input, day);

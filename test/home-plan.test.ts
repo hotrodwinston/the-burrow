@@ -121,7 +121,7 @@ describe('ISC-11 one Up next: the first unfinished thing today', () => {
     const day = plan({ devotions: { ...READING, read: true }, scriptorium: VERSES, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } } });
     expect(day.next?.key).toBe('verses');
     // Three decks: the button opens the picker, not everything (2026-11-12).
-    expect(day.next?.href).toBe('/remembrall');
+    expect(day.next?.href).toBe('/memory');
     expect(day.next?.cta).toBe('Choose what to study');
     const single = plan({ devotions: { ...READING, read: true }, scriptorium: { ...VERSES, decks: [VERSES.decks[0]!] } });
     expect(single.next?.href).toBe('/review');
@@ -458,5 +458,5 @@ test('a recitation with parts waiting keeps the verses line after the shared day
   const day = plan({ devotions: { ...READING, read: true }, scriptorium: spent });
   expect(day.next?.key).toBe('verses');
   expect(day.next?.meta).toBe('1 waiting · Recitation');
-  expect(day.next?.href).toBe('/remembrall');
+  expect(day.next?.href).toBe('/memory');
 });

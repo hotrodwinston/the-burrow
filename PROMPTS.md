@@ -52,12 +52,12 @@ bun run verify-custom
 
 ## Prompt 3: Draw Our House Map from a Floorplan Image
 
-Want The Marauder's Map (`THE HOUSE`) on `/panel` and `/map` to show your actual home? Hand your AI a photo, screenshot, or hand-drawn sketch of your floorplan along with this prompt:
+Want the House map (`THE HOUSE`) on `/panel` and `/map` to show your actual home? Hand your AI a photo, screenshot, or hand-drawn sketch of your floorplan along with this prompt:
 
 ```text
 Read AGENTS.md, server/modules/map/rooms.ts, server/modules/map/plan.ts, and server/modules/map/plan-v2.ts, and inspect the existing sample room SVGs in client/public/map/plan/rooms/.
 
-I am providing an image or sketch of our home's floorplan (1 or 2 floors). I want you to redraw The Burrow's Marauder's Map to match our house:
+I am providing an image or sketch of our home's floorplan (1 or 2 floors). I want you to redraw The Burrow's house map to match our house:
 1. List the rooms you see in my floorplan and ask me to confirm their labels, floor numbers (1 or 2), and (optionally) any Home Assistant light/media_player entity IDs we want mapped to each room.
 2. Compute clean polygon coordinates, centers, and bounding crops on the 1067x1067 canvas in `server/modules/map/plan.ts` and `server/modules/map/plan-v2.ts` for each room.
 3. Update `ROOM_LABELS` in `server/modules/map/rooms.ts` so every room ID and label matches.

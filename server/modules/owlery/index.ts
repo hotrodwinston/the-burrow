@@ -94,7 +94,7 @@ function hasKeys(value: Record<string, unknown>, required: readonly string[]): b
 
 function validPortrait(portrait: unknown): number {
   if (!Number.isInteger(portrait) || (portrait as number) < 1 || (portrait as number) > 4) {
-    throw badRequest('choose one of the four owls');
+    throw badRequest('choose one of the four messengers');
   }
   return portrait as number;
 }
@@ -103,7 +103,7 @@ function validOwlName(name: unknown): string {
   if (typeof name !== 'string') throw badRequest('give her a name');
   const trimmed = name.trim();
   if (trimmed.length < 1 || trimmed.length > 40) {
-    throw badRequest('an owl name must be between 1 and 40 characters');
+    throw badRequest('a messenger name must be between 1 and 40 characters');
   }
   return trimmed;
 }
@@ -333,7 +333,7 @@ export function claimOwl(
   name: string,
   at = new Date(),
 ): Owl {
-  if (owlFor(db, userId)) throw badRequest('this person already has an owl');
+  if (owlFor(db, userId)) throw badRequest('this person already has a messenger');
   // guests: already filters guests: SQL restricts the household roster
   if (!db.query("SELECT 1 FROM users WHERE id = ? AND role <> 'guest'").get(userId)) {
     throw badRequest('choose somebody who lives here');
@@ -411,9 +411,9 @@ export function sendLetter(
   at = new Date(),
   flightSeconds?: number,
 ): string {
-  if (!input || typeof input !== 'object') throw badRequest('say what the owl should carry');
+  if (!input || typeof input !== 'object') throw badRequest('say what the messenger should carry');
   const owl = owlFor(db, sender);
-  if (!owl) throw badRequest('choose your owl first');
+  if (!owl) throw badRequest('choose your messenger first');
   if (owlAway(db, sender, at)) {
     throw badRequest(
       `${owl.name} is still away — she can carry the next letter when she's home`,
@@ -486,7 +486,7 @@ export function sendLetter(
   const seconds =
     flightSeconds === undefined ? 120 + Math.floor(Math.random() * 481) : flightSeconds;
   if (!Number.isInteger(seconds) || seconds < 120 || seconds > 600) {
-    throw badRequest('an owl flight must take between two and ten minutes');
+    throw badRequest('a messenger flight must take between two and ten minutes');
   }
 
   const id = rid('ow');
@@ -676,7 +676,7 @@ function exportOwlery(db: DB): ExportFile[] {
   const files: ExportFile[] = [
     {
       path: 'owlery/letters.md',
-      content: `# The Owlery\n${markdown ? `\n${markdown}\n` : ''}`,
+      content: `# Mail\n${markdown ? `\n${markdown}\n` : ''}`,
     },
     {
       path: 'owlery/letters.json',
@@ -1109,7 +1109,7 @@ function editOwl(
   patch: { portrait?: unknown; name?: unknown },
 ): { owl: Owl; changed: { portrait: boolean; name: boolean } } {
   const existing = owlFor(db, userId);
-  if (!existing) throw notFound('no such owl');
+  if (!existing) throw notFound('no such messenger');
   if (patch.portrait === undefined && patch.name === undefined) {
     throw badRequest('say what should change');
   }
@@ -1197,8 +1197,8 @@ function publicPanel(ctx: ViewCtx) {
 
 export const owlery: BurrowModule = {
   id: 'owlery',
-  title: 'The Owlery',
-  nav: { label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 },
+  title: 'Mail',
+  nav: { label: 'Mail', glyph: '✉', href: '/mail', order: 40 },
 
   migrations: [
     { name: 'owlery/001_schema.sql', sql: readFileSync(join(import.meta.dir, 'schema.sql'), 'utf8') },

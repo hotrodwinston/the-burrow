@@ -27,9 +27,9 @@ function bodies(css: string, selector: string): string[] {
 /** A phone-sized nav so the six slots are the ones a child actually taps. */
 const NAV: NavItem[] = [
   { href: '/', label: 'Home', glyph: '🏠', order: 0 },
-  { href: '/remembrall', label: 'The Remembrall', glyph: '📖', order: 1 },
+  { href: '/memory', label: 'Memory', glyph: '📖', order: 1 },
   { href: '/prayer', label: 'Prayer', glyph: '🙏', order: 2 },
-  { href: '/owlery', label: 'The Owlery', glyph: '🦉', order: 3 },
+  { href: '/mail', label: 'Mail', glyph: '🦉', order: 3 },
   { href: '/training', label: 'Training Grounds', glyph: '⚔', order: 4 },
   { href: '/calendar', label: 'The Calendar', glyph: '🗓', order: 5 },
   { href: '/tasks', label: 'Tasks', glyph: '✅', order: 6 },
@@ -83,9 +83,9 @@ describe('The Calendar on glass', () => {
     expect(html.length).toBeGreaterThan(0);
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
-      '/remembrall',
+      '/memory',
       '/tasks',
-      '/owlery',
+      '/mail',
     ]);
     expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');
     // Five slots since 2026-09-26: four pinned plus More, the same for everyone.

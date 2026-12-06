@@ -16,6 +16,11 @@ export interface WallTimersDeps {
   onChange: (state: TimersState) => void;
   /** Send a command on the voice service's feed: true when it went out, false when the link was not open. */
   send: (command: string) => boolean;
+  /**
+   * A voice assistant has answered here (its feed opened), so it rings and takes the Stop. Without one there is no
+   * speaker to silence: the wall stops its own alarm at the tap. Left out by a reader that only replays frames.
+   */
+  voice?: () => boolean;
 }
 
 export interface WallTimers {
@@ -79,7 +84,10 @@ export function createWallTimers(deps: WallTimersDeps): WallTimers {
       if (disposed) return;
       apply({ kind: 'tick' });
       if (!state.ringing) return;
-      apply({ kind: 'stop', sent: deps.send('stop_timer_ringing') });
+      // A voice assistant is the one thing that can be ringing off the wall. With none, or with no feed to carry the
+      // command, nothing is waiting on a speaker: the tap ends the alarm here, whatever goes out or does not.
+      const sent = deps.send('stop_timer_ringing');
+      apply({ kind: 'stop', sent: sent || !(deps.voice?.() ?? true) });
     },
     openList: () => apply({ kind: 'open-list' }),
     closeList: () => apply({ kind: 'close-list' }),

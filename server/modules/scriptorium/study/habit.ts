@@ -29,7 +29,7 @@ import { actionsOn, answersOn, decksFor, getFinishedDay, recordFinishedDay } fro
 
 export const REMEMBRALL_HABIT_ID = 'provided:remembrall' as const;
 /** The Remembrall's door, where tapping the task goes (ISC-77). */
-export const REMEMBRALL_HREF = '/remembrall';
+export const REMEMBRALL_HREF = '/memory';
 
 /** Whether this person has the task: an enabled member with at least one study deck. */
 export function hasRemembrallTask(db: DB, userId: string): boolean {
@@ -78,7 +78,7 @@ export function remembrallHabits({ db, userId, day, at }: DailyHabitsCtx): Provi
   return [
     {
       id: REMEMBRALL_HABIT_ID,
-      name: 'Remembrall',
+      name: 'Memory',
       picture: '📖',
       done: row !== null,
       streak: remembrallStreak(db, userId, today),

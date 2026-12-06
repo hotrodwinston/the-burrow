@@ -52,7 +52,7 @@ export const RETIRED_ROUTES: readonly string[] = [
   'POST /illustrate',
 ];
 
-export const RETIRED_MESSAGE = 'This part of the old Remembrall is gone. Your decks are in the Remembrall.';
+export const RETIRED_MESSAGE = 'This part of the old Memory is gone. Your decks are in Memory.';
 
 const key = (route: Pick<Route, 'method' | 'path'>) => `${route.method} ${route.path}`;
 

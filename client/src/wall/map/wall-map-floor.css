@@ -10,18 +10,34 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
+  min-width: 0;
   box-sizing: border-box;
 }
 
+/*
+   Balanced columns, not a row grid: a room with five devices no longer stretches
+   every card beside it, and the short rooms fill in under the tall ones, so the
+   floor fills its panel and the lowest card always lands inside it. The pack is
+   chosen in WallMapFloor.tsx from each card's measured height.
+*/
 .wmf-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  display: flex;
+  align-items: flex-start;
   gap: 10px;
-  align-content: start;
   height: 100%;
   min-height: 0;
   overflow: hidden;
+}
+
+.wmf-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
 }
 
 .wmf-ink-in .wmf-room {
@@ -52,9 +68,9 @@
 .wmf-room {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
-  padding: 10px 12px 12px;
+  padding: 8px 11px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -83,14 +99,21 @@
   flex: none;
   font-size: 18px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--accent-ink);
 }
 
 .wmf-room-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   min-height: 0;
+}
+
+/* A room with no temperature and nothing to report keeps no empty line. */
+.wmf-room-meta:empty {
+  display: none;
 }
 
 .wmf-room-chip {
@@ -104,16 +127,21 @@
 .wmf-room-devices {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
+/*
+   Each control stacks its name over a small icon-and-state line. A name gets the
+   card's whole width, so two lines hold what three held beside an icon, and the
+   state is still written out in words.
+*/
 .wmf-device {
-  display: grid;
-  grid-template-columns: 26px 1fr auto;
-  align-items: center;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   min-height: 64px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
@@ -147,8 +175,9 @@
 }
 
 .wmf-icon {
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: var(--ink-2);
   stroke-width: 1.8;
@@ -167,9 +196,12 @@
 }
 
 .wmf-device-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
+  line-height: 1.2;
   color: var(--ink-2);
-  white-space: nowrap;
 }
 
 .wmf-device.is-on .wmf-device-state {

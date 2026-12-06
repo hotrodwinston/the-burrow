@@ -208,10 +208,10 @@ describe('F2 · going through the photos (ISC-5 to ISC-10, ISC-32, ISC-35)', () 
     expect(html).not.toContain('data-mem-who');
     expect(html).not.toContain('The Reeds');
     expect(html).toContain('alt="A photo from 2018"');
-    expect(html).toContain('<p>November 22 · from the Pensieve</p>');
+    expect(html).toContain('<p>November 22 · from Memories</p>');
     // The set's date, not the clock's: a set left from yesterday says yesterday.
-    expect(view(daySet({ ...DAY, date: '2026-11-21' }), id(1))).toContain('<p>November 21 · from the Pensieve</p>');
-    expect(view(slidesSet(SLIDES), id(1))).toContain('<p>from the Pensieve</p>');
+    expect(view(daySet({ ...DAY, date: '2026-11-21' }), id(1))).toContain('<p>November 21 · from Memories</p>');
+    expect(view(slidesSet(SLIDES), id(1))).toContain('<p>from Memories</p>');
     expect(dayWords('2026-01-05')).toBe('January 5');
     for (const bad of [null, '', '2026-13-01', 'November 22', '2026-11-22T10:00']) expect(dayWords(bad)).toBeNull();
     expect(whoWords([])).toBe('');
@@ -348,8 +348,8 @@ describe('F2 · going through the photos (ISC-5 to ISC-10, ISC-32, ISC-35)', () 
   test('more than the wall holds: a year with more photos than are loaded says how many, and twelve is never called the day', () => {
     const twelve = Array.from({ length: 12 }, (_, at) => at + 1);
     const html = view(daySet(day([[2020, twelve, 14], [2018, [20]]])), id(1));
-    expect(html).toContain('<p class="wall-mem-more" data-mem-more="2">2 more photos from this day are on the Pensieve page.</p>');
-    expect(view(daySet(day([[2020, [1, 2], 3]])), id(1))).toContain('1 more photo from this day is on the Pensieve page.');
+    expect(html).toContain('<p class="wall-mem-more" data-mem-more="2">2 more photos from this day are on the Memories page.</p>');
+    expect(view(daySet(day([[2020, [1, 2], 3]])), id(1))).toContain('1 more photo from this day is on the Memories page.');
     expect(view(daySet(day([[2020, twelve, 14], [2018, [20]]])), id(20))).not.toContain('wall-mem-more');
     expect(view(daySet(DAY), id(1))).not.toContain('wall-mem-more');
   });
@@ -729,7 +729,7 @@ describe('the whole day of a year (ISC-31)', () => {
     });
     const html = renderToStaticMarkup(createElement(WallMemoriesView, props()));
     expect(html).toContain('<button type="button" class="wall-mem-more-btn" data-mem-more="2">Show 2 more photos</button>');
-    expect(html).not.toContain('on the Pensieve page');
+    expect(html).not.toContain('on the Memories page');
     expect(renderToStaticMarkup(createElement(WallMemoriesView, props({ currentId: id(20) })))).toContain('data-mem-more="1">Show 1 more photo</button>');
     const button = find(WallMemoriesView(props()), (el) => 'data-mem-more' in el.props);
     expect(button.length).toBe(1);
@@ -761,7 +761,7 @@ describe('the whole day of a year (ISC-31)', () => {
     // the viewer says where the rest are.
     expect(slidesSet(SLIDES).years.every((year) => year.photos === year.items.length)).toBe(true);
     expect(renderToStaticMarkup(createElement(WallMemoriesView, props({ set: slidesSet(SLIDES) })))).not.toContain('wall-mem-more');
-    expect(view(set, id(1))).toContain('2 more photos from this day are on the Pensieve page.');
+    expect(view(set, id(1))).toContain('2 more photos from this day are on the Memories page.');
     // Still at most three full-size photos and nine thumbnails with forty in the year.
     const big = renderToStaticMarkup(createElement(WallMemoriesView, props({ set: withYearDay(set, yearDay(2020, Array.from({ length: 40 }, (_, at) => at + 1))), currentId: id(33) })));
     expect(count(big, /<img\b[^>]*\/preview"/)).toBe(3);

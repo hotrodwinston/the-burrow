@@ -57,7 +57,7 @@ export function PanelMapSpellsCaster({
       await houseTook(() => api.panelCastMapSpell(spell.entity_id, verb));
     } catch (error) {
       setProblem(
-        error instanceof Error ? error.message : 'That spell would not answer.',
+        error instanceof Error ? error.message : 'That quick action would not answer.',
       );
     } finally {
       setBusySpell(null);

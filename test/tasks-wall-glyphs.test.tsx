@@ -152,7 +152,7 @@ const ITEMS: TaskItem[] = [
   item('a3', 'Her own thing', '🦄', 'afternoon', false, { state: 'sent_back', note: 'once more' }),
   item('m1', 'Make your bed', '🛏️', 'morning', true),
   item('t1', 'Read a chapter', '📖', 'anytime', false, { habit: true, streak: 4 }),
-  item('t2', 'Verses', 'book', 'anytime', true, { href: '/remembrall' } as Partial<TaskItem>),
+  item('t2', 'Verses', 'book', 'anytime', true, { href: '/memory' } as Partial<TaskItem>),
 ];
 const today = (items: TaskItem[], read_aloud = false): TasksToday => ({ day: DAY, current_part: 'afternoon', user_id: 'p-cora', read_aloud, items });
 const textOf = (html: string) => html.replace(/<[^>]*>/g, ' ');

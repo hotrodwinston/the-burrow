@@ -32,7 +32,7 @@ describe('owlery genuine-touch probe', () => {
     expect(source.length).toBeGreaterThan(0);
     expect(steps.length).toBe(6);
     expect(steps).toEqual([
-      { number: 1, label: 'navigate to /owlery and enter compose' },
+      { number: 1, label: 'navigate to /mail and enter compose' },
       { number: 2, label: 'genuine touch creates and focuses a positioned text box' },
       { number: 3, label: 'switch to Draw' },
       { number: 4, label: 'genuine touch drag draws ink without scrolling' },

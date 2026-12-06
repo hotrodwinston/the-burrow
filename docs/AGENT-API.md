@@ -122,11 +122,11 @@ bytes, so re-uploading the same file is idempotent.
 
 ---
 
-## The Remembrall — `/api/m/scriptorium`
+## Memory — `/api/m/scriptorium`
 
-Scopes `scriptorium:read` / `scriptorium:write`. The family name is The
-Remembrall; the module id is `scriptorium` everywhere machine-readable, and
-renaming it bricks the database on boot.
+Scopes `scriptorium:read` / `scriptorium:write`. The family name is Memory;
+the module id is `scriptorium` everywhere machine-readable, and renaming it
+bricks the database on boot.
 
 `?user=` on the study lanes (`/queue`, `/review`, `/undo`, `/cards/:id/act`,
 `/verses/:noteId/act`, `/prefs`, `/stats`, `/stuck`, `/ladder`,
@@ -177,7 +177,7 @@ note needs a prompt.
 
 ---
 
-## The Owlery — `/api/m/owlery`
+## Mail — `/api/m/owlery`
 
 Scopes `owlery:read` / `owlery:write`. Delivery is knowable; reading is not.
 There is no `reply_to` column, so threads are unbuildable, and no response
@@ -310,7 +310,7 @@ mode.
 
 ---
 
-## Pensieve — `/api/m/pensieve`
+## Memories — `/api/m/pensieve`
 
 Scopes `pensieve:read` / `pensieve:write`. Serves On-This-Day family photo
 memories, face rings (`pensieve_faces`), and The Daily Burrow front page.

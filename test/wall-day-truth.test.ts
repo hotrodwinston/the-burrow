@@ -92,7 +92,7 @@ describe('another day', () => {
     const day = renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: shown, reload: async () => {}, onHome: () => {}, focusPerson: null }));
     expect(day).toContain('The calendar is not on the wall today.');
     // Withheld, the photos are said to be not on the wall, as the calendar and the Bread say it; never that there are none.
-    expect(day).toContain('The Pensieve is not on the wall today.');
+    expect(day).toContain('No memories on the wall today.');
     expect(day).not.toContain('No photos');
     expect(day).not.toContain('<img');
     expect(day).not.toContain('data-photo-open');
@@ -105,7 +105,7 @@ describe('another day', () => {
     const none = { ...SATURDAY_PANEL, blocks: { pensieve: { status: 'ok', asOf: '2026-11-21T09:40:00Z', slides: [] } } } as unknown as WallPanel;
     const day = renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: none, reload: async () => {}, onHome: () => {}, focusPerson: null }));
     expect(day).toContain('No photos from this day yet.');
-    expect(day).not.toContain('The Pensieve is not on the wall today.');
+    expect(day).not.toContain('No memories on the wall today.');
   });
 
   test('another day: the same house day passes whole, up to 11:59 PM in the house', () => {
@@ -202,10 +202,10 @@ describe('a voice letter to everyone', () => {
   const letter = (body: string | null) => ({ sender: 'Nora', body_text: body, ink: null, stamps: null, carried_by: 'Juniper', day: '2026-11-22' });
   const post = (body: string | null) => renderToStaticMarkup(createElement(WallPost, { post: { flights: [], broadcasts: [letter(body)] } }));
 
-  test('a voice letter to everyone: the wall says it is a voice letter to hear in the Owlery, and plays nothing', () => {
+  test('a voice letter to everyone: the wall says it is a voice letter to hear in Mail, and plays nothing', () => {
     const html = post(null);
     expect(html).toContain('from Nora');
-    expect(html).toContain('A voice letter: listen to it in the Owlery.');
+    expect(html).toContain('A voice letter: listen to it in Mail.');
     expect(html).not.toContain('<audio');
     expect(html).not.toContain('/api/media/');
   });

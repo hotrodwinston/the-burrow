@@ -2228,7 +2228,7 @@ export function Map() {
       await api.castMapSpell(spell.entity_id, verb);
     } catch (error) {
       setSpellProblem(
-        error instanceof Error ? error.message : 'That spell would not answer.',
+        error instanceof Error ? error.message : 'That quick action would not answer.',
       );
     } finally {
       if (mounted.current) setBusySpell(null);

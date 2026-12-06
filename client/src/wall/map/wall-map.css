@@ -10,13 +10,19 @@
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
+  /* The sheet is taller than the fit box before its scale is applied, so centring it lifted it
+     above the body and over the door's bar. It starts at the body's top and grows downward. */
+  align-items: flex-start;
   justify-content: center;
-  transform-origin: top left;
+  /* Centred on the body's middle: scaling from the top-left corner held the sheet against the
+     left edge once it was no longer flex-shrunk. */
+  transform-origin: top center;
 }
 
 .wall-map {
   position: relative;
+  /* A flex item shrinks to the fit box; the sheet keeps its own 1888 px and the fit's scale sizes it. */
+  flex: none;
   width: 1888px;
   height: 998px;
   display: flex;
@@ -203,10 +209,10 @@
 .wall-map-floor-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
-  padding: 14px;
+  padding: 12px;
   border-radius: var(--radius);
   background: var(--surface-2);
 }
@@ -249,10 +255,199 @@
   overflow: auto;
 }
 
-.wall-map-card-place .wall-map-card {
-  position: static;
-  width: 100%;
+/*
+   The open card: a cream card over the dimmed sheet, the same whether it holds a speaker, a
+   camera or a TV remote. Every button is a wall-sized target with its state in words beside it.
+*/
+.wall-map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
   box-sizing: border-box;
+}
+
+.wall-map-card > b {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.wall-map-card-says {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.wall-map-card-action,
+.wall-map-card-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.wall-map-card-close {
+  align-self: flex-end;
+  font-size: 18px;
+}
+
+.wall-map-card-action:active,
+.wall-map-card-close:active,
+.wall-map-card-ctrl:active:not(:disabled),
+.wall-remote-key:active:not(:disabled),
+.wall-remote-word:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+
+.wall-map-card-action:disabled,
+.wall-map-card-ctrl:disabled,
+.wall-remote-key:disabled,
+.wall-remote-word:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.wall-map-card-action:focus-visible,
+.wall-map-card-close:focus-visible,
+.wall-map-card-ctrl:focus-visible,
+.wall-remote-key:focus-visible,
+.wall-remote-word:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wall-map-card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wall-map-card-ctrl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.wall-map-ctrl-icon {
+  width: 24px;
+  height: 24px;
+  fill: var(--ink-2);
+}
+
+.wall-map-card-shot {
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.wall-map-card-shot img {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+
+.wall-map-card-shot p {
+  margin: 0;
+  padding: 28px 18px;
+  font-size: 18px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.wall-map-card-refusal {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 18px;
+}
+
+/* The TV remote: the pad beside Menu, Home and Play or Pause, as the phone draws it. */
+.wall-remote-body {
+  display: flex;
+  gap: 16px;
+}
+
+.wall-remote-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  grid-auto-rows: 64px;
+  gap: 8px;
+  flex: none;
+}
+
+.wall-remote-key,
+.wall-remote-word {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wall-remote-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wall-remote-word {
+  flex: 1;
+  font-size: 18px;
+}
+
+.wall-remote-mark {
+  width: 26px;
+  height: 26px;
+  fill: var(--ink-2);
+}
+
+.wall-remote-note {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--ink-2);
 }
 
 .wall-map-cast {

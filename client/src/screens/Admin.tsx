@@ -59,8 +59,8 @@ export type GuestModuleOption = { id: string; label: string };
 
 const AREAS: { id: AdminView; label: string; note: string }[] = [
   { id: 'people', label: 'People & secrets', note: 'who lives here' },
-  { id: 'memory', label: 'The Remembrall', note: 'schedules & shelves' },
-  { id: 'map', label: 'The Map', note: 'rooms & live marks' },
+  { id: 'memory', label: 'Memory', note: 'schedules & shelves' },
+  { id: 'map', label: 'House map', note: 'rooms & live marks' },
   { id: 'house', label: 'The house', note: 'openHAB wiring' },
   { id: 'integrations', label: 'Integrations', note: 'endpoints & tokens' },
   { id: 'music', label: 'Music', note: 'home speakers' },
@@ -169,7 +169,7 @@ export function bulkConfirmation(
     case 'forget-deck':
       return `Put the whole ${deckName ?? 'chosen'} deck back to new for ${person} — their review history stays.`;
     case 'forget-all':
-      return `Put every Remembrall card back to new for ${person} — their review history stays.`;
+      return `Put every Memory card back to new for ${person} — their review history stays.`;
     case 'unsuspend-all':
       return `Return every put-away card to ${person}'s shelf — no schedule is otherwise changed.`;
     case 'clear-leeches':
@@ -303,27 +303,27 @@ function formatCopyworkMoment(value: string): string {
 }
 
 /**
- * After the Remembrall's switch (P10b; ISC-85, ISC-83) the old dials are gone from the
+ * After Memory's switch (P10b; ISC-85, ISC-83) the old dials are gone from the
  * Desk: no guided-learning switch, no minutes, no verse ladders. A deck's options, its verse order
- * and a person's new cards a day live in the Remembrall itself, as they do in Anki.
+ * and a person's new cards a day live in Memory itself, as they do in Anki.
  */
 export function RemembrallMoved() {
   return (
     <section className="ad-section" aria-labelledby="ad-memory-heading">
       <div className="ad-section-head">
         <div>
-          <p className="label">The Remembrall</p>
-          <h1 id="ad-memory-heading">Decks live in the Remembrall now</h1>
+          <p className="label">Memory</p>
+          <h1 id="ad-memory-heading">Decks live in Memory now</h1>
         </div>
       </div>
       <div className="card ad-card">
         <p>
           Each deck's options, its verse order and one person's new cards a day are set from the
-          Remembrall's deck list. Stats shows how everyone is doing.
+          Memory's deck list. Stats shows how everyone is doing.
         </p>
         <p>
-          <a className="cta quiet" href="/remembrall">Open the deck list</a>{' '}
-          <a className="cta quiet" href="/remembrall/stats">Open Stats</a>
+          <a className="cta quiet" href="/memory">Open the deck list</a>{' '}
+          <a className="cta quiet" href="/memory/stats">Open Stats</a>
         </p>
       </div>
     </section>
@@ -1367,7 +1367,7 @@ function RemembrallArea() {
     <section className="ad-section" aria-labelledby="ad-memory-heading">
       <div className="ad-section-head">
         <div>
-          <p className="label">The Remembrall</p>
+          <p className="label">Memory</p>
           <h1 id="ad-memory-heading">Everybody's shelf, one at a time</h1>
         </div>
       </div>

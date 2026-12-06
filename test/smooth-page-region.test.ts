@@ -178,7 +178,7 @@ describe('excluded (ISC-57) and fixed (ISC-100)', () => {
     const r = run('excluded');
     expect(r.pageChange).toBe('fade');                 // Alex's pick, Fade in (ISA Decisions 2026-11-12 18:40; ISC-50)
     expect(r.cases).toEqual({
-      '/ → /owlery': 'slide-forward',
+      '/ → /mail': 'slide-forward',
       '/ → /review': null,
       '/review → /': null,
       '/ → /prayer/today': null,

@@ -412,7 +412,7 @@ export function runSwitch(db: DB, input: SwitchInput): SwitchResult {
 
   // ── before the transaction: refusals that change nothing ──
   if (studySwitched(db)) {
-    throw new SwitchRefused('already_switched', 'the Remembrall is already switched: the switch runs once, and this run changed nothing');
+    throw new SwitchRefused('already_switched', 'Memory is already switched: the switch runs once, and this run changed nothing');
   }
   checkRehearsal(input, day);
   // guests: export/restore/migration: the one switch step checks who runs it is a parent; no name leaves it

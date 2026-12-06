@@ -378,7 +378,7 @@ export function IlluminatorView({
             <p className="il-passage-note">
               {displayedPassage.existing ? (
                 <>
-                  This passage already lives in The Remembrall as{' '}
+                  This passage already lives in Memory as{' '}
                   <strong>
                     {displayedPassage.existing.reference ??
                       displayedPassage.canonical}

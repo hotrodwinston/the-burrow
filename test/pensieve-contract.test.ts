@@ -132,7 +132,7 @@ async function fetchesBack(h: Awaited<ReturnType<typeof house>>, urls: string[],
 describe('the seam: server payloads, client readers (contract)', () => {
   test('the nav door the server registers is the one the client groups', () => {
     const door = MODULES.find((module) => module.id === 'pensieve')!.nav;
-    expect(door.href).toBe('/pensieve');
+    expect(door.href).toBe('/memories');
     expect(NAV_GROUPS.flatMap((group) => group.hrefs).filter((href) => href === door.href)).toHaveLength(1);
   });
 

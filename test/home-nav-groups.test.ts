@@ -24,20 +24,20 @@ const MEMBER_NAV: NavItem[] = navigation(MODULES, { admin: false, family: true }
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 describe('ISC-18 the desk sidebar, grouped', () => {
-  test('the Pensieve has its own basin icon and hangs in Together', () => {
-    expect(navIcon('/pensieve')).toBe('basin');
-    expect(NAV_GROUPS.find((group) => group.id === 'together')!.hrefs).toEqual(['/owlery', '/pensieve', '/family']);
-    const door: NavItem = { label: 'Pensieve', glyph: '', href: '/pensieve', order: 0 };
-    const together = groupNavigation([...ADMIN_NAV.filter(({ href }) => href !== '/pensieve'), door]).groups.find((group) => group.title === 'Together')!;
-    expect(together.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
+  test('Memories has its own basin icon and hangs in Together', () => {
+    expect(navIcon('/memories')).toBe('basin');
+    expect(NAV_GROUPS.find((group) => group.id === 'together')!.hrefs).toEqual(['/mail', '/memories', '/family']);
+    const door: NavItem = { label: 'Memories', glyph: '', href: '/memories', order: 0 };
+    const together = groupNavigation([...ADMIN_NAV.filter(({ href }) => href !== '/memories'), door]).groups.find((group) => group.title === 'Together')!;
+    expect(together.items.map(({ href }) => href)).toEqual(['/mail', '/memories', '/family']);
   });
   test('Today on top, then the family groups in order, Keeper apart for admins', () => {
     const { groups, keeper } = groupNavigation(ADMIN_NAV);
     expect(groups.map((group) => group.title)).toEqual([null, 'Scripture & memory', 'The house', 'Together']);
     expect(groups[0]!.items.map(navLabel)).toEqual(['Today']);
-    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/remembrall']);
+    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/memory']);
     expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings']);
-    expect(groups[3]!.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
+    expect(groups[3]!.items.map(({ href }) => href)).toEqual(['/mail', '/memories', '/family']);
     expect(keeper?.href).toBe(KEEPER_HREF);
     expect(groups.flatMap((group) => group.items).some(({ href }) => href === KEEPER_HREF)).toBe(false);
   });
@@ -81,14 +81,14 @@ describe('ISC-18 the desk sidebar, grouped', () => {
 });
 
 describe('ISC-19 the phone bar: five slots, short words, the same for everyone', () => {
-  test('Today, Anki, Tasks, Letters and More', () => {
-    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/remembrall', '/tasks', '/owlery']);
-    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Anki', 'Tasks', 'Letters']);
+  test('Today, Memory, Tasks, Mail and More', () => {
+    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/memory', '/tasks', '/mail']);
+    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Memory', 'Tasks', 'Mail']);
     const html = renderToStaticMarkup(createElement(MobileNavigation, {
       nav: MEMBER_NAV, path: '/', open: false, onOpenChange: () => undefined, onNavigate: () => undefined,
     }));
     expect(html.match(/class="family-mobile-nav-item/g)).toHaveLength(5);
-    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Anki', 'Tasks', 'Letters', 'More']);
+    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Memory', 'Tasks', 'Mail', 'More']);
     expect(html).toContain('href="/" class="family-mobile-nav-item on" aria-current="page"');
     expect(html).not.toMatch(EMOJI);
   });

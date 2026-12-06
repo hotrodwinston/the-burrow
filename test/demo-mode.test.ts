@@ -217,6 +217,17 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       const toggled = (await toggleRes.json()) as { ok: boolean; entity: { state: string } };
       expect(toggled.ok).toBe(true);
       expect(toggled.entity.state).toBe(light.state === 'on' ? 'off' : 'on');
+
+      // The demo house answers a camera's still like a real one, so the wall's camera card opens on
+      // a picture: the client's method is `snapshot`, and a missing one used to 500 here.
+      const shot = await app.fetch(
+        new Request('http://burrow.local/api/panel/m/map/snapshot/camera.starter_dining', {
+          headers: { host: 'burrow.local' },
+        }),
+      );
+      expect(shot.status).toBe(200);
+      expect(shot.headers.get('content-type')).toContain('image/jpeg');
+      expect((await shot.arrayBuffer()).byteLength).toBeGreaterThan(1000);
     } finally {
       app.db.close();
     }

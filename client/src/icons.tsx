@@ -155,7 +155,7 @@ const PATHS = {
       <path d="M3 20h18" />
     </>
   ),
-  /** The Pensieve: a stone basin on two feet, memory rising out of it. */
+  /** Memories: a stone basin on two feet, memory rising out of it. */
   basin: (
     <>
       <path d="M4 10h16c0 4.5-3.2 8-8 8s-8-3.5-8-8z" />

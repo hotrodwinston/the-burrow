@@ -8,8 +8,9 @@
  * every command, and hands in the one open card.
  *
  * Layout is fixed to the wall's stage so nothing scrolls: the sheet is
- * 1888x998 under THE HOUSE's bar, the header takes 96 px, quick actions 88 px,
- * and the two floors share the rest side by side.
+ * 1888x998 under THE HOUSE's bar. The header and the quick actions take their
+ * own height, and the two floors share the rest side by side, each filling its
+ * panel so its rooms always fit.
  */
 import {
   useCallback,
@@ -28,10 +29,6 @@ import './wall-map.css';
 
 /** The sheet, in stage px: THE HOUSE's body under its slim bar. */
 export const WALL_MAP_SHEET = { width: 1888, height: 998 } as const;
-const HEAD_H = 96;
-const ACTIONS_H = 88;
-const PANEL_GAP = 16;
-const PANEL_W = (WALL_MAP_SHEET.width - PANEL_GAP) / 2;
 
 /** Kept for the shell's old consumers; the modern sheet has no fold. */
 export const WALL_MAP_FOLD_STRIP = 0;
@@ -209,10 +206,30 @@ function CastMoment({ cast }: { cast: WallMapCast }) {
   );
 }
 
+/**
+ * Everything a floor's card heights depend on, and nothing they do not: the rooms on each floor,
+ * whether the house gives each one a temperature, and every device's id and name. A device's state,
+ * or a motion chip arriving, changes a card's words but not the pack (the floors allow for the
+ * chip), so the columns must not be measured again for one.
+ */
+export function wallMapRoster(state: WallMapProps['state']): string {
+  const floors = state.floors
+    .map((floor) => `${floor.floor}:${floor.rooms.map((room) => `${room.id}${room.temp === undefined ? '' : '+'}`).join(',')}`)
+    .join('|');
+  const devices = state.devices.map((device) => `${device.entity_id}~${device.display_name}`).sort().join(',');
+  return `${floors}|${devices}`;
+}
+
 export function WallMap(props: WallMapProps) {
   const { state, busy, ink, round, onReplay, spellBusy, onCast, card, cardPlace, lostLine, refusalLine, health } = props;
   const fit = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  // Each room card's drawn height, so the floors can pack their columns without leaving a card
+  // hanging below the panel. A card's width never changes with the pack, so one measurement holds.
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const measuredFor = useRef('');
+  const roster = wallMapRoster(state);
   useLayoutEffect(() => {
     const box = fit.current?.parentElement;
     if (!box) return;
@@ -221,19 +238,27 @@ export function WallMap(props: WallMapProps) {
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
+  useLayoutEffect(() => {
+    // Once per roster. Remeasuring on every read would re-pack the columns over a chip's words and
+    // move cards that nothing structural changed.
+    if (measuredFor.current === roster) return;
+    measuredFor.current = roster;
+    const next: Record<string, number> = {};
+    // A device button carries the room id too (the shell finds its opener by it): only the card counts.
+    for (const card of sheet.current?.querySelectorAll<HTMLElement>('.wmf-room[data-wmf-room]') ?? []) {
+      const floor = card.closest('[data-floor]')?.getAttribute('data-floor') ?? '1';
+      next[`${floor}:${card.dataset.wmfRoom ?? ''}`] = card.offsetHeight;
+    }
+    setHeights(next);
+  });
   const cardAt = cardPlace ? wallMapCardAt(cardPlace) : null;
   const cardShown = Boolean(card && cardAt);
-  // The sheet's own vertical budget: padding (44), header, three gaps, the
-  // actions strip, the floor panel's chrome, and room for the two problem lines.
-  const floorBox = {
-    width: PANEL_W,
-    height: WALL_MAP_SHEET.height - HEAD_H - ACTIONS_H - 44 - 68 - 90,
-  };
 
   return (
     <div className="wall-map-fit" ref={fit} style={scale === 1 ? undefined : { transform: `scale(${scale})` }}>
       <div
         key={round}
+        ref={sheet}
         className="wall-map"
         data-ink={ink}
         data-wall-map-ink={ink}
@@ -280,8 +305,7 @@ export function WallMap(props: WallMapProps) {
                   state={state}
                   busy={busy}
                   ink={ink}
-                  width={floorBox.width}
-                  height={floorBox.height}
+                  heights={heights}
                   onLamp={props.onLamp}
                   onSwitch={props.onSwitch}
                   onCamera={props.onCamera}

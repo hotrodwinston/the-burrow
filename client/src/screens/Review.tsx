@@ -212,14 +212,14 @@ export function ReviewMasthead({
       >
         <Icon name="arrowLeft" />
       </button>
-      <Masthead title="The Remembrall" sub={sub} />
+      <Masthead title="Memory" sub={sub} />
       <span className="review-masthead-balance" aria-hidden="true" />
     </div>
   );
 }
 
 /**
- * The Remembrall's work surface.
+ * Memory's work surface.
  *
  * Deliberately the one screen in The Burrow with no ornament on it: no corner
  * flourishes, no gold rules inside the card, nothing competing with the verse.
@@ -505,7 +505,7 @@ export function reviewDeckId(search: string): string | undefined {
 }
 
 /**
- * What the masthead says under "The Remembrall".
+ * What the masthead says under "Memory".
  *
  * A card still counts its way through the day's list, because that is what a
  * card is: one of N things to get through. A VERSE cannot honestly say that —

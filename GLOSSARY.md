@@ -10,7 +10,7 @@ A locally hosted family operating system. Its words for the family's durable rec
 One family feature (`scriptorium`, `owlery`, `grocery`, `calendar`, `music`, `pensieve`, `tasks`, `map`), owning its own shared content and each person's interaction with it.
 _Avoid_: app, plugin, section
 
-**The Remembrall** (`scriptorium`):
+**Memory** (`scriptorium`):
 The scripture-, quote-, and catechism-memory module; every person keeps their own FSRS-6.0 schedule over the shared verses and cards. It studies the way Anki does, by design: Anki's deck list, study screen, words, and scheduling, in The Burrow's look.
 _Avoid_: scriptorium (its machine name only), flashcards
 
@@ -30,7 +30,7 @@ _Avoid_: ladder, lesson, set
 A card that asks what a verse means, in a parent's words. The Burrow may draft one; nobody studies it until a parent has read and approved it.
 _Avoid_: question note, quiz, comprehension check
 
-**The Owlery** (`owlery`):
+**Mail** (`owlery`):
 The family mail and kitchen wall Note Board module (`owlery_letters`, `owlery_note_sheets`). Delivery is known; reading is private.
 
 **Groceries & Dinner** (`grocery`):
@@ -42,10 +42,10 @@ The shared household schedule (`calendar_events`) and countdowns (`calendar_coun
 **Music** (`music`):
 Shared household favorite tracks and playlists (`music_hearts`) and per-person default room speakers (`music_home_speakers`).
 
-**Pensieve & The Daily Burrow** (`pensieve`):
+**Memories & The Daily Burrow** (`pensieve`):
 On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo broadsheet front page on the kitchen wall.
 
-**The Marauder's Map** (`map`):
+**House map** (`map`):
 The two-floor etched-ink architectural house map (`map_entities`, `map_spells`), room candles, timers, and header weather.
 
 ### Tasks & Burrow Koin (`tasks`)

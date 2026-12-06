@@ -6,7 +6,7 @@ import '../pensieve.css';
 /** One memory at a time; the next one after thirty seconds (wall mockup A). */
 export const PENSIEVE_TURN_MS = 30_000;
 
-/** The slides the wall may draw: only the panel's own Pensieve routes. */
+/** The slides the wall may draw: only the panel's own Memories routes. */
 export function wallSlides(block: PensievePanelBlock | null | undefined): PensieveSlide[] {
   if (!block) return [];
   return block.slides.filter((slide) => pensieveSrc(slide.src)?.startsWith('/api/panel/m/pensieve/'));
@@ -18,7 +18,7 @@ export function wallYears(slides: readonly PensieveSlide[]): number[] {
 }
 
 /**
- * The Pensieve on the kitchen wall (wall mockup A, C30): the photo in a cream
+ * Memories on the kitchen wall (wall mockup A, C30): the photo in a cream
  * frame, its gallery label beside it — the year large, how long ago, who and
  * where — and a row of year chips under it with the current year marked by a
  * dot AND a ring AND `aria-current`, never by colour alone. The wall has no
@@ -59,8 +59,8 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
   const stale = staleLine(block.status, block.asOf, now);
   if (line) {
     return (
-      <section className="pv-panel" aria-label="The Pensieve">
-        <p className="pv-eyebrow">The Pensieve · on this day</p>
+      <section className="pv-panel" aria-label="Memories">
+        <p className="pv-eyebrow">Memories · on this day</p>
         <p className="pv-wall-line" data-pensieve-status={block.status}>{line}</p>
       </section>
     );
@@ -81,7 +81,7 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
     />
   ));
   return (
-    <section className="pv-panel" aria-label="The Pensieve">
+    <section className="pv-panel" aria-label="Memories">
       <div className="pv-one-row">
         {onOpen ? (
           <button
@@ -97,7 +97,7 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
           </button>
         ) : <div className="pv-one">{photos}</div>}
         <div className="pv-capside" aria-live="off">
-          <p className="pv-eyebrow">The Pensieve · on this day</p>
+          <p className="pv-eyebrow">Memories · on this day</p>
           <div className="pv-yr">{current.year}</div>
           <div className="pv-k">{current.ago}</div>
           <div className="pv-t">{who || 'The Family'}</div>
@@ -117,7 +117,7 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
   );
 }
 
-/** The Pensieve pane the wall mounts: the pane above, keeping for itself which of its pictures have loaded. */
+/** The Memories pane the wall mounts: the pane above, keeping for itself which of its pictures have loaded. */
 export function PensieveWallSection(props: Omit<PensieveWallPaneProps, 'loaded' | 'onLoaded' | 'onFailed'>) {
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const onLoaded = (src: string) => setLoaded((known) => (known.has(src) ? known : new Set(known).add(src)));
@@ -130,7 +130,7 @@ export function PensieveWallSection(props: Omit<PensieveWallPaneProps, 'loaded' 
   return <PensieveWallPane {...props} loaded={loaded} onFailed={onFailed} onLoaded={onLoaded} />;
 }
 
-/** The wall's clock for the Pensieve: one step every thirty seconds while there is more than one slide. */
+/** The wall's clock for Memories: one step every thirty seconds while there is more than one slide. */
 export function usePensieveTurn(count: number): number {
   const [index, setIndex] = useState(0);
   useEffect(() => {

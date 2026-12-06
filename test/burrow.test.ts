@@ -379,11 +379,11 @@ describe('module contract', () => {
     const db = freshDb();
     seed(db);
 
-    expect(navigation().some((n) => n.href === '/remembrall' && n.label === 'Remembrall')).toBe(true);
+    expect(navigation().some((n) => n.href === '/memory' && n.label === 'Memory')).toBe(true);
     expect(collectExport(db).some((f) => f.path.startsWith('scriptorium/'))).toBe(true);
 
     const without = MODULES.filter((m) => m.id !== 'scriptorium');
-    expect(navigation(without).some((n) => n.href === '/remembrall')).toBe(false);
+    expect(navigation(without).some((n) => n.href === '/memory')).toBe(false);
     expect(collectExport(db, without).some((f) => f.path.startsWith('scriptorium/'))).toBe(false);
     // Was `.length === 0`, which only held while Scriptorium was the only
     // module. The claim is that ITS schema leaves, not that the plan empties.

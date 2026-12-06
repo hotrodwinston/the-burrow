@@ -169,7 +169,7 @@ export function Profile({
             <div><dt>Birthday</dt><dd>{formatBirthday(person.birthday)}</dd></div>
             <div><dt>Joined</dt><dd>{formatJoined(person.created_at)}</dd></div>
           </dl>
-          {owl ? <p className="fc-owl-line">Their owl is {owl.name}</p> : null}
+          {owl ? <p className="fc-owl-line">Their messenger is {owl.name}</p> : null}
         </section>
 
         <section className="card fc-profile-card" aria-labelledby="fc-memory">

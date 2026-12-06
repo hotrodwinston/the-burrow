@@ -12,9 +12,9 @@ import type { IconName } from './icons.tsx';
  */
 export const NAV_GROUPS: readonly { id: string; title: string | null; hrefs: readonly string[] }[] = [
   { id: 'today', title: null, hrefs: ['/'] },
-  { id: 'scripture', title: 'Scripture & memory', hrefs: ['/remembrall'] },
+  { id: 'scripture', title: 'Scripture & memory', hrefs: ['/memory'] },
   { id: 'house', title: 'The house', hrefs: ['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings'] },
-  { id: 'together', title: 'Together', hrefs: ['/owlery', '/pensieve', '/family'] },
+  { id: 'together', title: 'Together', hrefs: ['/mail', '/memories', '/family'] },
 ];
 
 /** The Keeper's door hangs at the foot, apart from the family's places. */
@@ -44,15 +44,15 @@ export function groupNavigation(nav: readonly NavItem[]): { groups: NavGroup[]; 
 
 const NAV_ICON: Record<string, IconName> = {
   '/': 'home',
-  '/remembrall': 'orb',
+  '/memory': 'orb',
   '/calendar': 'cal',
   '/wall-settings': 'tv',
   '/map': 'map',
   '/music': 'music',
   '/tasks': 'broom',
   '/grocery': 'basket',
-  '/owlery': 'letter',
-  '/pensieve': 'basin',
+  '/mail': 'letter',
+  '/memories': 'basin',
   '/family': 'people',
   '/admin': 'key',
 };
@@ -69,12 +69,12 @@ export function navLabel(item: Pick<NavItem, 'href' | 'label'>): string {
 /**
  * THE PHONE BAR: four places and More — five slots.
  */
-export const MOBILE_PINNED_HREFS = ['/', '/remembrall', '/tasks', '/owlery'] as const;
+export const MOBILE_PINNED_HREFS = ['/', '/memory', '/tasks', '/mail'] as const;
 
 /** One short word each, so no label is cut short on a 320px phone. */
 export const BAR_LABELS: Record<(typeof MOBILE_PINNED_HREFS)[number], string> = {
   '/': 'Today',
-  '/remembrall': 'Anki',
+  '/memory': 'Memory',
   '/tasks': 'Tasks',
-  '/owlery': 'Letters',
+  '/mail': 'Mail',
 };

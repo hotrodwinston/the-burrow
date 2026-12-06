@@ -67,7 +67,7 @@ afterEach(() => {
 describe('refusal invalidates earlier sends', () => {
   test("a page's 403, then an earlier send's late 200: neither stored nor delivered (audit P1-1)", async () => {
     openAs(STAMP.a);
-    beginVisit('/owlery');
+    beginVisit('/mail');
     holdFetches();
     const first = call<unknown>('/api/m/owlery/mailbox');
     await tick();
@@ -83,7 +83,7 @@ describe('refusal invalidates earlier sends', () => {
 
   test('the late earlier send that fails instead raises no earlier-copy line', async () => {
     openAs(STAMP.a);
-    beginVisit('/owlery');
+    beginVisit('/mail');
     holdFetches();
     const first = call<unknown>('/api/m/owlery/mailbox');
     await tick();

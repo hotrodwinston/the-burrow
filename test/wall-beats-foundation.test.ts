@@ -297,9 +297,9 @@ describe('the Pensieve and Map seams, while their lanes are off', () => {
     const wall = (path: string, method = 'GET') =>
       app.fetch(new Request(`http://burrow.local/api/panel/m${path}`, { method }), '192.0.2.42').then((res) => res.status);
     if (!timerStart.READY) expect(await wall('/map/timer-start', 'POST')).toBe(404);
-    if (!faces.READY) expect(await wall(`/pensieve/face/${userId('Nora')}`)).toBe(404);
+    if (!faces.READY) expect(await wall(`/memories/face/${userId('Nora')}`)).toBe(404);
     // On or off, a motion id that is no slide of today's answers 404.
-    expect(await wall('/pensieve/motion/00000000-0000-4000-8000-000000000000')).toBe(404);
+    expect(await wall('/memories/motion/00000000-0000-4000-8000-000000000000')).toBe(404);
     app.db.close();
   });
 

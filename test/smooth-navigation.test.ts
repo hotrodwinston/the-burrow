@@ -112,46 +112,46 @@ describe('stamps and scroll memory', () => {
     expect(first.burrow).toBe(1);
     expect(first.index).toBe(0);
     expect(first.entry).toMatch(/^[0-9a-f]{24}$/);
-    go('/owlery');
+    go('/mail');
     expect(tab.entries).toHaveLength(2);
     expect(state().index).toBe(1);
     expect(state().entry).not.toBe(first.entry);
-    expect(renders).toEqual(['/owlery']);
+    expect(renders).toEqual(['/mail']);
     expect(typeof (globalThis as any).window.__burrowKept?.stats).toBe('function');
     expect((globalThis as any).window.__burrowKept.stats).toBe(keptStats);   // the store's own reader, closed or open
   });
 
   test('a tap lands at the top; Back and Forward land on each entry\'s own spot', async () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 900;
     go('/tasks');
     expect(tab.scrollY).toBe(0);                 // ISC-42: a door opened by a tap starts at the top
     tab.scrollY = 300;
     await tab.travel(-1);
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     expect(tab.scrollY).toBe(900);               // ISC-41: Back restores the spot
     await tab.travel(1);
     expect(tab.url.pathname).toBe('/tasks');
     expect(tab.scrollY).toBe(300);
-    expect(renders).toEqual(['/owlery', '/tasks', '/owlery', '/tasks']);
+    expect(renders).toEqual(['/mail', '/tasks', '/mail', '/tasks']);
   });
 
   test('two visits to one door in the same history keep two different spots (ISC-95)', async () => {
-    go('/owlery'); tab.scrollY = 400;
+    go('/mail'); tab.scrollY = 400;
     go('/tasks');
-    go('/owlery'); tab.scrollY = 1200;
+    go('/mail'); tab.scrollY = 1200;
     go('/grocery');
     await tab.travel(-1);
     expect(tab.scrollY).toBe(1200);
     await tab.travel(-1);
     expect(tab.url.pathname).toBe('/tasks');
     await tab.travel(-1);
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     expect(tab.scrollY).toBe(400);
   });
 
   test('a door left through the More sheet remembers the locked body offset (ISC-90)', async () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 0;                              // lockBodyScroll: the window reads 0 while the sheet is open
     tab.bodyStyle.position = 'fixed';
     tab.bodyStyle.top = '-640px';
@@ -167,12 +167,12 @@ describe('stamps and scroll memory', () => {
   test('FORGET_SCROLL is empty: /prayer and /prayer/today restore their spot on Back like every door (ISC-41)', async () => {
     expect([...FORGET_SCROLL]).toEqual([]);
     go('/prayer'); tab.scrollY = 700;
-    go('/owlery');
+    go('/mail');
     await tab.travel(-1);
     expect(tab.url.pathname).toBe('/prayer');
     expect(tab.scrollY).toBe(700);
     go('/prayer/today'); tab.scrollY = 420;
-    go('/owlery');
+    go('/mail');
     await tab.travel(-1);
     expect(tab.url.pathname).toBe('/prayer/today');
     expect(tab.scrollY).toBe(420);
@@ -191,9 +191,9 @@ describe('stamps and scroll memory', () => {
       const go = (next) => { if (!nav.showingAlready(next)) nav.push(next, () => {}); };
       window.addEventListener('popstate', (event) => nav.popped(event, () => {}));
       nav.install({ go });
-      go('/owlery'); tab.scrollY = 600;
+      go('/mail'); tab.scrollY = 600;
       go('/tasks');
-      go('/remembrall');
+      go('/memory');
       go('/');
       go('/grocery');
       await tab.travel(-1);                         // the browser's own Back (the phone's edge swipe)
@@ -225,12 +225,12 @@ describe('stamps and scroll memory', () => {
 
 describe('ruling 6: the door already showing', () => {
   test('a tap on the address showing scrolls to the top, keeps the screen and adds no entry', () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 1500;
     const before = tab.entries.length;
-    go('/owlery');
+    go('/mail');
     expect(tab.entries.length).toBe(before);
-    expect(renders).toEqual(['/owlery']);
+    expect(renders).toEqual(['/mail']);
     expect(tab.scrollY).toBe(0);
   });
 
@@ -260,7 +260,7 @@ describe('plain links', () => {
     const corpus = [
       ['http://127.0.0.1:7825/videos/shelf', '/videos/shelf'],
       ['/videos/person/someone?x=1', '/videos/person/someone?x=1'],
-      ['/remembrall/cards#deck', '/remembrall/cards#deck'],
+      ['/memory/cards#deck', '/memory/cards#deck'],
       ['/videos?start=abc', '/videos?start=abc'],
       ['/videos', '/videos'],
     ] as const;
@@ -327,7 +327,7 @@ describe('upload hold', () => {
 
   test('a held Back restores a stamped entry with no render; cancel leaves the history exactly as it was', async () => {
     go('/videos');
-    go('/owlery');
+    go('/mail');
     await tab.travel(-1);                        // the Feed showing, the Owlery ahead
     tab.scrollY = 250;
     const left = state();
@@ -338,18 +338,18 @@ describe('upload hold', () => {
     expect(renders).toEqual([]);                 // no render for the held pop
     expect(tab.url.pathname).toBe('/videos');    // the left entry is back: the same entry, not a copy
     expect(state()).toEqual(left);
-    expect(urls()).toEqual(['/', '/videos', '/owlery']);   // nothing pushed, nothing ahead cut off
+    expect(urls()).toEqual(['/', '/videos', '/mail']);   // nothing pushed, nothing ahead cut off
     expect(tab.at).toBe(1);
     expect(tab.scrollY).toBe(250);
     // Cancel: nothing else happens. A later Forward still reaches the Owlery, a later Back still reaches Today.
     held = false;
     await tab.travel(1);
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     await tab.travel(-1);
     expect(tab.scrollY).toBe(250);
     await tab.travel(-1);
     expect(tab.url.pathname).toBe('/');
-    expect(renders).toEqual(['/owlery', '/videos', '/']);
+    expect(renders).toEqual(['/mail', '/videos', '/']);
   });
 
   test('proceeding after the prompt is one stamped push and one remount', async () => {
@@ -368,7 +368,7 @@ describe('upload hold', () => {
 
   test('the same for Forward', async () => {
     go('/videos');
-    go('/owlery');
+    go('/mail');
     await tab.travel(-1);
     const left = state();
     renders = [];
@@ -378,7 +378,7 @@ describe('upload hold', () => {
     expect(renders).toEqual([]);
     expect(tab.url.pathname).toBe('/videos');
     expect(state()).toEqual(left);               // the entry it left, not a new one after the Owlery
-    expect(urls()).toEqual(['/', '/videos', '/owlery']);
+    expect(urls()).toEqual(['/', '/videos', '/mail']);
     expect(tab.at).toBe(1);
     held = false;
     await tab.travel(-1);                        // cancel: the next Back goes where it went before the hold
@@ -420,7 +420,7 @@ describe('upload hold', () => {
     expect(snapshot()).toEqual(before);          // the same entries, states and position: nothing pushed or replaced
     expect(tab.writes.length).toBe(writes);
     held = false;                                // cancel, then leave by a door and come Back
-    go('/owlery');
+    go('/mail');
     expect(tab.scrollY).toBe(0);
     await tab.travel(-1);
     expect(tab.url.pathname).toBe('/videos');
@@ -574,7 +574,7 @@ describe('restamp', () => {
   });
 
   test('a restamp after a wipe that changed the URL drops that entry\'s opened memory', () => {
-    go('/owlery');
+    go('/mail');
     const levels = mountOpened('owlery:letter');
     levels.open('letter-1');
     (globalThis as any).window.history.replaceState({}, '', '/');
@@ -609,25 +609,25 @@ function mountOpened(kind: OpenedKind, initial: string | null = null) {
 
 describe('opened things', () => {
   test('opening pushes a marker with no id and no URL change; Back closes it at the spot it was opened from', async () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 1100;
     const letter = mountOpened('owlery:letter');
     const pushesBefore = tab.writes.filter((w) => w.kind === 'push').length;
     letter.open('a-private-letter-id-123');
     expect(tab.writes.filter((w) => w.kind === 'push').length).toBe(pushesBefore + 1);
-    expect(tab.url.pathname + tab.url.search).toBe('/owlery');
+    expect(tab.url.pathname + tab.url.search).toBe('/mail');
     expect(state().opened).toEqual(['owlery:letter']);
     tab.scrollY = 0;                               // the letter shows at the top
     await tab.travel(-1);
     letter.ui.update();
     expect(letter.value).toBeNull();
     expect(tab.scrollY).toBe(1100);                // ISC-45
-    expect(renders).toEqual(['/owlery']);          // no new visit for a level
+    expect(renders).toEqual(['/mail']);          // no new visit for a level
     letter.ui.unmount();
   });
 
   test('the app\'s own back control leaves the same history as Back, and nothing reopens (ISC-46)', async () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 500;
     const letter = mountOpened('owlery:letter');
     letter.open('letter-7');
@@ -638,7 +638,7 @@ describe('opened things', () => {
     expect(letter.value).toBeNull();
     expect(tab.scrollY).toBe(500);
     expect(state().opened).toBeUndefined();
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     await tab.travel(-1);                          // the next Back leaves the door
     expect(tab.url.pathname).toBe('/');
     letter.ui.update();
@@ -647,7 +647,7 @@ describe('opened things', () => {
   });
 
   test('the list\'s spot is read before a shorter opened view replaces it and clamps the page (ISC-43, ISC-45)', async () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 1100;
     const letter = mountOpened('owlery:letter');
     letter.openThen('letter-1', () => {
@@ -664,7 +664,7 @@ describe('opened things', () => {
   });
 
   test('closing by the screen\'s own control keeps the opened view\'s own spot for Forward (ISC-95)', async () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 500;
     const letter = mountOpened('owlery:letter');
     letter.open('letter-2');
@@ -682,7 +682,7 @@ describe('opened things', () => {
   });
 
   test('Forward reopens a closed level from memory', async () => {
-    go('/owlery');
+    go('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-9');
     await tab.travel(-1);
@@ -721,13 +721,13 @@ describe('opened things', () => {
   });
 
   test('a Back from another door reopens the level in the screen\'s first render', async () => {
-    go('/owlery');
+    go('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-3');
     letter.ui.unmount();
     go('/tasks');
     await tab.travel(-1);
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     expect(initialOpened<string>('owlery:letter')).toBe('letter-3');
     const again = mountOpened('owlery:letter');
     expect(again.value).toBe('letter-3');
@@ -738,7 +738,7 @@ describe('opened things', () => {
   });
 
   test('another person never reopens what the first person opened', async () => {
-    go('/owlery');
+    go('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-of-a');
     letter.ui.unmount();
@@ -752,7 +752,7 @@ describe('opened things', () => {
 describe('no trace', () => {
   test('every state written is exactly an EntryState and holds no value passed to useOpened (ISC-89)', async () => {
     const secrets = ['private-letter-4f1d9a', 'immich-person-77', 'spotify:album:xyz'];
-    go('/owlery');
+    go('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open(secrets[0]!);
     const person = mountOpened('pensieve:person');
@@ -770,14 +770,14 @@ describe('no trace', () => {
       for (const secret of secrets) expect(text).not.toContain(secret);
       for (const kind of (written.opened as string[] | undefined) ?? []) expect(kind).toMatch(/^[a-z-]+:[a-z-]+$/);
     }
-    expect(new Set(tab.writes.filter((w) => w.kind === 'push').map((w) => w.url))).toEqual(new Set(['/owlery']));
+    expect(new Set(tab.writes.filter((w) => w.kind === 'push').map((w) => w.url))).toEqual(new Set(['/mail']));
     letter.ui.unmount(); person.ui.unmount(); album.ui.unmount();
   });
 });
 
 describe('no dead back', () => {
   test('after a reload with an opened marker, every Back changes the screen or leaves', async () => {
-    go('/owlery');
+    go('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-5');
     letter.ui.unmount();
@@ -787,7 +787,7 @@ describe('no dead back', () => {
     tab.reload();
     uninstall = install({ go });
     expect(state().opened).toBeUndefined();        // ISC-47: the door's list shows
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     renders = [];
     await settle();
     expect(tab.at).toBe(1);                        // the browser was walked onto the list entry
@@ -798,21 +798,21 @@ describe('no dead back', () => {
   });
 
   test('a tab opened straight onto a door: after a reload with an opened thing, Back leaves the Burrow', async () => {
-    startAt('/owlery');
+    startAt('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-1');
     letter.ui.unmount();
-    expect(tab.entries.map((entry) => entry.url)).toEqual(['/owlery', '/owlery']);
+    expect(tab.entries.map((entry) => entry.url)).toEqual(['/mail', '/mail']);
     renders = [];
     await reload();
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     expect(tab.at).toBe(0);                        // on the list entry: nothing in this tab before it, so Back leaves
     expect(state().opened).toBeUndefined();
     expect(renders).toEqual([]);
   });
 
   test('a Back onto an opened entry the app no longer remembers walks on to its list, so the next Back moves', async () => {
-    startAt('/owlery');
+    startAt('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-1');
     letter.ui.unmount();
@@ -820,20 +820,20 @@ describe('no dead back', () => {
     await reload();                                // memory gone while on /tasks
     renders = [];
     await tab.travel(-1);                          // to the forgotten letter: its door's list shows
-    expect(tab.url.pathname).toBe('/owlery');
-    expect(renders).toEqual(['/owlery']);
+    expect(tab.url.pathname).toBe('/mail');
+    expect(renders).toEqual(['/mail']);
     expect(tab.at).toBe(0);                        // walked onto the list entry: the next Back leaves the Burrow
     expect(state().opened).toBeUndefined();
   });
 
   test('more entries that change nothing than the old eight-step bound are still skipped (ISC-96)', async () => {
-    go('/owlery');
+    go('/mail');
     for (let i = 0; i < 12; i += 1) {              // twelve "write to" links that the Owlery tidies back to /owlery
-      go(`/owlery?to=p${i}`);
-      replaceAddress('/owlery');
+      go(`/mail?to=p${i}`);
+      replaceAddress('/mail');
     }
     expect(tab.entries).toHaveLength(14);
-    expect(new Set(tab.entries.slice(1).map((entry) => entry.url))).toEqual(new Set(['/owlery']));
+    expect(new Set(tab.entries.slice(1).map((entry) => entry.url))).toEqual(new Set(['/mail']));
     renders = [];
     await tab.travel(-1);
     await settle(40);
@@ -843,10 +843,10 @@ describe('no dead back', () => {
   });
 
   test('Back still changes the screen when the bound on skips is spent: a replace to the nearest earlier address', async () => {
-    go('/owlery');
+    go('/mail');
     for (let i = 0; i < 105; i += 1) {           // more entries that change nothing than the bound of 100
-      go(`/owlery?to=p${i}`);
-      replaceAddress('/owlery');
+      go(`/mail?to=p${i}`);
+      replaceAddress('/mail');
     }
     expect(tab.entries).toHaveLength(107);
     const pushes = tab.writes.filter((write) => write.kind === 'push').length;
@@ -863,22 +863,22 @@ describe('no dead back', () => {
   });
 
   test('a tab opened straight onto a door: a Back over entries that change nothing, with nothing behind, goes to Today', async () => {
-    startAt('/owlery');
-    go('/owlery?to=a'); replaceAddress('/owlery');
-    go('/owlery?to=b'); replaceAddress('/owlery');
+    startAt('/mail');
+    go('/mail?to=a'); replaceAddress('/mail');
+    go('/mail?to=b'); replaceAddress('/mail');
     renders = [];
     await tab.travel(-1);
     await waitMs(RETURN_SETTLE_MS);              // the last skip asked for an entry that does not exist
     expect(tab.url.pathname).toBe('/');
     expect(renders).toEqual(['/']);
     expect(tab.at).toBe(0);
-    expect(tab.entries.map((entry) => entry.url)).toEqual(['/', '/owlery', '/owlery']);
+    expect(tab.entries.map((entry) => entry.url)).toEqual(['/', '/mail', '/mail']);
     expect(tab.writes.at(-1)).toMatchObject({ kind: 'replace', url: '/' });
   });
 
   test('a skip toward an entry of another document is a Back that leaves the Burrow: nothing is replaced', async () => {
-    startAt('/owlery');
-    go('/owlery?to=a'); replaceAddress('/owlery');
+    startAt('/mail');
+    go('/mail?to=a'); replaceAddress('/mail');
     renders = [];
     const writes = tab.writes.length;
     await tab.travel(-1);                        // the skip asks for the entry behind the tab's first
@@ -891,9 +891,9 @@ describe('no dead back', () => {
   });
 
   test('a run of skips does not record the spots it only passes through (ISC-95)', async () => {
-    go('/owlery');
+    go('/mail');
     tab.scrollY = 700;                           // the first visit's spot
-    go('/owlery?to=x'); replaceAddress('/owlery');
+    go('/mail?to=x'); replaceAddress('/mail');
     tab.scrollY = 300;                           // the second visit to the same address, its own spot
     go('/tasks');
     await tab.travel(-1);
@@ -901,16 +901,16 @@ describe('no dead back', () => {
     await tab.travel(-1);                        // the first visit changes nothing on screen: skipped, to Today
     expect(tab.url.pathname).toBe('/');
     await tab.travel(1);                         // Forward from Today is a real visit to it, at its own spot
-    expect(tab.url.pathname).toBe('/owlery');
+    expect(tab.url.pathname).toBe('/mail');
     expect(tab.scrollY).toBe(700);
   });
 
   test('Back from a fragment entry the shell never heard about lands on the page showing, with no skip and no visit', async () => {
-    go('/owlery');
+    go('/mail');
     renders = [];
-    (globalThis as any).window.history.pushState(null, '', '/owlery#later');   // no popstate reached the shell
+    (globalThis as any).window.history.pushState(null, '', '/mail#later');   // no popstate reached the shell
     await tab.travel(-1);
-    expect(`${tab.url.pathname}${tab.url.hash}`).toBe('/owlery');
+    expect(`${tab.url.pathname}${tab.url.hash}`).toBe('/mail');
     expect(tab.at).toBe(1);
     expect(renders).toEqual([]);
     await tab.travel(-1);
@@ -919,12 +919,12 @@ describe('no dead back', () => {
   });
 
   test('a run of skips keeps its direction even when an entry\'s index disagrees with it', async () => {
-    go('/owlery');
-    go('/owlery?to=a'); replaceAddress('/owlery');
-    go('/owlery?to=b'); replaceAddress('/owlery');
+    go('/mail');
+    go('/mail?to=a'); replaceAddress('/mail');
+    go('/mail?to=b'); replaceAddress('/mail');
     // An entry stamped by an earlier page load can carry any index: give the earliest duplicate a higher one.
     const earliest = tab.entries[1]!.state as EntryState;
-    tab.entries[1] = { state: { ...earliest, index: 99 }, url: '/owlery' };
+    tab.entries[1] = { state: { ...earliest, index: 99 }, url: '/mail' };
     renders = [];
     await tab.travel(-1);
     await settle(30);
@@ -934,7 +934,7 @@ describe('no dead back', () => {
   });
 
   test('once memory of an opened thing is gone (another person), Back skips its dead entries', async () => {
-    go('/owlery');
+    go('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open('letter-6');
     identify({ person: 'person-b', viewedAs: null, role: 'member' });
@@ -946,15 +946,15 @@ describe('no dead back', () => {
   });
 
   test('a same-page fragment the browser handles is no visit and no dead Back, either way', async () => {
-    go('/owlery');
+    go('/mail');
     renders = [];
     // The browser's own fragment navigation: a new entry with no state, then a popstate.
-    (globalThis as any).window.history.pushState(null, '', '/owlery#later');
+    (globalThis as any).window.history.pushState(null, '', '/mail#later');
     for (const listener of tab.windowListeners.get('popstate') ?? []) listener({ state: null });
     expect(state().burrow).toBe(1);
     expect(state().index).toBe(2);
     await tab.travel(-1);
-    expect(tab.url.pathname + tab.url.hash).toBe('/owlery');
+    expect(tab.url.pathname + tab.url.hash).toBe('/mail');
     await tab.travel(1);
     expect(tab.url.hash).toBe('#later');
     expect(renders).toEqual([]);
@@ -967,7 +967,7 @@ describe('no dead back', () => {
   test('an entry with no stamp is played as a Back to the top and stamped on arrival', async () => {
     tab.entries.unshift({ state: null, url: '/from-before' });
     tab.at += 1;
-    go('/owlery');
+    go('/mail');
     await tab.travel(-2);
     expect(tab.url.pathname).toBe('/from-before');
     expect(state().burrow).toBe(1);
@@ -983,7 +983,7 @@ describe('route-level back and addresses', () => {
     await settle();
     expect(tab.url.pathname).toBe('/tasks/family');
     expect(tab.entries).toHaveLength(3);           // nothing pushed
-    go('/owlery');
+    go('/mail');
     go('/tasks/keeper?user=b');
     back('/tasks/family', go);
     expect(tab.url.pathname).toBe('/tasks/family');
@@ -991,9 +991,9 @@ describe('route-level back and addresses', () => {
   });
 
   test('replaceAddress keeps the stamp', () => {
-    go('/owlery?to=someone');
+    go('/mail?to=someone');
     const before = state();
-    replaceAddress('/owlery');
+    replaceAddress('/mail');
     expect(state()).toEqual(before);
     expect(tab.url.search).toBe('');
   });

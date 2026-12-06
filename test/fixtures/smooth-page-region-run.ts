@@ -26,7 +26,7 @@ mock.module('../../client/src/kept.ts', () => ({
 }));
 
 // A window, a document and observers just big enough for the region.
-const page = { scrollY: 0, innerHeight: 800, scrollHeight: 5000, path: '/owlery', fixed: false, noMotion: false };
+const page = { scrollY: 0, innerHeight: 800, scrollHeight: 5000, path: '/mail', fixed: false, noMotion: false };
 const observers = { mutation: new Set<() => void>(), resize: new Set<() => void>() };
 const windowListeners = new Map<string, Set<(event: any) => void>>();
 (globalThis as any).window = {
@@ -288,14 +288,14 @@ if (scenario === 'partial') {
   const on = { visit: 1, direction: 'forward' as const, scrollTo: 0, motion: true };
   const plain = { reducedMotion: false, noPageMotion: false, windowFixed: false };
   const cases: Record<string, string | null> = {};
-  for (const [from, to] of [['/', '/owlery'], ['/', '/review'], ['/review', '/'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
+  for (const [from, to] of [['/', '/mail'], ['/', '/review'], ['/review', '/'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
     ['/', '/videos'], ['/videos', '/videos/shelf'], ['/videos/shelf', '/videos/new'], ['/', '/panel'], ['/panel', '/panel/tasks']] as const) {
     cases[`${from} → ${to}`] = region.entryAttribute('slide', on, from, to, plain);
   }
-  cases['reduced motion'] = region.entryAttribute('slide', on, '/', '/owlery', { ...plain, reducedMotion: true });
-  cases['typing run'] = region.entryAttribute('slide', on, '/', '/owlery', { ...plain, noPageMotion: true });
-  cases['browser Back'] = region.entryAttribute('slide', { ...on, motion: false }, '/', '/owlery', plain);
-  cases['off'] = region.entryAttribute('off', on, '/', '/owlery', plain);
+  cases['reduced motion'] = region.entryAttribute('slide', on, '/', '/mail', { ...plain, reducedMotion: true });
+  cases['typing run'] = region.entryAttribute('slide', on, '/', '/mail', { ...plain, noPageMotion: true });
+  cases['browser Back'] = region.entryAttribute('slide', { ...on, motion: false }, '/', '/mail', plain);
+  cases['off'] = region.entryAttribute('off', on, '/', '/mail', plain);
   result = { cases, pageChange: region.PAGE_CHANGE };
 } else if (scenario === 'fixed') {
   const on = { visit: 1, direction: 'back' as const, scrollTo: 0, motion: true };

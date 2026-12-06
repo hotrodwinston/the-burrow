@@ -144,7 +144,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     note: 'The entity or script names the rooms module calls. Only set what your house actually has; a blank field leaves that control hidden.',
     fields: [
       { key: 'BURROW_DINNER_SCRIPT', label: 'Dinner script', kind: 'text', help: 'For example script.start_dinner_music' },
-      { key: 'BURROW_OWL_SOUND_SCRIPT', label: 'Owlery sound script', kind: 'text', help: 'Played when a letter arrives.' },
+      { key: 'BURROW_OWL_SOUND_SCRIPT', label: 'Mail sound script', kind: 'text', help: 'Played when a letter arrives.' },
       { key: 'BURROW_ZONE_MODE_SCRIPT', label: 'Chore zone mode script', kind: 'text', help: 'Called whenever a zone mode changes.' },
       { key: 'BURROW_ZONE_MODE_LOCK', label: 'Lock zone modes', kind: 'text', help: 'Set to 1, on, true or yes to stop the wall changing zone modes without you.' },
       { key: 'BURROW_ZONE_TIMER_RULE', label: 'openHAB timer rule', kind: 'text', help: 'The openHAB rule name that starts timers. openHAB only.' },
@@ -154,16 +154,16 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
   {
     id: 'ai',
     title: 'AI keys (optional)',
-    note: 'Nothing here is needed for the wall. These keys light up the Remembrall’s optional questions and generated images; the shared OpenAI key is also the Ask door’s last fallback when no endpoint is set above.',
+    note: 'Nothing here is needed for the wall. These keys light up Memory’s optional questions and generated images; the shared OpenAI key is also the Ask door’s last fallback when no endpoint is set above.',
     fields: [
       { key: 'BURROW_OPENAI_KEY', label: 'OpenAI key', kind: 'text', help: 'Also used for image generation and as the Ask fallback.' },
-      { key: 'BURROW_ANTHROPIC_KEY', label: 'Anthropic key', kind: 'text', help: 'For the Remembrall’s Daily Bread questions.' },
+      { key: 'BURROW_ANTHROPIC_KEY', label: 'Anthropic key', kind: 'text', help: 'For Memory’s Daily Bread questions.' },
       { key: 'BURROW_GEMINI_KEY', label: 'Gemini key', kind: 'text', help: 'For image generation.' },
     ],
   },
   {
     id: 'remembrall',
-    title: 'Remembrall pacing',
+    title: 'Memory pacing',
     note: 'How much review and new material a person is offered in a day. These are read when the server starts, so a saved value waits for a restart.',
     fields: [
       { key: 'BURROW_NEW_PER_DAY', label: 'New flashcards a day', kind: 'text', help: 'Default 12.', restart: true },

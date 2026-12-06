@@ -184,7 +184,7 @@ describe('ISC-17 · Browse, the screen (P8b)', () => {
       expect((await h.call(NORA, 'GET', '/study/decks')).body.decks).toEqual([]);
       expect(textOf(s.html())).not.toContain('Studying');
       await s.press('Decks');
-      expect(went).toEqual(['/remembrall']);
+      expect(went).toEqual(['/memory']);
     } finally {
       h.restore();
     }
@@ -209,7 +209,7 @@ describe('ISC-17 · Browse, the screen (P8b)', () => {
         'a:Options', 'a:Verse order', 'a:Add a verse', 'a:Waiting for a parent', 'button:Start studying',
       ]);
       for (const path of ['family-verses/options', 'family-verses/order', 'family-verses/add', 'family-verses/waiting', 'catechism/options', 'catechism/add']) {
-        expect(parent).toContain(`href="/remembrall/decks/${path}"`);
+        expect(parent).toContain(`href="/memory/decks/${path}"`);
       }
       // A parent stops a girl's deck for her: the request names her, and only her list changes.
       const forMaya = await open(ALEX, MAYA);

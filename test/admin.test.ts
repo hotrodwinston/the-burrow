@@ -906,7 +906,7 @@ describe("the Keeper's Desk — sessions, audit, and agent keys", () => {
     }
     expect(scopes.some(({ scope }) => scope === '*' || scope === 'admin')).toBe(false);
     expect(scopes.find(({ scope }) => scope === 'scriptorium:read')?.label).toBe(
-      'The Remembrall — read',
+      'Memory — read',
     );
     expect(scopes.find(({ scope }) => scope === 'scriptorium:read')?.label).not.toContain(
       'scriptorium',

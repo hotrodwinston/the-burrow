@@ -21,15 +21,15 @@ const enc = encodeURIComponent;
 const withUser = (path: string, user?: string | null) => (user ? `${path}${path.includes('?') ? '&' : '?'}user=${enc(user)}` : path);
 
 export const REMEMBRALL_PATHS = {
-  decks: (user?: string | null) => withUser('/remembrall', user),
-  study: (slug: string, user?: string | null) => withUser(`/remembrall/study/${enc(slug)}`, user),
-  browse: (user?: string | null) => withUser('/remembrall/browse', user),
-  stats: () => '/remembrall/stats',
-  options: (slug: string) => `/remembrall/decks/${enc(slug)}/options`,
-  order: (slug: string) => `/remembrall/decks/${enc(slug)}/order`,
-  add: (slug: string) => `/remembrall/decks/${enc(slug)}/add`,
-  waiting: (slug: string) => `/remembrall/decks/${enc(slug)}/waiting`,
-  edit: (note: string, deck?: string | null) => `/remembrall/notes/${enc(note)}/edit${deck ? `?deck=${enc(deck)}` : ''}`,
+  decks: (user?: string | null) => withUser('/memory', user),
+  study: (slug: string, user?: string | null) => withUser(`/memory/study/${enc(slug)}`, user),
+  browse: (user?: string | null) => withUser('/memory/browse', user),
+  stats: () => '/memory/stats',
+  options: (slug: string) => `/memory/decks/${enc(slug)}/options`,
+  order: (slug: string) => `/memory/decks/${enc(slug)}/order`,
+  add: (slug: string) => `/memory/decks/${enc(slug)}/add`,
+  waiting: (slug: string) => `/memory/decks/${enc(slug)}/waiting`,
+  edit: (note: string, deck?: string | null) => `/memory/notes/${enc(note)}/edit${deck ? `?deck=${enc(deck)}` : ''}`,
 } as const;
 
 function decode(part: string): string | null {
@@ -44,7 +44,7 @@ function decode(part: string): string | null {
 /** The screen a path names, or null when it is not one of the nine. */
 export function remembrallRoute(path: string, search = ''): RemembrallRoute | null {
   const parts = path.replace(/\/+$/, '').split('/').slice(1);
-  if (parts[0] !== 'remembrall') return null;
+  if (parts[0] !== 'memory') return null;
   const [, a, b, c, ...rest] = parts;
   if (rest.length) return null;
   if (a === undefined) return { screen: 'decks' };

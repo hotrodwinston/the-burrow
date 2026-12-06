@@ -9,5 +9,5 @@ import { studySwitched } from './state.ts';
  * refusal one layer down, so a caller that forgets the route gate still writes nothing.
  */
 export function requireSwitched(db: DB): void {
-  if (!studySwitched(db)) throw new HttpError(409, 'the new Remembrall is not switched on yet', 'not_switched');
+  if (!studySwitched(db)) throw new HttpError(409, 'the new Memory is not switched on yet', 'not_switched');
 }
