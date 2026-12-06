@@ -44,13 +44,17 @@ button.btn.koin-girl b { font-size: 20px; line-height: 1.2; }
 .koin-switch-word { font-size: 22px; }
 .koin-switch-has { display: block; color: var(--ink-2); }
 
-.koin-pay { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+/* A job's row: its name and the words under it, then Less, the number and More.
+   The name is never cut to an ellipsis. On a phone the Less/More pair does not
+   fit beside the words, so the row wraps and the pair drops under them, held
+   right; on a desktop the pair stays on the name's line. */
+.koin-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
 .koin-pay:last-of-type { border-bottom: 0; }
-.koin-pay-text { flex: 1; min-width: 0; display: grid; }
-.koin-pay-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.koin-pay-text { flex: 1 1 160px; min-width: 0; display: grid; }
+.koin-pay-text b { overflow-wrap: break-word; }
 .koin-pay-text span { color: var(--ink-2); }
 .koin-zone { margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 20px; text-transform: uppercase; }
-.koin-step { display: flex; align-items: center; gap: 6px; }
+.koin-step { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .koin-step .btn { min-width: 64px; min-height: 64px; }
 .koin-value { min-width: 40px; text-align: center; font-size: 24px; font-weight: 700; }
 
