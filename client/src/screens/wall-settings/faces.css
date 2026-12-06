@@ -102,6 +102,8 @@
   border-radius: 14px; border: 2px solid transparent; background: transparent; font: inherit; color: var(--ink); cursor: pointer;
 }
 .wsf-library .wsf-ring { --s: 78px; }
-.wsf-library button > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 21px; font-weight: 600; line-height: 1.1; }
+/* A library name is never cut to an ellipsis: in a third of the phone's card it
+   wraps onto a second line instead. */
+.wsf-library button > b { max-width: 100%; overflow-wrap: break-word; font-size: 21px; font-weight: 600; line-height: 1.1; }
 .wsf-library button[aria-pressed="true"] { border: 3px solid var(--accent); background: var(--surface-2); }
 .wsf-chosen { padding: 0 8px; border-radius: 6px; background: var(--accent); color: var(--surface); font-size: 20px; font-weight: 700; }
