@@ -1,18 +1,42 @@
 /* Burrow Koin on the parents' phone pages (run ISA wall-kit F9;
-   approved mockup beats-9-parents.html). Tokens only. A picked or switched-on
-   control is said in words and drawn with a heavier border, never by colour alone. */
+   approved mockup beats-9-parents.html). Tokens only. A switched-on control is
+   said in words and drawn with a heavier border; a picker's one picked girl is
+   the gold ring on her card (the card's pressed state), with no word of its own. */
 .koin-page { display: grid; gap: var(--section-gap); padding: 0 var(--page-gutter); }
 .koin-head { display: flex; align-items: center; gap: 12px; }
 .koin-head .page-title { margin: 0; }
 .koin-sub { margin: 0; color: var(--on-bg-2); }
 .koin-back { min-height: 48px; min-width: 64px; }
 
-.koin-girls { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.koin-girl { display: grid; justify-items: center; gap: 2px; min-height: 96px; padding: 8px 4px; border: 2px solid var(--line); border-radius: var(--radius); }
-.koin-girl[aria-pressed="true"] { border: 4px solid var(--gold); }
+/* A picker card is a `btn`, and `button.btn` sets `display: inline-flex`; it is
+   bundled after this file, so the card states its layout on `button.btn.koin-girl`
+   to win. The card is a column (ring, name, the words under it) so a name reads
+   across, never one letter per line, and the note gets room for its words. */
+.koin-girls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+button.btn.koin-girl {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-height: 96px;
+  padding: 10px 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--surface-3);
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: center;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* Picked is a ring inside the card's edge: the border never widens, so the grid
+   does not jump when a girl is picked. */
+button.btn.koin-girl[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
+button.btn.koin-girl b { font-size: 20px; line-height: 1.2; }
 .koin-ring { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-pill); border: 2px solid var(--gold); font-weight: 700; }
-.koin-girl-note, .koin-picked { font-size: 20px; }
-.koin-picked { font-weight: 700; }
+.koin-girl-note { font-size: 20px; line-height: 1.25; color: var(--ink-2); }
 
 .koin-card { display: grid; gap: 12px; }
 .koin-switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px; border: 2px solid var(--line); border-radius: var(--radius); text-align: left; }

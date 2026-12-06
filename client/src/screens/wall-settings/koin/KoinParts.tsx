@@ -2,7 +2,8 @@
  * Pieces the Burrow Koin phone pages share (run ISA wall-kit F9;
  * approved mockup beats-9-parents.html): the page head with its way back, the
  * row of girls to pick from, and the read of the parents' Koin page. Lane G's file.
- * A girl's state is always said in words beside her name, never by colour alone.
+ * A girl's earning is always said in words beside her name; the one picked is the
+ * gold ring on her card and its pressed state, with no word of its own.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 // The hub's address, written here rather than imported: sections.ts imports these pages, so importing it back would be a ring.
@@ -30,7 +31,6 @@ export function GirlPicker({ girls, picked, onPick, note }: { girls: KoinGirl[];
           <span className="koin-ring" aria-hidden="true">{girl.name.slice(0, 1)}</span>
           <b>{girl.name}</b>
           <span className="koin-girl-note">{!girl.earns ? 'not earning' : note === 'balance' ? koinWords(girl.balance) : 'earning'}</span>
-          {girl.id === picked ? <span className="koin-picked">picked</span> : null}
         </button>
       ))}
     </div>

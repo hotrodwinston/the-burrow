@@ -80,8 +80,9 @@ describe('the pages', () => {
     expect(html).toContain('<span class="koin-zone">Zone</span>');
     expect(html).toContain('A change pays from their next tick on.');
     expect(html).not.toMatch(/\bSave\b/);
-    // The picked girl is said in words, not by colour alone.
-    expect(html).toMatch(/data-koin-girl="u-dot"[^]*?<span class="koin-picked">picked<\/span>/);
+    // The picked girl is her card's pressed state (the gold ring draws it); she carries no "picked" word.
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-koin-girl="u-dot"/);
+    expect(html).not.toContain('>picked<');
     expect(html).toContain('not earning');
   });
 
