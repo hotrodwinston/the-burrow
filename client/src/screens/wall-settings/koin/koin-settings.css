@@ -71,8 +71,15 @@ button.btn.koin-girl b { font-size: 20px; line-height: 1.2; }
 /* ---------- the shop's price list and the asks (release G4; beats-9-parents screens 2, 5 and 6) ---------- */
 .koin-picture-box { flex: none; width: 64px; height: 64px; border-radius: 50%; }
 .koin-picture-box > .wall-kit-picture { display: block; }
-.koin-shoprow { display: flex; align-items: center; gap: 12px; min-height: 84px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; }
-.koin-shoprow b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A price row: the picture and the item's name, then its price and Change. The
+   name is never cut to an ellipsis (it is a `btn`, so the row states its own
+   layout on `button.btn.koin-shoprow`): on a phone the name takes what the
+   picture leaves and the price and Change drop under it, held right as a pair; a
+   desktop keeps them all on one line. */
+button.btn.koin-shoprow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 12px; text-align: left; }
+.koin-shoprow-who { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.koin-shoprow-who b { min-width: 0; overflow-wrap: break-word; }
+.koin-shoprow-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .koin-shoprow-price { font-weight: 700; color: var(--gold-ink); }
 .koin-shoprow-go { font-size: 20px; color: var(--ink-2); }
 .koin-label { display: flex; justify-content: space-between; margin: 0; font-weight: 700; }
