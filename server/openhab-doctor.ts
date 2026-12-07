@@ -15,7 +15,7 @@
 import type { DB } from './db.ts';
 import { configuredSonosSpeakers } from './ha.ts';
 import { now } from './lib/ids.ts';
-import { defaultItemFor, entityIdForItem, itemFor, openHabConfig, openHabItemMap } from './openhab.ts';
+import { defaultItemFor, deriveItemEntities, itemFor, openHabConfig, openHabItemMap } from './openhab.ts';
 import { weatherEntity } from './modules/map/weather.ts';
 
 /** Where the wall's need for an entity comes from. */
@@ -181,16 +181,18 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
 
   /*
    * The item each entity resolves to: the household's own mapping, then an item
-   * whose name, type or label reads as that entity (`KitchenCeiling` is the
-   * light kitchen_ceiling), then the name convention for what is left.
+   * the wall's client also names (`KitchenCeiling` is the light kitchen_ceiling,
+   * duplicates told apart with `_2`), then the name convention for what is left.
+   * `deriveItemEntities` is the client's own function, so a device the wall can
+   * drive is never reported missing here.
    */
   const derivedItems = new Map<string, string>();
   if (inventory) {
-    for (const name of [...inventory.keys()].sort()) {
-      const entry = inventory.get(name)!;
-      const id = entityIdForItem({ name, type: entry.type, label: entry.label });
-      if (id && !derivedItems.has(id)) derivedItems.set(id, name);
-    }
+    const derived = deriveItemEntities(
+      [...inventory].map(([name, entry]) => ({ name, type: entry.type, label: entry.label })),
+      overrides,
+    );
+    for (const [name, id] of derived) derivedItems.set(id, name);
   }
 
   const entities: DoctorEntity[] = wanted.map((entry) => {

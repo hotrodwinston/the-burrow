@@ -219,7 +219,9 @@ function slugOf(text: string): string {
  * has. openHAB names have no dots and often no domain word (`KitchenCeiling`),
  * so otherwise the item's own **type and label** decide: a Dimmer is a light, a
  * Contact a door sensor, a Number:Temperature a temperature, a Player a media
- * player, and the label supplies the object id the wall shows.
+ * player, and the label supplies the object id the wall shows. A plain Number
+ * (power, a counter, a setpoint openHAB types as Number) is not a reading the
+ * wall draws, so it is not given an id; a temperature is.
  */
 export function entityIdForItem(item: Pick<OpenHabItem, 'name' | 'type' | 'label'>): string | undefined {
   const byName = entityIdFromName(item.name);
@@ -227,9 +229,48 @@ export function entityIdForItem(item: Pick<OpenHabItem, 'name' | 'type' | 'label
   const base = slugOf(item.label?.trim() || '') || slugOf(item.name);
   if (!base) return undefined;
   if (item.type === 'Number:Temperature') return `sensor.${base}`;
-  if (item.type.startsWith('Number')) return `sensor.${base}`;
   const domain = TYPE_DOMAIN[item.type];
   return domain ? `${domain}.${base}` : undefined;
+}
+
+/**
+ * Name every item the wall can address.
+ *
+ * The household's explicit mapping is claimed first, then the ids the items'
+ * own names give, then the ones their type and label give, so a new item can
+ * never rename one that already had a good id. Two items that read as the same
+ * id get `_2`, `_3`. The wall's client and the Keeper's Desk both call this, so
+ * a page and the wall can never disagree about what a device is called.
+ */
+export function deriveItemEntities(
+  items: Iterable<Pick<OpenHabItem, 'name' | 'type' | 'label'>>,
+  overrides: Record<string, string> = {},
+): Map<string, string> {
+  const derived = new Map<string, string>();
+  const taken = new Set<string>();
+  const claim = (name: string, id: string): void => {
+    if (derived.has(name) || taken.has(id)) return;
+    taken.add(id);
+    derived.set(name, id);
+  };
+  for (const [entity, name] of Object.entries(overrides)) claim(name, entity);
+  const byName = new Map<string, Pick<OpenHabItem, 'name' | 'type' | 'label'>>();
+  for (const item of items) byName.set(item.name, item);
+  const names = [...byName.keys()].sort();
+  for (const name of names) {
+    const id = entityIdFromName(name);
+    if (id) claim(name, id);
+  }
+  for (const name of names) {
+    if (derived.has(name)) continue;
+    const id = entityIdForItem(byName.get(name)!);
+    if (!id) continue;
+    let unique = id;
+    let suffix = 2;
+    while (taken.has(unique)) unique = `${id}_${suffix++}`;
+    claim(name, unique);
+  }
+  return derived;
 }
 
 // ── openHAB state → Home Assistant state ─────────────────────────────────────
@@ -738,35 +779,9 @@ export class OpenHabClient {
     return this.items[`${entityId}:mute`] ?? `${this.itemNameFor(entityId)}_Mute`;
   }
 
-  /**
-   * Name every item the wall can address. The household's explicit mapping is
-   * claimed first, then the ids the items' own names give, then the ones their
-   * type and label give, so a new item can never rename one that already had a
-   * good id. Two items that would read as the same id get `_2`, `_3`.
-   */
+  /** Name every item the wall can address, exactly as the Keeper's Desk does. */
   private derive(inventory: Map<string, OpenHabItem>): void {
-    const derived = new Map<string, string>();
-    const taken = new Set<string>();
-    const claim = (name: string, id: string): void => {
-      if (derived.has(name) || taken.has(id)) return;
-      taken.add(id);
-      derived.set(name, id);
-    };
-    for (const [entity, name] of Object.entries(this.items)) claim(name, entity);
-    const names = [...inventory.keys()].sort();
-    for (const name of names) {
-      const id = entityIdFromName(name);
-      if (id) claim(name, id);
-    }
-    for (const name of names) {
-      if (derived.has(name)) continue;
-      const id = entityIdForItem(inventory.get(name)!);
-      if (!id) continue;
-      let unique = id;
-      let suffix = 2;
-      while (taken.has(unique)) unique = `${id}_${suffix++}`;
-      claim(name, unique);
-    }
+    const derived = deriveItemEntities(inventory.values(), this.items);
     const byId = new Map<string, string>();
     for (const [name, id] of derived) byId.set(id, name);
     this.derived = derived;

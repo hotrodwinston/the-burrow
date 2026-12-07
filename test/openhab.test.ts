@@ -51,8 +51,11 @@ describe('openHAB item naming', () => {
     // A name that already reads as an id keeps the id it has.
     expect(entityIdForItem(thing({ name: 'Kitchen_Light', type: 'Dimmer', state: '40', label: 'Kitchen Light' }))).toBe('light.kitchen');
     expect(entityIdForItem(thing({ name: 'LocalWeather_Temperature', type: 'Number:Temperature', state: '19 °C' }))).toBe('sensor.local_weather');
-    // Names that say nothing the wall can use get nothing.
+    // Names that say nothing the wall can use get nothing, and a plain Number is
+    // not a reading the wall draws; a temperature is.
     expect(entityIdForItem(thing({ name: 'AstroSunrise', type: 'DateTime', state: '2026-12-07T07:30:00.000+0000' }))).toBeUndefined();
+    expect(entityIdForItem(thing({ name: 'SolarOutput', type: 'Number:Power', state: '412 W', label: 'Solar Output' }))).toBeUndefined();
+    expect(entityIdForItem(thing({ name: 'RainTotal', type: 'Number', state: '3', label: 'Rain Total' }))).toBeUndefined();
   });
 });
 
@@ -222,6 +225,7 @@ describe('a house whose items are named the openHAB way', () => {
     item({ name: 'GarageContact', type: 'Contact', state: 'CLOSED', label: 'Garage Motion' }),
     item({ name: 'GreenhouseSensor', type: 'Number:Temperature', state: '18.5 °C', label: 'Greenhouse Temperature' }),
     item({ name: 'AstroSunrise', type: 'DateTime', state: '2026-12-07T07:30:00.000+0000' }),
+    item({ name: 'SolarOutput', type: 'Number:Power', state: '412 W', label: 'Solar Output' }),
   ];
 
   function fakeOpenHab(items: OpenHabItem[] = inventory) {
@@ -254,8 +258,11 @@ describe('a house whose items are named the openHAB way', () => {
       'media_player.living_room',
       'sensor.greenhouse_temperature',
     ]);
-    // A DateTime item says nothing the wall can draw, so it is not given a name.
+    // A DateTime item and a plain Number say nothing the wall draws, so they are
+    // not given names; a temperature is.
     expect(client.getStates().some((state) => state.attributes.friendly_name === 'AstroSunrise')).toBe(false);
+    expect(client.getStates().some((state) => state.attributes.friendly_name === 'Solar Output')).toBe(false);
+    expect(client.getStates().some((state) => state.entity_id === 'sensor.greenhouse_temperature')).toBe(true);
     client.stop();
   });
 

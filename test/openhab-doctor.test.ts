@@ -8,6 +8,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { DB } from '../server/db.ts';
 import { openHabDoctor } from '../server/openhab-doctor.ts';
+import { OpenHabClient } from '../server/openhab.ts';
 
 type EntityRow = { entity_id: string; display_name: string | null; hidden: number | null };
 
@@ -95,6 +96,76 @@ describe('the openHAB doctor names what the wall will ask for', () => {
       type: 'Dimmer',
     });
     expect(doctor.counts.missing).toBe(0);
+  });
+
+  test('no device the wall can drive is reported missing', async () => {
+    // The page and the wall must agree item for item, duplicates included: this
+    // asks the page about exactly the entities the wall's own client names.
+    const inventory = [
+      { name: 'KitchenCeiling', type: 'Dimmer', state: 'ON', label: 'Kitchen Ceiling' },
+      { name: 'LampA', type: 'Dimmer', state: '40', label: 'Reading Lamp' },
+      { name: 'LampB', type: 'Dimmer', state: '0', label: 'Reading Lamp' },
+      { name: 'HallwayContact', type: 'Contact', state: 'OPEN', label: 'Hallway Door' },
+      { name: 'LivingRoomSonos', type: 'Player', state: 'PAUSE', label: 'Living Room' },
+      { name: 'GreenhouseSensor', type: 'Number:Temperature', state: '18.5 °C', label: 'Greenhouse Temperature' },
+      { name: 'SolarOutput', type: 'Number:Power', state: '412 W', label: 'Solar Output' },
+    ];
+    const client = new OpenHabClient('http://openhab.local:8080', 'token', {
+      fetch: (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/rest/events')) return new Response(null, { status: 204 });
+        return Response.json(inventory);
+      }) as unknown as typeof fetch,
+    });
+    await client.start();
+    const ids = client.getStates().map((state) => state.entity_id).sort();
+    const doctor = await openHabDoctor(stubDb(ids.map((id) => device(id, id))), {
+      env: ENV,
+      fetchImpl: openhabItems(inventory),
+    });
+    client.stop();
+
+    expect(ids).toEqual([
+      'binary_sensor.hallway_door',
+      'light.kitchen_ceiling',
+      'light.reading_lamp',
+      'light.reading_lamp_2',
+      'media_player.living_room',
+      'sensor.greenhouse_temperature',
+    ]);
+    expect(doctor.entities.every((entity) => entity.exists === true)).toBe(true);
+    expect(doctor.counts).toEqual({ requested: ids.length, found: ids.length, missing: 0 });
+  });
+
+  test('two items sharing a label resolve exactly as the wall resolves them', async () => {
+    const db = stubDb([
+      device('light.reading_lamp', 'Reading Lamp'),
+      device('light.reading_lamp_2', 'Reading Lamp'),
+    ]);
+    const doctor = await openHabDoctor(db, {
+      env: ENV,
+      fetchImpl: openhabItems([
+        { name: 'LampA', type: 'Dimmer', label: 'Reading Lamp' },
+        { name: 'LampB', type: 'Dimmer', label: 'Reading Lamp' },
+      ]),
+    });
+
+    expect(doctor.entities.map((entity) => [entity.entity_id, entity.item, entity.mapping, entity.exists])).toEqual([
+      ['light.reading_lamp', 'LampA', 'derived', true],
+      ['light.reading_lamp_2', 'LampB', 'derived', true],
+    ]);
+    expect(doctor.counts).toEqual({ requested: 2, found: 2, missing: 0 });
+  });
+
+  test('a plain Number is not a reading the wall draws', async () => {
+    const db = stubDb([device('sensor.solar_output', 'Solar Output')]);
+    const doctor = await openHabDoctor(db, {
+      env: ENV,
+      fetchImpl: openhabItems([{ name: 'SolarOutput', type: 'Number:Power', label: 'Solar Output' }]),
+    });
+
+    expect(doctor.entities[0]).toMatchObject({ exists: false, mapping: 'convention', item: 'SolarOutput_Sensor' });
+    expect(doctor.counts.missing).toBe(1);
   });
 
   test('scenes and a named weather entity are asked for beside the devices', async () => {
