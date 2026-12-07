@@ -15,13 +15,13 @@
 import type { DB } from './db.ts';
 import { configuredSonosSpeakers } from './ha.ts';
 import { now } from './lib/ids.ts';
-import { defaultItemFor, itemFor, openHabConfig, openHabItemMap } from './openhab.ts';
+import { defaultItemFor, entityIdForItem, itemFor, openHabConfig, openHabItemMap } from './openhab.ts';
 import { weatherEntity } from './modules/map/weather.ts';
 
 /** Where the wall's need for an entity comes from. */
 export type DoctorSource = 'device' | 'spell' | 'weather' | 'speaker';
-/** Whether the item name came from `BURROW_OPENHAB_ITEMS` or the convention. */
-export type DoctorMapping = 'explicit' | 'convention';
+/** Where the item name came from: the house's own map, the item's name/type/label, or the convention. */
+export type DoctorMapping = 'explicit' | 'derived' | 'convention';
 
 export type DoctorEntity = {
   entity_id: string;
@@ -110,7 +110,7 @@ function requested(db: DB, env: Record<string, string | undefined>): Omit<Doctor
   return wanted;
 }
 
-type OpenHabItems = Map<string, { state: string; type: string }>;
+type OpenHabItems = Map<string, { state: string; type: string; label?: string }>;
 
 /** One bounded read of openHAB's inventory. Answers the failure, never throws it. */
 async function readItems(
@@ -120,7 +120,7 @@ async function readItems(
   timeoutMs: number,
 ): Promise<{ items: OpenHabItems | null; problem: string | null }> {
   try {
-    const response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/rest/items?fields=name,state,type`, {
+    const response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/rest/items?fields=name,state,type,label`, {
       headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -134,11 +134,12 @@ async function readItems(
     const items: OpenHabItems = new Map();
     for (const entry of parsed) {
       if (!entry || typeof entry !== 'object') continue;
-      const { name, state, type } = entry as { name?: unknown; state?: unknown; type?: unknown };
+      const { name, state, type, label } = entry as { name?: unknown; state?: unknown; type?: unknown; label?: unknown };
       if (typeof name !== 'string') continue;
       items.set(name, {
         state: typeof state === 'string' ? state : '',
         type: typeof type === 'string' ? type : '',
+        label: typeof label === 'string' ? label : undefined,
       });
     }
     return { items, problem: null };
@@ -170,42 +171,47 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
   }
 
   const wanted = requested(db, env);
-  const entities: DoctorEntity[] = wanted.map((entry) => {
-    const explicit = overrides[entry.entity_id];
-    let item: string;
-    try {
-      item = itemFor(entry.entity_id, env);
-    } catch {
-      item = explicit ?? defaultItemFor(entry.entity_id);
-    }
-    return {
-      ...entry,
-      item,
-      mapping: explicit ? 'explicit' : 'convention',
-      exists: null,
-      state: null,
-      type: null,
-    };
-  });
 
   let inventory: OpenHabItems | null = null;
   if (config) {
     const read = await readItems(config.baseUrl, config.token, fetchImpl, timeoutMs);
     inventory = read.items;
     if (read.problem) problem = problem ?? read.problem;
-    if (inventory) {
-      for (const entity of entities) {
-        const found = inventory.get(entity.item);
-        if (!found) {
-          entity.exists = false;
-          continue;
-        }
-        entity.exists = true;
-        entity.state = found.state;
-        entity.type = found.type;
-      }
+  }
+
+  /*
+   * The item each entity resolves to: the household's own mapping, then an item
+   * whose name, type or label reads as that entity (`KitchenCeiling` is the
+   * light kitchen_ceiling), then the name convention for what is left.
+   */
+  const derivedItems = new Map<string, string>();
+  if (inventory) {
+    for (const name of [...inventory.keys()].sort()) {
+      const entry = inventory.get(name)!;
+      const id = entityIdForItem({ name, type: entry.type, label: entry.label });
+      if (id && !derivedItems.has(id)) derivedItems.set(id, name);
     }
   }
+
+  const entities: DoctorEntity[] = wanted.map((entry) => {
+    const explicit = overrides[entry.entity_id];
+    const derived = derivedItems.get(entry.entity_id);
+    let item: string;
+    try {
+      item = explicit ?? derived ?? itemFor(entry.entity_id, env);
+    } catch {
+      item = explicit ?? derived ?? defaultItemFor(entry.entity_id);
+    }
+    const found = inventory?.get(item);
+    return {
+      ...entry,
+      item,
+      mapping: explicit ? 'explicit' : derived ? 'derived' : 'convention',
+      exists: inventory ? Boolean(found) : null,
+      state: found ? found.state : null,
+      type: found ? found.type : null,
+    };
+  });
 
   const found = entities.filter((entity) => entity.exists === true).length;
   const missing = entities.filter((entity) => entity.exists === false).length;

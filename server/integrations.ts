@@ -52,7 +52,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     fields: [
       { key: 'BURROW_OPENHAB_URL', label: 'openHAB URL', kind: 'url', help: 'For example http://openhab.local:8080 — include http:// or https://.' },
       { key: 'BURROW_OPENHAB_TOKEN', label: 'openHAB API token', kind: 'text', help: 'openHAB → Settings → API tokens.' },
-      { key: 'BURROW_OPENHAB_ITEMS', label: 'Item name overrides (JSON)', kind: 'json', help: 'Optional. {"light.kitchen":"Kitchen_Ceiling_Light"} for names the convention gets wrong.' },
+      { key: 'BURROW_OPENHAB_ITEMS', label: 'Item name overrides (JSON)', kind: 'json', help: 'Optional. Every item is read from its own type and label (a Dimmer is light.<label>, a Contact a door), so this is only for the few it reads wrongly: {"light.kitchen":"Kitchen_Ceiling_Light"}.' },
       { key: 'BURROW_OPENHAB_WEATHER_ITEM', label: 'Weather temperature item', kind: 'text', help: 'A Number:Temperature item, e.g. LocalWeather_Temperature.' },
       { key: 'BURROW_OPENHAB_WEATHER_CONDITION_ITEM', label: 'Weather condition item', kind: 'text', help: 'Optional String item for the sky, e.g. LocalWeather_Condition.' },
     ],

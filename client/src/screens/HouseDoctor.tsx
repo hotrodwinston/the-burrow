@@ -13,7 +13,7 @@ import './house-doctor.css';
 type DoctorEntity = {
   entity_id: string;
   item: string;
-  mapping: 'explicit' | 'convention';
+  mapping: 'explicit' | 'derived' | 'convention';
   source: 'device' | 'spell' | 'weather' | 'speaker';
   label: string;
   exists: boolean | null;
@@ -43,6 +43,12 @@ const SOURCE: Record<DoctorEntity['source'], string> = {
   spell: 'Scene',
   weather: 'Weather',
   speaker: 'Speaker',
+};
+
+const MAPPING: Record<DoctorEntity['mapping'], string> = {
+  explicit: 'mapped by hand',
+  derived: 'from its type',
+  convention: 'by its name',
 };
 
 function found(entity: DoctorEntity): string {
@@ -150,7 +156,7 @@ export function HouseDoctorArea() {
                   </div>
                   <div className="hd-row-side">
                     <span className="hd-chip">{found(entity)}</span>
-                    <span className="hd-meta">{SOURCE[entity.source]} · {entity.mapping}</span>
+                    <span className="hd-meta">{SOURCE[entity.source]} · {MAPPING[entity.mapping]}</span>
                     {entity.exists === true ? (
                       <span className="hd-meta">{entity.type || 'item'}{entity.state ? ` · ${entity.state}` : ''}</span>
                     ) : null}

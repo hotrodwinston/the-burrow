@@ -35,6 +35,15 @@
  * The default name convention (documented in .env.example) turns
  * `light.living_room` into `LivingRoom_Light`: the object id in PascalCase,
  * then the domain in PascalCase, joined by an underscore.
+ *
+ * The convention cannot name what openHAB actually calls its items, because
+ * openHAB item names carry no dot and often no domain word (`KitchenCeiling`,
+ * `Front_Door`). So an item whose name does not read as an entity id is read
+ * from its **type and label** instead: a Dimmer is `light.kitchen_ceiling`, a
+ * Contact a door (or motion, by its label or tags) sensor, a Number:Temperature
+ * a temperature, a Player a media player — and the label supplies the words the
+ * wall shows. An item's own name still wins when it reads as an id, so a house
+ * already named to the convention keeps the ids it has.
  */
 
 import type {
@@ -60,6 +69,31 @@ const OPENHAB_ACTOR_WINDOW_MS = 10_000;
 
 const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const ITEM_NAME = /^[A-Za-z0-9_]{1,120}$/;
+
+/** Domains the rest of the app knows how to draw and command. */
+const KNOWN_DOMAINS = new Set([
+  'light', 'switch', 'camera', 'media_player', 'sensor', 'binary_sensor',
+  'scene', 'script', 'automation', 'text', 'cover', 'weather',
+]);
+/** The words households actually put after the last underscore, read as domains. */
+const DOMAIN_ALIAS: Readonly<Record<string, string>> = {
+  mediaplayer: 'media_player', player: 'media_player',
+  binarysensor: 'binary_sensor', contact: 'binary_sensor', door: 'binary_sensor', motion: 'binary_sensor',
+  temperature: 'sensor', temp: 'sensor',
+  dimmer: 'light', color: 'light',
+  rollershutter: 'cover',
+};
+/** The domain an item's own type implies, when its name says nothing usable. */
+const TYPE_DOMAIN: Readonly<Record<string, string>> = {
+  Switch: 'switch',
+  Dimmer: 'light',
+  Color: 'light',
+  Player: 'media_player',
+  Contact: 'binary_sensor',
+};
+/** A Contact's own words, read for the device class openHAB does not carry. */
+const MOTION_WORDS = /(?:^|\W)(motion|presence)(?:\W|$)/;
+const WINDOW_WORDS = /(?:^|\W)window(?:\W|$)/;
 
 export type OpenHabItem = {
   name: string;
@@ -151,17 +185,51 @@ export function muteItemFor(entityId: string, env: Record<string, string | undef
   return openHabItemMap(env)[`${entityId}:mute`] ?? `${itemFor(entityId, env)}_Mute`;
 }
 
-/** De-Camel a convention item name: `LivingRoom_Light` → `light.living_room`. */
-function entityIdForItem(name: string): string | undefined {
+/** The entity id an item's own name reads as, or undefined when it reads as none. */
+function entityIdFromName(name: string): string | undefined {
   const match = /^(.+)_([A-Z][A-Za-z0-9]*)$/.exec(name);
   if (!match) return undefined;
-  const domain = match[2]!.toLowerCase();
+  const raw = match[2]!.toLowerCase();
+  const domain = DOMAIN_ALIAS[raw] ?? raw;
+  if (!KNOWN_DOMAINS.has(domain)) return undefined;
   const object = match[1]!
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
     .toLowerCase();
   if (!ENTITY_ID.test(`${domain}.${object}`)) return undefined;
   return `${domain}.${object}`;
+}
+
+/** A label's words as an entity id's object: `Kitchen Ceiling` → `kitchen_ceiling`. */
+function slugOf(text: string): string {
+  return text
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '_')
+    .replaceAll(/^_+|_+$/g, '')
+    .replace(/^(?=\d)/, 'x');
+}
+
+/**
+ * What the wall calls one openHAB item.
+ *
+ * The item's own name wins when it reads as an entity id (`Kitchen_Light` →
+ * `light.kitchen`), so a house already named to the convention keeps the ids it
+ * has. openHAB names have no dots and often no domain word (`KitchenCeiling`),
+ * so otherwise the item's own **type and label** decide: a Dimmer is a light, a
+ * Contact a door sensor, a Number:Temperature a temperature, a Player a media
+ * player, and the label supplies the object id the wall shows.
+ */
+export function entityIdForItem(item: Pick<OpenHabItem, 'name' | 'type' | 'label'>): string | undefined {
+  const byName = entityIdFromName(item.name);
+  if (byName) return byName;
+  const base = slugOf(item.label?.trim() || '') || slugOf(item.name);
+  if (!base) return undefined;
+  if (item.type === 'Number:Temperature') return `sensor.${base}`;
+  if (item.type.startsWith('Number')) return `sensor.${base}`;
+  const domain = TYPE_DOMAIN[item.type];
+  return domain ? `${domain}.${base}` : undefined;
 }
 
 // ── openHAB state → Home Assistant state ─────────────────────────────────────
@@ -203,6 +271,14 @@ const LIGHT_ON = new Set(['ON', 'on']);
 const LIGHT_OFF = new Set(['OFF', 'off']);
 const PLAYER: Record<string, string> = { PLAY: 'playing', PAUSE: 'paused', OFF: 'off', ON: 'on' };
 
+/** A Contact says what it guards in its label or tags; openHAB has no device class. */
+function contactDeviceClass(item: OpenHabItem): string {
+  const words = `${item.label ?? ''} ${(item.tags ?? []).join(' ')}`.toLowerCase();
+  if (MOTION_WORDS.test(words)) return 'motion';
+  if (WINDOW_WORDS.test(words)) return 'window';
+  return 'door';
+}
+
 /**
  * One openHAB item as the Home Assistant-ish `HAState` the rest of the app
  * already reads. Numbers keep their unit as `unit_of_measurement`, a Dimmer
@@ -216,15 +292,26 @@ export function stateFromItem(item: OpenHabItem, entityId: string, at: string): 
   if (item.type === 'Switch') {
     state = LIGHT_ON.has(raw) ? 'on' : LIGHT_OFF.has(raw) ? 'off' : state;
   } else if (item.type === 'Dimmer') {
+    // Usually a percentage, but a dimmer can report ON/OFF before its level
+    // arrives; that is on, not off.
     const pct = numeric(raw);
-    state = pct !== null && pct > 0 ? 'on' : 'off';
-    if (pct !== null) attributes.brightness = Math.max(1, Math.min(255, Math.round((pct / 100) * 255)));
+    state = pct !== null
+      ? (pct > 0 ? 'on' : 'off')
+      : LIGHT_ON.has(raw) ? 'on' : LIGHT_OFF.has(raw) ? 'off' : state;
+    attributes.brightness = pct !== null
+      ? Math.max(1, Math.min(255, Math.round((pct / 100) * 255)))
+      : state === 'on' ? 255 : 0;
     attributes.supported_color_modes = ['brightness'];
   } else if (item.type === 'Color') {
-    const [h, s, b] = raw.split(',').map((part) => numeric(part) ?? 0);
-    state = (b ?? 0) > 0 ? 'on' : 'off';
-    attributes.brightness = Math.max(1, Math.min(255, Math.round(((b ?? 0) / 100) * 255)));
-    attributes.rgb_color = hsbToRgb(h ?? 0, s ?? 0, b ?? 0);
+    if (LIGHT_ON.has(raw) || LIGHT_OFF.has(raw)) {
+      state = LIGHT_ON.has(raw) ? 'on' : 'off';
+      attributes.brightness = state === 'on' ? 255 : 0;
+    } else {
+      const [h, s, b] = raw.split(',').map((part) => numeric(part) ?? 0);
+      state = (b ?? 0) > 0 ? 'on' : 'off';
+      attributes.brightness = Math.max(1, Math.min(255, Math.round(((b ?? 0) / 100) * 255)));
+      attributes.rgb_color = hsbToRgb(h ?? 0, s ?? 0, b ?? 0);
+    }
     attributes.supported_color_modes = ['hs', 'rgb'];
   } else if (item.type === 'Player') {
     state = PLAYER[raw] ?? state;
@@ -239,10 +326,12 @@ export function stateFromItem(item: OpenHabItem, entityId: string, at: string): 
       if (item.type === 'Number:Temperature') {
         attributes.temperature = value;
         attributes.temperature_unit = unit || null;
+        attributes.device_class = 'temperature';
       }
     }
   } else if (item.type === 'Contact') {
     state = raw === 'OPEN' ? 'open' : raw === 'CLOSED' ? 'closed' : state;
+    attributes.device_class = contactDeviceClass(item);
   } else if (item.type === 'Rollershutter') {
     const pct = numeric(raw);
     state = pct === null ? state : String(100 - pct);
@@ -286,7 +375,9 @@ export class OpenHabClient {
   /** Items by name, as openHAB last answered. */
   private inventory = new Map<string, OpenHabItem>();
   /** item name → the entity id the rest of the app calls it. */
-  private readonly known = new Map<string, string>();
+  private derived = new Map<string, string>();
+  /** entity id → the item it came from, so a command reaches the right item. */
+  private itemById = new Map<string, string>();
   private cache = new Map<string, HAState>();
   private readonly entityCommands = new Map<string, number>();
   private readonly actorCommands = new Map<string, number[]>();
@@ -323,9 +414,6 @@ export class OpenHabClient {
     this.items = { ...(options.items ?? openHabItemMap()) };
     this.temperatureItem = options.temperatureItem ?? (process.env.BURROW_OPENHAB_WEATHER_ITEM?.trim() || undefined);
     this.conditionItem = options.conditionItem ?? (process.env.BURROW_OPENHAB_WEATHER_CONDITION_ITEM?.trim() || undefined);
-    for (const [entity, item] of Object.entries(this.items)) {
-      if (ENTITY_ID.test(entity) && ITEM_NAME.test(item)) this.known.set(item, entity);
-    }
   }
 
   // ── lifecycle ──────────────────────────────────────────────────────────────
@@ -389,14 +477,14 @@ export class OpenHabClient {
     if (entityId.startsWith('weather.') && (this.temperatureItem || this.conditionItem)) {
       return this.weatherState(entityId);
     }
-    const item = this.inventory.get(itemFor(entityId, this.envItems()));
+    const item = this.inventory.get(this.itemNameFor(entityId));
     return item ? stateFromItem(item, entityId, new Date(this.now()).toISOString()) : undefined;
   }
 
   getStates(): HAState[] {
     const out = new Map<string, HAState>();
     for (const [name, item] of this.inventory) {
-      const entityId = this.known.get(name) ?? entityIdForItem(name);
+      const entityId = this.derived.get(name);
       if (entityId) out.set(entityId, stateFromItem(item, entityId, new Date(this.now()).toISOString()));
     }
     for (const [id, state] of this.cache) out.set(id, state);
@@ -429,7 +517,7 @@ export class OpenHabClient {
     try {
       const weather = this.weatherState(entityId);
       if (weather) return weather;
-      const name = itemFor(entityId, this.envItems());
+      const name = this.itemNameFor(entityId);
       const response = await this.request(`/rest/items/${encodeURIComponent(name)}`, {
         method: 'GET',
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(2000)]) : AbortSignal.timeout(2000),
@@ -437,7 +525,8 @@ export class OpenHabClient {
       if (!response.ok) return undefined;
       const item = await response.json() as OpenHabItem;
       if (!item || typeof item !== 'object' || typeof item.name !== 'string' || typeof item.state !== 'string') return undefined;
-      this.known.set(item.name, entityId);
+      this.derived.set(item.name, entityId);
+      this.itemById.set(entityId, item.name);
       this.inventory.set(item.name, item);
       const state = stateFromItem(item, entityId, new Date(this.now()).toISOString());
       this.cacheState(state);
@@ -506,15 +595,15 @@ export class OpenHabClient {
     const before = this.cache.get(entityId);
 
     if (service === 'volume_mute') {
-      await this.command(domain === 'media_player' ? muteItemFor(entityId, this.envItems()) : itemFor(entityId, this.envItems()), data.is_volume_muted ? 'ON' : 'OFF');
+      await this.command(this.muteName(entityId), data.is_volume_muted ? 'ON' : 'OFF');
       return { ok: true, state: before };
     }
     if (service === 'volume_set') {
-      await this.command(volumeItemFor(entityId, this.envItems()), String(Math.round(Number(data.volume_level) * 100)));
+      await this.command(this.volumeName(entityId), String(Math.round(Number(data.volume_level) * 100)));
       return { ok: true, state: before };
     }
 
-    const name = itemFor(entityId, this.envItems());
+    const name = this.itemNameFor(entityId);
     const verb = this.commandFor(domain, service, opts?.desiredState, before);
     if (!verb) return notAllowed;
     await this.command(name, verb);
@@ -558,7 +647,7 @@ export class OpenHabClient {
    */
   async announce(entityId: string, text: string): Promise<void> {
     if (!entityId.startsWith('text.')) throw new Error('the announcement target must be a text entity');
-    await this.command(itemFor(entityId, this.envItems()), text);
+    await this.command(this.itemNameFor(entityId), text);
   }
 
   /**
@@ -635,8 +724,53 @@ export class OpenHabClient {
 
   // ── transport ──────────────────────────────────────────────────────────────
 
-  private envItems(): Record<string, string> {
-    return this.items;
+  /** The openHAB item behind one entity id: its override, else what it was derived from, else the convention. */
+  private itemNameFor(entityId: string): string {
+    return this.itemById.get(entityId) ?? itemFor(entityId, this.items);
+  }
+
+  /** A player's volume and mute items, beside the player unless named. */
+  private volumeName(entityId: string): string {
+    return this.items[`${entityId}:volume`] ?? `${this.itemNameFor(entityId)}_Volume`;
+  }
+
+  private muteName(entityId: string): string {
+    return this.items[`${entityId}:mute`] ?? `${this.itemNameFor(entityId)}_Mute`;
+  }
+
+  /**
+   * Name every item the wall can address. The household's explicit mapping is
+   * claimed first, then the ids the items' own names give, then the ones their
+   * type and label give, so a new item can never rename one that already had a
+   * good id. Two items that would read as the same id get `_2`, `_3`.
+   */
+  private derive(inventory: Map<string, OpenHabItem>): void {
+    const derived = new Map<string, string>();
+    const taken = new Set<string>();
+    const claim = (name: string, id: string): void => {
+      if (derived.has(name) || taken.has(id)) return;
+      taken.add(id);
+      derived.set(name, id);
+    };
+    for (const [entity, name] of Object.entries(this.items)) claim(name, entity);
+    const names = [...inventory.keys()].sort();
+    for (const name of names) {
+      const id = entityIdFromName(name);
+      if (id) claim(name, id);
+    }
+    for (const name of names) {
+      if (derived.has(name)) continue;
+      const id = entityIdForItem(inventory.get(name)!);
+      if (!id) continue;
+      let unique = id;
+      let suffix = 2;
+      while (taken.has(unique)) unique = `${id}_${suffix++}`;
+      claim(name, unique);
+    }
+    const byId = new Map<string, string>();
+    for (const [name, id] of derived) byId.set(id, name);
+    this.derived = derived;
+    this.itemById = byId;
   }
 
   private commandFor(domain: string, service: string, desired: 'on' | 'off' | undefined, before: HAState | undefined): string | undefined {
@@ -719,7 +853,10 @@ export class OpenHabClient {
       const item = raw as OpenHabItem;
       if (typeof item.name !== 'string' || typeof item.state !== 'string' || typeof item.type !== 'string') continue;
       next.set(item.name, item);
-      const entityId = this.known.get(item.name) ?? entityIdForItem(item.name);
+    }
+    this.derive(next);
+    for (const [name, item] of next) {
+      const entityId = this.derived.get(name);
       if (entityId) this.cache.set(entityId, stateFromItem(item, entityId, at));
     }
     this.inventory = next;
@@ -794,7 +931,7 @@ export class OpenHabClient {
     this.inventory.set(name, next);
     this.lastSuccess = this.now();
     this.syncHealthy = true;
-    const entityId = this.known.get(name) ?? entityIdForItem(name);
+    const entityId = this.derived.get(name);
     if (entityId) {
       this.entityEpochs.set(entityId, ++this.stateEpoch);
       this.cache.set(entityId, stateFromItem(next, entityId, new Date(this.now()).toISOString()));

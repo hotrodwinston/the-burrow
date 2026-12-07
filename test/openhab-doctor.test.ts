@@ -27,7 +27,7 @@ const ENV = {
   BURROW_OPENHAB_TOKEN: 'oh.secret-token',
 };
 
-function openhabItems(items: { name: string; state?: string; type?: string }[]): typeof fetch {
+function openhabItems(items: { name: string; state?: string; type?: string; label?: string }[]): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
     if (!url.includes('/rest/items')) throw new Error(`unexpected call ${url}`);
@@ -57,7 +57,27 @@ describe('the openHAB doctor names what the wall will ask for', () => {
       ['light.living_room', 'LivingRoom_Light', true, 'ON'],
       ['light.kitchen', 'Kitchen_Light', false, null],
     ]);
-    expect(doctor.entities.every((entity) => entity.mapping === 'convention')).toBe(true);
+    expect(doctor.entities.map((entity) => entity.mapping)).toEqual(['derived', 'convention']);
+  });
+
+  test('an item named the openHAB way is found from its type and label', async () => {
+    const db = stubDb([
+      device('light.kitchen_ceiling', 'Kitchen Ceiling'),
+      device('sensor.greenhouse_temperature', 'Greenhouse Temperature'),
+    ]);
+    const doctor = await openHabDoctor(db, {
+      env: ENV,
+      fetchImpl: openhabItems([
+        { name: 'KitchenCeiling', type: 'Dimmer', state: 'ON', label: 'Kitchen Ceiling' },
+        { name: 'GreenhouseSensor', type: 'Number:Temperature', state: '18.5 °C', label: 'Greenhouse Temperature' },
+      ]),
+    });
+
+    expect(doctor.counts).toEqual({ requested: 2, found: 2, missing: 0 });
+    expect(doctor.entities.map((entity) => [entity.entity_id, entity.item, entity.mapping, entity.exists])).toEqual([
+      ['light.kitchen_ceiling', 'KitchenCeiling', 'derived', true],
+      ['sensor.greenhouse_temperature', 'GreenhouseSensor', 'derived', true],
+    ]);
   });
 
   test('an explicit mapping wins, and the count says how many were written by hand', async () => {
