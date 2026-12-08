@@ -3389,6 +3389,19 @@ body > .tasks-family-modal > .tasks-overlay {
   pointer-events: none;
 }
 .ow-inkwrap:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ow-parch-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 12px;
+  pointer-events: none;
+  color: var(--ink-2);
+  font-family: var(--hand);
+  font-size: 18px;
+  text-align: center;
+}
 .ow-tool-draw .ow-inkwrap {
   pointer-events: auto;
   touch-action: none;

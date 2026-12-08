@@ -198,7 +198,7 @@ describe('family profile privacy contracts', () => {
     });
     expect(familySendState('me', 'leo', { kind: 'ready', mailbox: away })).toEqual({
       kind: 'disabled',
-      label: 'Juniper is out carrying a letter — back soon',
+      label: 'A letter is on its way — back soon',
     });
   });
 

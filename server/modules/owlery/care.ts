@@ -129,7 +129,7 @@ export function careFor(db: DB, userId: string, at = new Date()): OwlCare | null
 
 function requireOwl(db: DB, userId: string): void {
   if (!db.query('SELECT 1 FROM owlery_owls WHERE user_id = ?').get(userId)) {
-    throw badRequest('claim a messenger first');
+    throw badRequest('open your mailbox first');
   }
 }
 

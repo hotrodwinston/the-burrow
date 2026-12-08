@@ -42,7 +42,7 @@ export function familySendState(
   if (state.mailbox.owl && state.mailbox.owl_away) {
     return {
       kind: 'disabled',
-      label: `${state.mailbox.owl.name} is out carrying a letter — back soon`,
+      label: 'A letter is on its way — back soon',
     };
   }
   return { kind: 'send', label: '✉ Send a letter' };
@@ -229,7 +229,6 @@ export function Family({
 }) {
   const [people, setPeople] = useState<FamilyPerson[]>(() => kept(() => api.people()) ?? []);
   const [progress, setProgress] = useState<Progress[]>(() => kept(() => api.progress()) ?? []);
-  const [owls, setOwls] = useState<Owl[]>([]);
   const [mailboxState, setMailboxState] = useState<FamilyMailboxState>(() => {
     const box = kept(() => api.mailbox());
     return box ? { kind: 'ready', mailbox: box } : { kind: 'loading' };
@@ -239,7 +238,6 @@ export function Family({
     const refused = (clear: () => void) => (error: unknown) => { if (isRefusal(error)) clear(); };
     api.people().then(setPeople).catch(refused(() => setPeople([])));
     api.progress().then(setProgress).catch(refused(() => setProgress([])));
-    api.owls().then(({ owls }) => setOwls(owls)).catch(() => {});
     api.mailbox()
       .then((mailbox) => setMailboxState({ kind: 'ready', mailbox }))
       .catch((error: unknown) => setMailboxState((now) => (now.kind === 'ready' && !isRefusal(error) ? now : { kind: 'failed' })));
@@ -255,8 +253,6 @@ export function Family({
           const prog = byId.get(p.id);
           const profilePath = `/family/${encodeURIComponent(p.slug)}`;
           const sendState = familySendState(me.id, p.id, mailboxState);
-          const owl = owls.find((candidate) => candidate.user_id === p.id);
-          const owlLine = owl?.care ? familyOwlLine({ ...owl, care: owl.care }) : null;
           return (
             <article className="fcard fc-card-hit" key={p.id}>
               <a
@@ -281,12 +277,6 @@ export function Family({
                   <dt>Studied today</dt>
                   <dd>{prog ? formatStudiedToday(prog.studied_today).replace(' · ', ' reviews · ') : '—'}</dd>
                 </div>
-                {owlLine ? (
-                  <div className="fc-owl-row">
-                    <dt>{owlLine.dt.replace(/(\S)\(/g, '$1 (')}</dt>
-                    <dd>{owlLine.dd}</dd>
-                  </div>
-                ) : null}
               </dl>
               <FamilyWellness name={p.name} days={p.wellness ?? []} />
               {sendState.kind === 'disabled' ? (

@@ -312,174 +312,33 @@ describe("her owl's corner", () => {
     });
   });
 
-  test('the corner source is wired without adding SVG assets or unsafe colour styles', () => {
+  test('the mailbox no longer shows an owl corner, and the care routes stay for older letters', () => {
     const owlerySource = readFileSync(
       new URL('../client/src/screens/Owlery.tsx', import.meta.url),
       'utf8',
     );
     const apiSource = readFileSync(new URL('../client/src/api.ts', import.meta.url), 'utf8');
-    const cssSource = readFileSync(new URL('../client/src/app.css', import.meta.url), 'utf8');
-    const owleryStart = cssSource.indexOf('/* ── owlery:');
-    const owleryEnd = cssSource.indexOf('/* ── The Quill', owleryStart);
-    const cornerStart = owlerySource.indexOf('<section className="ow-care card"');
-    const cornerEnd = owlerySource.indexOf('{mailbox.owl_away ?', cornerStart);
 
     expect(owlerySource.length).toBeGreaterThan(0);
-    expect(apiSource.length).toBeGreaterThan(0);
-    expect(cssSource.length).toBeGreaterThan(0);
-    expect(owleryStart).toBeGreaterThanOrEqual(0);
-    expect(owleryEnd).toBeGreaterThan(owleryStart);
-    expect(cornerStart).toBeGreaterThanOrEqual(0);
-    expect(cornerEnd).toBeGreaterThan(cornerStart);
-    const owleryCss = cssSource.slice(owleryStart, owleryEnd);
-    const cornerSource = owlerySource.slice(cornerStart, cornerEnd);
-    expect(owleryCss.length).toBeGreaterThan(0);
-    expect(cornerSource.length).toBeGreaterThan(0);
-
-    expect(owlerySource).toContain('data-care={owlRingState(');
-    expect(owlerySource).toContain('className="ow-care-badge"');
-    expect(owlerySource).toContain('className="ow-care card"');
-    expect(owlerySource).toContain('className="ow-trinkets"');
-    expect(owlerySource).toContain('🫙 The treat jar is full — it always is.');
-    expect(owlerySource).toContain('Her first trinket comes at 5 letters.');
-    expect(owlerySource).not.toContain('<use ');
-    expect(owlerySource.match(/<svg\b/g) ?? []).toHaveLength(6);
-    expect(cornerSource).toContain(
-      '{notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}',
-    );
-
+    expect(owlerySource).not.toContain('className="ow-care card"');
+    expect(owlerySource).not.toContain('data-care={owlRingState(');
+    expect(owlerySource).not.toContain('className="ow-care-badge"');
+    expect(owlerySource).not.toContain('className="ow-trinkets"');
+    expect(owlerySource).not.toContain('Her first trinket comes at 5 letters.');
+    expect(owlerySource).not.toContain('The treat jar is full');
     expect(apiSource).toContain("'/api/m/owlery/owl/feed'");
     expect(apiSource).toContain("'/api/m/owlery/owl/preen'");
     expect(apiSource).toContain('care: OwlCare | null');
-
-    expect(owleryCss).toContain('.ow-care');
-    expect(owleryCss).toContain('.ow-trinkets');
-    expect(owleryCss).toContain('.ow-trinket-next');
-    expect(owleryCss).toMatch(/\.ow-trinket-next\s*\{[^}]*opacity:\s*\.55/s);
-    expect(owleryCss).toContain('[data-care~="hungry"]');
-    expect(owleryCss).toMatch(/\.ow-owlrow\s*>\s*div\s*\{[^}]*min-width:\s*0/s);
-    expect(owleryCss).toMatch(/\.ow-name\s*\{[^}]*overflow-wrap:\s*anywhere/s);
-    expect(owleryCss).toMatch(/\.ow-care\s*\{[^}]*overflow-wrap:\s*anywhere/s);
-    expect(owleryCss).toMatch(/\.ow-care-actions\s+\.cta\s*\{[^}]*min-height:\s*44px/s);
-    expect(owleryCss).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
-    expect(owleryCss).not.toMatch(/transition\s*:[^;]*background/i);
-    expect(owleryCss).not.toMatch(/transition\s*:[^;]*color/i);
   });
-
-  test('dimmed next-trinket labels keep large-text AA across both card themes', () => {
-    const owlerySource = readFileSync(
-      new URL('../client/src/screens/Owlery.tsx', import.meta.url),
-      'utf8',
-    );
-    const cssSource = readFileSync(new URL('../client/src/app.css', import.meta.url), 'utf8');
-    const tokensSource = readFileSync(new URL('../design/tokens.css', import.meta.url), 'utf8');
-    const labelRule = cssSource.match(/\.ow-trinket-label\s*\{([^}]*)\}/)?.[1];
-    const metadataRule = cssSource.match(/\.ow-trinkets small\s*\{([^}]*)\}/)?.[1];
-    const nextRule = cssSource.match(/\.ow-trinket-next\s*\{([^}]*)\}/)?.[1];
-    const cardGradient = cssSource.match(
-      /\.card\s*\{[^}]*background-image:\s*linear-gradient\(180deg,\s*var\(--([a-z0-9-]+)\),\s*var\(--([a-z0-9-]+)\)\)/s,
-    );
-    const nextStart = owlerySource.indexOf('<li className="ow-trinket-next">');
-    const nextEnd = owlerySource.indexOf('</li>', nextStart);
-
-    expect(owlerySource.length, 'the Owlery source corpus is non-empty').toBeGreaterThan(0);
-    expect(cssSource.length, 'the CSS source corpus is non-empty').toBeGreaterThan(0);
-    expect(tokensSource.length, 'the token source corpus is non-empty').toBeGreaterThan(0);
-    expect(nextStart, 'the next-trinket row exists').toBeGreaterThanOrEqual(0);
-    expect(nextEnd, 'the next-trinket row has a closing tag').toBeGreaterThan(nextStart);
-    if (nextStart < 0 || nextEnd <= nextStart) return;
-
-    const nextSource = owlerySource.slice(nextStart, nextEnd);
-    expect(nextSource.match(/<span/g) ?? []).toHaveLength(2);
-    expect(nextSource).not.toContain('<small');
-
-    expect(labelRule, 'primary trinket labels own a non-empty semantic rule').toBeDefined();
-    expect(metadataRule, 'trinket metadata owns a non-empty rule').toBeDefined();
-    expect(nextRule, 'the dimmed next-trinket rule exists').toBeDefined();
-    expect(cardGradient, 'the card gradient exposes both token endpoints').toBeDefined();
-    if (!labelRule || !metadataRule || !nextRule || !cardGradient) return;
-
-    expect(owlerySource.match(/className="ow-trinket-label"/g) ?? []).toHaveLength(2);
-    expect(labelRule).toMatch(/color:\s*var\(--ink\)/);
-    expect(labelRule).toMatch(/font-size:\s*19px/);
-    const labelWeight = Number(labelRule.match(/font-weight:\s*(\d+)/)?.[1]);
-    expect(labelWeight).toBeGreaterThanOrEqual(700);
-    expect(metadataRule).toMatch(/color:\s*var\(--ink-2\)/);
-    expect(metadataRule).toMatch(/font-size:\s*12px/);
-    expect(metadataRule).toMatch(/font-weight:\s*400/);
-    expect(cssSource).not.toMatch(/\.ow-trinkets li > span:last-child\s*\{/);
-    expect(labelRule + metadataRule + nextRule).not.toMatch(
-      /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i,
-    );
-
-    const opacity = Number(nextRule.match(/opacity:\s*([\d.]+)/)?.[1]);
-    expect(opacity).toBe(0.55);
-    const endpoints = cardGradient.slice(1);
-    expect(endpoints).toEqual(['surface', 'surface-2']);
-
-    // Christmas ISC-50: every theme in design/tokens.css, each block bounded by its own closing brace.
-
-    expect(tokenThemes(tokensSource)).toEqual(expect.arrayContaining(['base', 'halloween', ...CHRISTMAS_THEMES]));
-
-    const themes = tokenThemes(tokensSource).map((theme) => [theme, themeBlock(theme, tokensSource)] as const);
-    expect(themes.length).toBeGreaterThan(0);
-    expect(themes.every(([, block]) => Boolean(block))).toBe(true);
-
-    const channels = (hex: string) =>
-      hex
-        .slice(1)
-        .match(/.{2}/g)!
-        .map((part) => Number.parseInt(part, 16) / 255);
-    const luminance = (rgb: number[]) => {
-      const [red, green, blue] = rgb.map((value) =>
-        value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
-      );
-      return red! * 0.2126 + green! * 0.7152 + blue! * 0.0722;
-    };
-    const token = (block: string, name: string) => {
-      const value = block.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1];
-      if (!value) throw new Error(`missing token: ${name}`);
-      return value;
-    };
-    const compositedContrast = (foreground: string, background: string) => {
-      const foregroundChannels = channels(foreground);
-      const backgroundChannels = channels(background);
-      const composited = foregroundChannels.map(
-        (channel, index) => channel * opacity + backgroundChannels[index]! * (1 - opacity),
-      );
-      const first = luminance(composited);
-      const second = luminance(backgroundChannels);
-      return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
-    };
-
-    const ratios = themes.flatMap(([themeName, block]) => {
-      if (!block) throw new Error(`missing theme: ${themeName}`);
-      return endpoints.map((endpoint) => ({
-        themeName,
-        endpoint,
-        ratio: compositedContrast(token(block, 'ink'), token(block, endpoint)),
-      }));
-    });
-    expect(ratios).toHaveLength(themes.length * endpoints.length);
-    expect(ratios.length).toBeGreaterThan(4);
-    for (const { themeName, endpoint, ratio } of ratios) {
-      expect(ratio, `${themeName} ${endpoint} dimmed large text`).toBeGreaterThanOrEqual(3);
-    }
-  });
-});
-
-describe('one line on her Family card', () => {
-  const owl = (care: {
-    resting: boolean;
-    hungry: boolean;
-    ruffled: boolean;
-    flights: number;
-  }) => ({
-    user_id: userId('Leo'),
-    portrait: 1 as const,
-    name: 'Athena',
-    care,
-  });
+  function owl(care: { resting: boolean; hungry: boolean; ruffled: boolean; flights: number }) {
+    return {
+      user_id: 'u-athena',
+      portrait: 1,
+      name: 'Athena',
+      claimed_at: '2026-01-01T00:00:00.000Z',
+      care: { ...care, earned: [], next: null },
+    } as unknown as Parameters<typeof familyOwlLine>[0];
+  }
 
   test('familyOwlLine names all five care states and the delivered flight count', () => {
     expect(familyOwlLine(owl({ resting: true, hungry: false, ruffled: false, flights: 0 })))
@@ -494,7 +353,7 @@ describe('one line on her Family card', () => {
       .toEqual({ dt: 'Athena', dd: 'is content · 5 letters flown' });
   });
 
-  test('the Family source fetches owls once and renders one owl-row site', () => {
+  test('the Family source no longer fetches or renders an owl row', () => {
     const familySource = readFileSync(
       new URL('../client/src/screens/Family.tsx', import.meta.url),
       'utf8',
@@ -505,8 +364,8 @@ describe('one line on her Family card', () => {
 
     expect(familySource.length).toBeGreaterThan(0);
     expect(cssSource.length).toBeGreaterThan(0);
-    expect(familySource.match(/api\.owls\(\)/g) ?? []).toHaveLength(1);
-    expect(familySource.match(/className="fc-owl-row"/g) ?? []).toHaveLength(1);
+    expect(familySource.match(/api\.owls\(\)/g) ?? []).toHaveLength(0);
+    expect(familySource.match(/className="fc-owl-row"/g) ?? []).toHaveLength(0);
     expect(owlRowStart).toBeGreaterThanOrEqual(0);
     expect(owlRowEnd).toBeGreaterThan(owlRowStart);
     const owlRowCss = cssSource.slice(owlRowStart, owlRowEnd + 1);
@@ -656,7 +515,7 @@ describe('owl care queries and writes', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(HttpError);
         expect((error as HttpError).status).toBe(400);
-        expect((error as HttpError).message).toBe('claim a messenger first');
+        expect((error as HttpError).message).toBe('open your mailbox first');
       }
     }
   });
@@ -889,7 +748,7 @@ describe('owl care routes', () => {
       cookie: cookies.Nora,
     });
     expect(noOwl.status).toBe(400);
-    expect(((await noOwl.json()) as { message: string }).message).toBe('claim a messenger first');
+    expect(((await noOwl.json()) as { message: string }).message).toBe('open your mailbox first');
 
     const eli = userId('Eli');
     updateUser(app.db, eli, { role: 'guest' });
@@ -899,7 +758,7 @@ describe('owl care routes', () => {
       cookie: cookies.Eli,
     });
     expect(guest.status).toBe(400);
-    expect(((await guest.json()) as { message: string }).message).toBe('claim a messenger first');
+    expect(((await guest.json()) as { message: string }).message).toBe('open your mailbox first');
 
     const response = await call(app, '/owls', { cookie: cookies.Leo });
     expect(response.status).toBe(200);

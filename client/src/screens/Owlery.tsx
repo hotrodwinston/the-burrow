@@ -558,7 +558,7 @@ type CanvasDragSession = {
   holdTimer: ReturnType<typeof setTimeout> | null;
 };
 
-function OwlPortrait({ portrait }: { portrait: Owl['portrait'] }) {
+export function OwlPortrait({ portrait }: { portrait: Owl['portrait'] }) {
   let drawing: ReactNode;
 
   if (portrait === 1) {
@@ -934,7 +934,7 @@ function ComposeView({
 }: {
   me: Person;
   people: Person[];
-  mailbox: Mailbox & { owl: Owl };
+  mailbox: Mailbox;
   replyTo: string | null;
   back: () => void;
   sent: (mailbox: Mailbox) => Promise<void>;
@@ -969,6 +969,16 @@ function ComposeView({
       typeof navigator !== 'undefined' &&
       typeof navigator.mediaDevices?.getUserMedia === 'function',
   );
+
+  // Focus the words box explicitly. `autoFocus` alone is ignored by some laptop
+  // browsers for a box mounted after a click, which left the caret nowhere and
+  // typing landed on the page instead of the letter.
+  useEffect(() => {
+    if (!focusedTextBoxId) return;
+    parchmentRef.current
+      ?.querySelector<HTMLTextAreaElement>(`textarea[data-box-id="${focusedTextBoxId}"]`)
+      ?.focus();
+  }, [focusedTextBoxId]);
 
   const pointerRef = useRef<number | null>(null);
   const parchmentRef = useRef<HTMLDivElement | null>(null);
@@ -1025,7 +1035,7 @@ function ComposeView({
     }
     if (!ownsActiveCapture || session.lifecycle.discarded || !mountedRef.current) return;
     if (chunks.length === 0) {
-      setNotice('your messenger could not hear that voice — please try once more');
+      setNotice('the recording could not be heard — please try once more');
       return;
     }
 
@@ -1140,7 +1150,7 @@ function ComposeView({
       };
       recorder.onerror = () => {
         if (mountedRef.current) {
-          setNotice('your messenger could not hear that voice — please try once more');
+          setNotice('the recording could not be heard — please try once more');
         }
         stopRecording(true);
       };
@@ -1495,11 +1505,14 @@ function ComposeView({
       landCarriedStamp(event);
       return;
     }
-    if (
-      draftLocked ||
-      tool !== 'write' ||
-      event.target !== event.currentTarget
-    ) {
+    // Writing is asked for by a click anywhere on the paper that is not already
+    // a word, a stamp or a handle. The ink layer is paper too (it is transparent
+    // to the pointer in Write), so a click that lands on it still types.
+    const landedOn = event.target as Element | null;
+    const paper =
+      landedOn === event.currentTarget ||
+      (landedOn !== null && landedOn.closest('.ow-inkwrap') !== null);
+    if (draftLocked || tool !== 'write' || !paper) {
       return;
     }
     event.preventDefault();
@@ -1679,6 +1692,11 @@ function ComposeView({
             onPointerDown={handleParchmentPointerDown}
             onKeyDown={keyCarriedStamp}
           >
+            {tool === 'write' && textBoxes.length === 0 && !draftLocked ? (
+              <p className="ow-parch-hint" aria-hidden="true">
+                Tap or click the paper, then type.
+              </p>
+            ) : null}
             {textBoxes.map((box, index) => (
               <div
                 className="ow-positioned-text-shell"
@@ -1691,6 +1709,7 @@ function ComposeView({
               >
                 <textarea
                   className="ow-positioned-text"
+                  data-box-id={box.id}
                   aria-label={`Letter words ${index + 1}`}
                   value={box.text}
                   readOnly={tool !== 'write'}
@@ -1711,22 +1730,49 @@ function ComposeView({
                     const nextHeight = Math.max(52, element.scrollHeight);
                     const top = element.parentElement?.offsetTop ?? 0;
                     const parchmentHeight = parchmentRef.current?.clientHeight ?? 0;
-                    if (!positionedTextAcceptsGrowth(
+                    const fits = positionedTextAcceptsGrowth(
                       nextText,
                       top,
                       nextHeight,
                       parchmentHeight,
-                    )) {
+                    );
+                    // A box near the bottom used to refuse every extra line the
+                    // moment it reached the paper's edge — typing stopped as if
+                    // the page were full. Lift the words instead, so a letter can
+                    // always be written to the bottom of its paper.
+                    const overflow = top + nextHeight - parchmentHeight;
+                    const canLift =
+                      !fits &&
+                      overflow > 0 &&
+                      nextText.length <= MAX_POSITIONED_TEXT_LENGTH &&
+                      top - overflow >= 0 &&
+                      parchmentHeight > 0;
+                    if (!fits && !canLift) {
                       element.style.height = `${previousHeight}px`;
                       element.value = box.text;
-                      setNotice('The parchment is full — this letter is ready to fly.');
+                      setNotice(
+                        nextText.length > MAX_POSITIONED_TEXT_LENGTH
+                          ? 'This letter is as long as one sheet holds.'
+                          : 'The parchment is full — this letter is ready to fly.',
+                      );
                       return;
                     }
                     element.style.height = `${nextHeight}px`;
                     setTextBoxes((current) =>
                       current.map((currentBox) =>
                         currentBox.id === box.id
-                          ? { ...currentBox, text: nextText }
+                          ? {
+                              ...currentBox,
+                              text: nextText,
+                              ...(canLift
+                                ? {
+                                    y: Math.max(
+                                      0,
+                                      currentBox.y - Math.ceil((overflow / parchmentHeight) * 1000),
+                                    ),
+                                  }
+                                : {}),
+                            }
                           : currentBox,
                       ),
                     );
@@ -1976,17 +2022,17 @@ function ComposeView({
 
           <p className="ow-disclosure">
             <b>Mommy and Daddy can read the post.</b>{' '}
-            That is the house rule, said out loud — the messengers keep everything else to themselves.
+            That is the house rule, said out loud.
           </p>
           {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
           <button className="cta ow-compose-send" type="submit" disabled={!ready}>
             {sentAwaitingMailbox
               ? 'Try the mailbox again'
-              : recording ? 'Finish your recording first' : `Give it to ${mailbox.owl.name}`}
+              : recording ? 'Finish your recording first' : 'Send it'}
           </button>
         </form>
         <p className="ow-quiet">
-          {mailbox.owl.name} takes somewhere between two and ten minutes. She has her ways.
+          A letter takes two to ten minutes to arrive.
         </p>
       </div>
     </main>
@@ -2059,7 +2105,7 @@ function LetterView({
             </div>
             <div className="ow-address">
               <div className="ow-to">For {me.name}</div>
-              <p className="ow-byline">from {from} · carried by {owleryCarrierName(letter.carried_by)}</p>
+              <p className="ow-byline">from {from}</p>
             </div>
             {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
             <button
@@ -2093,8 +2139,7 @@ function LetterView({
           <LayeredLetter letter={opened} from={from} className="ow-open-parch" />
           {opened.voice ? <VoiceBlock from={from} voice={opened.voice} also /> : null}
           <div className="ow-postmark">
-            Delivered by {owleryCarrierName(opened.carried_by)} · {postDay(opened.deliver_at)} ·{' '}
-            {postHour(opened.deliver_at)}
+            Delivered {postDay(opened.deliver_at)} · {postHour(opened.deliver_at)}
           </div>
           <button
             className="ow-seal-button ow-reply"
@@ -2209,9 +2254,7 @@ function ChestView({
                   <div className="ow-chest-route">
                     {kept.sender === me.id ? `To ${audience}` : `From ${from}`}
                   </div>
-                  <div className="ow-postmark">
-                    By {owleryCarrierName(kept.carried_by)} · {postDay(kept.deliver_at)}
-                  </div>
+                  <div className="ow-postmark">{postDay(kept.deliver_at)}</div>
                   <LayeredLetter letter={kept} from={from} className="ow-chest-parch" />
                   {kept.voice ? <VoiceBlock from={from} voice={kept.voice} /> : null}
                 </article>
@@ -2252,10 +2295,10 @@ function OutboxView({
   function statusCopy(letter: OutboxLetter): string {
     if (letter.status === 'flying') {
       return letter.audience === 'everyone'
-        ? 'Flying to everyone…'
-        : `Flying to ${owleryAudienceName(letter.audience, roster)} — ${owleryCarrierName(letter.carried_by)} has her ways`;
+        ? 'Sending to everyone…'
+        : `Sending to ${owleryAudienceName(letter.audience, roster)}…`;
     }
-    if (letter.status === 'landed') return `Landed ${letter.landed} — still sealed`;
+    if (letter.status === 'landed') return `Delivered ${letter.landed} — still sealed`;
     if (letter.status === 'opened') return `Opened ${letter.opened_day}`;
     return 'Sent to everyone';
   }
@@ -2280,7 +2323,7 @@ function OutboxView({
           </div>
         ) : null}
         {loading || error ? null : letters?.length === 0 ? (
-          <p className="ow-quiet">No letters have flown from your messenger yet.</p>
+          <p className="ow-quiet">No letters have been sent yet.</p>
         ) : letters ? (
           <div className="ow-chest ow-outbox">
             {letters.map((letter) => {
@@ -2357,11 +2400,7 @@ export function Owlery({ me }: { me: Person }) {
   const [outboxLoading, setOutboxLoading] = useState(false);
   const [outboxError, setOutboxError] = useState<string | null>(null);
   const [people, setPeople] = useState<Person[]>(() => kept(() => api.people()) ?? []);
-  const [portrait, setPortrait] = useState<Owl['portrait']>(2);
-  const [owlName, setOwlName] = useState('');
   const [pending, setPending] = useState(false);
-  const [feeding, setFeeding] = useState(false);
-  const [preening, setPreening] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // The page the Owlery opened on (the kept copies' reading of the opening rule, else the mailbox), and the page as it
   // stands at the last render. The fresh answers apply the opening rule only while she is still where it opened: a
@@ -2449,15 +2488,19 @@ export function Owlery({ me }: { me: Person }) {
       });
   }, []);
 
+  /**
+   * Open the mailbox. The server still keeps a private sender row per person
+   * (the deliveries it times, and the letters already in flight), but the page
+   * no longer asks anyone to pick or name a creature: opening it is the one tap.
+   */
   async function chooseOwl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const name = owlName.trim();
-    if (!name || pending) return;
+    if (pending) return;
 
     setPending(true);
     setNotice(null);
     try {
-      await api.claimOwl(portrait, name);
+      await api.claimOwl(2, me.name);
       const box = await api.mailbox();
       setMailbox(box);
       const requested = requestedRecipient(window.location.search, people, me.id);
@@ -2468,37 +2511,9 @@ export function Owlery({ me }: { me: Person }) {
         setView('mailbox');
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'that messenger could not be chosen');
+      setNotice(error instanceof Error ? error.message : 'your mailbox could not open');
     } finally {
       setPending(false);
-    }
-  }
-
-  async function feedOwnOwl() {
-    if (feeding) return;
-    setFeeding(true);
-    setNotice(null);
-    try {
-      const { care } = await api.feedOwl();
-      setMailbox((current) => (current ? { ...current, care } : current));
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'the treat did not reach your messenger');
-    } finally {
-      setFeeding(false);
-    }
-  }
-
-  async function preenOwnOwl() {
-    if (preening) return;
-    setPreening(true);
-    setNotice(null);
-    try {
-      const { care } = await api.preenOwl();
-      setMailbox((current) => (current ? { ...current, care } : current));
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'your messenger could not be preened');
-    } finally {
-      setPreening(false);
     }
   }
 
@@ -2603,7 +2618,7 @@ export function Owlery({ me }: { me: Person }) {
         beneath={beneath}
         me={me}
         people={people}
-        mailbox={mailbox as Mailbox & { owl: Owl }}
+        mailbox={mailbox}
         replyTo={replyTo}
         back={closeCompose}
         sent={async (refreshed) => {
@@ -2682,48 +2697,14 @@ export function Owlery({ me }: { me: Person }) {
         <Masthead title="Mail" sub="first visit" />
         <div className="pad">
           <form className="card ow-claim" onSubmit={chooseOwl}>
-            <fieldset className="ow-fieldset">
-              <legend className="label">Choose your messenger</legend>
-              <div className="ow-grid">
-                {([1, 2, 3, 4] as const).map((option) => (
-                  <button
-                    className="ow-pick"
-                    type="button"
-                    key={option}
-                    aria-label={`Messenger portrait ${option}`}
-                    aria-pressed={portrait === option}
-                    onClick={() => {
-                      setPortrait(option);
-                      setNotice(null);
-                    }}
-                  >
-                    <span className="ow-ring">
-                      <OwlPortrait portrait={option} />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-
-            <label className="label ow-name-label" htmlFor="owl-name">And her name?</label>
-            <input
-              id="owl-name"
-              className="field"
-              value={owlName}
-              maxLength={40}
-              autoComplete="off"
-              onChange={(event) => {
-                setOwlName(event.target.value);
-                setNotice(null);
-              }}
-            />
-            <p className="ow-hint">She will carry every letter you ever send. Choose well.</p>
+            <p className="ow-hint">
+              Your mailbox is ready when you are. Write to anyone in the family, and grown-ups can read the post.
+            </p>
             {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
-            <button className="cta ow-claim-button" type="submit" disabled={!owlName.trim() || pending}>
-              She's mine ❧
+            <button className="cta ow-claim-button" type="submit" disabled={pending}>
+              {pending ? 'Opening…' : 'Open my mailbox'}
             </button>
           </form>
-          <p className="ow-quiet">You can visit her whenever you like. She likes that.</p>
         </div>
       </main>
     );
@@ -2741,9 +2722,6 @@ export function Owlery({ me }: { me: Person }) {
 
   const roster = new Map(people.map((person) => [person.id, person]));
   const senderName = (letter: Letter) => owlerySenderName(letter.sender, roster);
-  const cornerCopy = mailbox.care
-    ? owlCornerCopy(mailbox.care, mailbox.owl.name)
-    : null;
 
   return (
     <main className="touch wide" aria-label={`${me.name}'s Mail`}>
@@ -2751,117 +2729,6 @@ export function Owlery({ me }: { me: Person }) {
       <Masthead title="Mail" sub={SHORT_DATE(new Date())} />
       <div className="pad ow-mailbox">
         <div className="ow-column">
-          <section className="ow-owlrow" aria-label={`${mailbox.owl.name}'s flight status`}>
-            <span className="ow-ring" data-care={owlRingState(mailbox.care)}>
-              <OwlPortrait portrait={mailbox.owl.portrait} />
-              {mailbox.care?.hungry || mailbox.care?.ruffled ? (
-                <span className="ow-care-badge" aria-hidden="true">
-                  {mailbox.care.hungry ? '🍖' : null}
-                  {mailbox.care.ruffled ? '🪮' : null}
-                </span>
-              ) : null}
-            </span>
-            <div>
-              <div className="ow-name">{mailbox.owl.name}</div>
-              <div className="ow-status">
-                {mailbox.owl_away ? (
-                  <><b>Away</b> — flying your letter to {mailbox.flying_to}.</>
-                ) : (
-                  <><b>Home.</b> Ready to fly.</>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {mailbox.care && cornerCopy ? (
-            <section className="ow-care card" aria-label={`${mailbox.owl.name}'s corner`}>
-              <p className="ow-care-status" aria-live="polite" aria-atomic="true">
-                {cornerCopy.status}
-              </p>
-              <div className="ow-care-actions">
-                <button
-                  className="cta"
-                  type="button"
-                  aria-label={cornerCopy.feedLabel}
-                  aria-busy={feeding}
-                  disabled={feeding}
-                  onClick={() => void feedOwnOwl()}
-                >
-                  {feeding ? 'Feeding…' : 'Feed'}
-                </button>
-                <button
-                  className="cta"
-                  type="button"
-                  aria-label={cornerCopy.preenLabel}
-                  aria-busy={preening}
-                  disabled={preening}
-                  onClick={() => void preenOwnOwl()}
-                >
-                  {preening ? 'Preening…' : 'Preen'}
-                </button>
-              </div>
-              {notice ? <p className="ow-error" aria-live="polite">{notice}</p> : null}
-              {cornerCopy.small ? <p className="ow-care-note">{cornerCopy.small}</p> : null}
-              <p className="ow-care-jar">🫙 The treat jar is full — it always is.</p>
-              <div className="ow-care-shelf">
-                <p className="label">Trinket shelf</p>
-                {mailbox.care.trinkets.earned.length > 0 ? (
-                  <ul
-                    className="ow-trinkets"
-                    aria-label={`${mailbox.owl.name}'s trinket shelf`}
-                  >
-                    {mailbox.care.trinkets.earned.map((trinket) => (
-                      <li key={trinket.key}>
-                        <span aria-hidden="true">{trinket.glyph}</span>
-                        <span className="ow-trinket-label">
-                          {trinket.label}
-                          <small>at {trinket.at} letters</small>
-                        </span>
-                      </li>
-                    ))}
-                    {mailbox.care.trinkets.next ? (
-                      <li className="ow-trinket-next">
-                        <span aria-hidden="true">{mailbox.care.trinkets.next.trinket.glyph}</span>
-                        <span className="ow-trinket-label">
-                          {mailbox.care.trinkets.next.trinket.label} ·{' '}
-                          {mailbox.care.trinkets.next.needs} more{' '}
-                          {mailbox.care.trinkets.next.needs === 1 ? 'letter' : 'letters'}
-                        </span>
-                      </li>
-                    ) : null}
-                  </ul>
-                ) : (
-                  <p className="ow-care-first">Her first trinket comes at 5 letters.</p>
-                )}
-              </div>
-              <p className="ow-care-flights">
-                {mailbox.owl.name} has flown {mailbox.care.flights} letters
-              </p>
-            </section>
-          ) : null}
-
-          {mailbox.owl_away ? (
-            <>
-              <section className="ow-flight ow-outbound-flight" aria-label="Messenger in flight">
-                <FlyingOwl />
-              </section>
-              <p className="ow-quiet">
-                She'll be home when the letter is delivered.<br />
-                You can send your next one then.
-              </p>
-            </>
-          ) : null}
-
-          {mailbox.flights_in > 0 ? (
-            <section className="ow-flight">
-              <FlyingOwl />
-              <div>
-                A messenger is winging its way to you…
-                <span>You'll know whose when it lands.</span>
-              </div>
-            </section>
-          ) : null}
-
           <section className={mailbox.sealed.length === 0 ? 'card ow-inbox-empty' : undefined}>
             <p className="label">Sealed letters</p>
             {mailbox.sealed.length === 0 ? <p className="meta">—</p> : null}
@@ -2874,7 +2741,7 @@ export function Owlery({ me }: { me: Person }) {
                     <div className="ow-from">
                       <div className="ow-name">From {from}</div>
                       <div className="ow-when">
-                        landed {letter.landed} · carried by {owleryCarrierName(letter.carried_by)}
+                        landed {letter.landed}
                       </div>
                     </div>
                     <button
@@ -2952,7 +2819,7 @@ export function Owlery({ me }: { me: Person }) {
             </button>
             {mailbox.owl_away ? (
               <p className="ow-quiet">
-                The button waits with you. That's the whole rate limit.
+                A letter you sent is still on its way. Writing opens again when it arrives.
               </p>
             ) : null}
             <div className="ow-secondary-actions">

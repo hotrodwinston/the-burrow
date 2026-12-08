@@ -6,7 +6,6 @@ import {
   type FamilyPerson,
   type Letter,
   type OutboxLetter,
-  type Owl,
   type Person,
   type Progress,
 } from '../api.ts';
@@ -44,7 +43,6 @@ type ProfileData = {
   person: FamilyPerson;
   people: FamilyPerson[];
   progress: Progress | null;
-  owl: Owl | null;
   letters: ProfileLetter[];
   activity: ActivityPerson | null;
 };
@@ -91,10 +89,9 @@ export function Profile({
                   overview.people.find((row) => row.user_id === person.id) ?? null,
               )
             : api.myActivity();
-        const [progress, owlResult, chestResult, outboxResult, activity] =
+        const [progress, chestResult, outboxResult, activity] =
           await Promise.all([
             api.progress(),
-            api.owls(),
             person.id === me.id ? Promise.resolve({ letters: [] as Letter[] }) : api.chest(person.id),
             person.id === me.id
               ? Promise.resolve({ letters: [] as OutboxLetter[] })
@@ -106,7 +103,6 @@ export function Profile({
           person,
           people,
           progress: progress.find((row) => row.id === person.id) ?? null,
-          owl: owlResult.owls.find((owl) => owl.user_id === person.id) ?? null,
           letters: lettersBetween(me.id, person.id, chestResult.letters, outboxResult.letters),
           activity,
         });
@@ -149,7 +145,7 @@ export function Profile({
     );
   }
 
-  const { person, people, progress, owl, letters, activity } = data;
+  const { person, people, progress, letters, activity } = data;
 
   return (
     <main className="touch fc-profile" aria-label={`${person.name}'s family card`}>
@@ -169,7 +165,6 @@ export function Profile({
             <div><dt>Birthday</dt><dd>{formatBirthday(person.birthday)}</dd></div>
             <div><dt>Joined</dt><dd>{formatJoined(person.created_at)}</dd></div>
           </dl>
-          {owl ? <p className="fc-owl-line">Their messenger is {owl.name}</p> : null}
         </section>
 
         <section className="card fc-profile-card" aria-labelledby="fc-memory">

@@ -12,7 +12,7 @@ import { createAnswerOrder } from '../../answer-order.ts';
 import { CalendarPanelSection } from '../../screens/CalendarToday.tsx';
 import { PensieveWallSection, usePensieveTurn, wallSlides } from '../../screens/PensieveWall.tsx';
 import { BreadPanelSection, GroceryPanelSection, QuillPanelRows, runPanelGroceryAdd } from '../../screens/Panel.tsx';
-import { FlyingOwl, LayeredLetter, postDay } from '../../screens/Owlery.tsx';
+import { LayeredLetter, postDay } from '../../screens/Owlery.tsx';
 import { patFeedWanted, type WallPanel } from '../contract.ts';
 import { todayCard, type TodayView } from '../home/today.ts';
 import { WallFit } from './WallFit.tsx';
@@ -51,7 +51,7 @@ export function WallGroceries({ state, needs, problem }: { state: GroceryPanelSt
   );
 }
 
-/** The post, as the old wall drew it: owls in flight and letters to everyone; sealed letters stay sealed. */
+/** The post: letters on their way and letters to everyone; sealed letters stay sealed. */
 export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }) {
   if (!post || (post.flights.length === 0 && post.broadcasts.length === 0)) return null;
   return (
@@ -61,8 +61,7 @@ export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }
         <div className="ow-panel-flights">
           {post.flights.map((flight, index) => (
             <div className="ow-panel-flight" key={`${flight.to}-${index}`}>
-              <FlyingOwl />
-              <span>A messenger is winging its way to {flight.to}…</span>
+              <span>A letter is on its way to {flight.to}…</span>
             </div>
           ))}
         </div>
@@ -77,12 +76,12 @@ export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }
                   CHECK), so one with neither words nor a drawing is a voice letter, and the wall says so. */}
               <LayeredLetter letter={{ ...broadcast, voice: null }} from={broadcast.sender} className="ow-bcast-letter" />
               {broadcast.body_text === null && broadcast.ink === null ? <p className="ow-panel-voice">A voice letter: listen to it in Mail.</p> : null}
-              <div className="ow-postmark">By {broadcast.carried_by} · {postDay(broadcast.day)}</div>
+              <div className="ow-postmark">{postDay(broadcast.day)}</div>
             </article>
           ))}
         </div>
       ) : null}
-      <p className="ow-panel-quiet">Sealed letters stay sealed. The wall only ever knows that a messenger flew.</p>
+      <p className="ow-panel-quiet">Sealed letters stay sealed. The wall only ever knows that a letter is on its way.</p>
     </section>
   );
 }
