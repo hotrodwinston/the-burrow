@@ -31,10 +31,6 @@ import {
   type DayPlan,
   type HomeItem,
 } from '../client/src/home-plan.ts';
-import { createElement, type ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import type { Person, PrayerWidget } from '../client/src/api.ts';
-import { element, mounted } from './fixtures/prayer-session-harness.ts';
 
 /** Saturday 26 September 2026, 8:00 in the morning, local time. */
 const MORNING = new Date(2026, 8, 26, 8, 0);

@@ -435,7 +435,7 @@ describe('late answers', () => {
 // ── lost authorization (ISC-94) ──────────────────────────────────────────────
 
 /** `call` as it stood at base 9cc9d800, so "the caller's error is today's" is compared, not assumed. */
-async function baseCall(path: string, response: Response): Promise<unknown> {
+async function baseCall(_path: string, response: Response): Promise<unknown> {
   const res = response;
   const text = await res.text();
   const body = text ? JSON.parse(text) : null;

@@ -119,16 +119,3 @@ export function kitPicture(place: KitPlace, key: string, on: 'card' | 'ground' =
   const folder = place === 'root' ? KIT_ROOT : `${KIT_ROOT}/${place}`;
   return { src: `${folder}/${key}${on === 'ground' ? '.ground' : ''}.svg`, label: entry.label };
 }
-
-/** The file a kit entry is served from, or null when the kit holds no such picture. */
-export function kitSrc(place: KitPlace, key: string, on: 'card' | 'ground' = 'card'): string | null {
-  return kitPicture(place, key, on)?.src ?? null;
-}
-
-/** Every file the kit should hold, relative to its root: what the sweep compares with the folder. */
-export function kitFiles(): string[] {
-  return (Object.keys(KIT) as KitPlace[]).flatMap((place) => KIT[place].flatMap((entry) => {
-    const base = place === 'root' ? entry.key : `${place}/${entry.key}`;
-    return entry.ground ? [`${base}.svg`, `${base}.ground.svg`] : [`${base}.svg`];
-  }));
-}

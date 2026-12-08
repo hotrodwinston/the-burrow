@@ -55,14 +55,6 @@ export function canvasToFloor(g: FloorGeometry, p: Point): Point {
   return { x: p.x * g.s + g.ox, y: p.y * g.s + g.oy };
 }
 
-/**
- * The CSS transform that lays the plan canvas (drawn 1067 * s square, origin 0 0, at the floor box's
- * top left) where canvasToFloor puts every point of it: the drawing's half of the one transform.
- */
-export function canvasTransform(g: FloorGeometry): string {
-  return g.turn === 'sideways' ? `translate(${g.ox}px, ${g.oy}px) rotate(90deg)` : `translate(${g.ox}px, ${g.oy}px)`;
-}
-
 /** A device or room position (percent of the canvas) to the floor box. */
 export function percentToFloor(g: FloorGeometry, x: number, y: number): Point {
   return canvasToFloor(g, { x: x / 100 * CANVAS, y: y / 100 * CANVAS });
@@ -81,10 +73,6 @@ export function roomRect(g: FloorGeometry, roomId: string | null): Rect | null {
   if (g.turn === 'sideways') return canvasRectToFloor(g, room.crop);
   const at = canvasToFloor(g, room.crop);
   return { x: at.x, y: at.y, w: room.crop.w * g.s, h: room.crop.h * g.s };
-}
-
-export function roomPolygon(roomId: string): readonly Point[] {
-  return PLAN_ROOMS[roomId]?.polygon ?? [];
 }
 
 // ------------------------------------------------------------------------ marks

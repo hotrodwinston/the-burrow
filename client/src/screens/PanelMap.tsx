@@ -1,5 +1,4 @@
 import type {
-  CSSProperties,
   KeyboardEvent,
   ReactElement,
   Ref,
@@ -14,17 +13,10 @@ import {
   type MapSpellZone,
 } from '../api.ts';
 import type { AnswerOrder } from '../answer-order.ts';
-import { MAP_PLAN } from '../../../server/modules/map/plan.ts';
-import { MAP_HOUSE_BOX, houseCanvasStyle } from './map-house.ts';
 import {
-  MAP_FOOTPRINT_PATH,
   MAP_POLL_MS,
-  MapDogPair,
-  MapDeviceGlyph,
   MapPresentation,
   MapSpellsStrip,
-  isMapTopDevice,
-  mapRoomRegion,
   mapPollDelay,
   patchMapDeviceState,
   type MapSnapshotCard,
@@ -74,19 +66,6 @@ export function PanelMapSpellsCaster({
     />
   );
 }
-
-type MapPosition = CSSProperties & {
-  '--map-x': number;
-  '--map-y': number;
-};
-type MapMiniFootprintPosition = CSSProperties & {
-  '--map-step': number;
-};
-
-const position = (x: number, y: number): MapPosition => ({
-  '--map-x': x,
-  '--map-y': y,
-});
 
 export function panelMapStateFromBlock(
   block: MapPanelBlock | undefined,
@@ -223,12 +202,6 @@ export function startPanelMapPolling({
   };
 }
 
-export function restorePanelMapFocus(opener: HTMLElement | null): void {
-  window.requestAnimationFrame(() => {
-    if (opener?.isConnected) opener.focus();
-  });
-}
-
 /**
  * The opened Map is hosted in THE HOUSE's body beside the wall's own Home, so
  * it holds no focus: Escape goes home, and Tab moves on through the page.
@@ -244,31 +217,13 @@ function panelMapDialogKey(
   }
 }
 
-function deviceActive(device: MapDevice): boolean {
-  return (
-    device.state === 'on'
-    || device.state === 'playing'
-    || device.extra?.open === true
-  );
-}
-
 function MiniFloor({
   floor,
-  dogs,
-  floors,
   devices,
-  roomArt,
-  assetBase,
-  assetSources,
   onExpand,
 }: {
   floor: MapPanelBlock['floors'][number];
-  dogs: MapPanelBlock['dogs'];
-  floors: MapPanelBlock['floors'];
   devices: MapDevice[];
-  roomArt: MapPanelBlock['roomArt'];
-  assetBase: string;
-  assetSources?: Partial<Record<1 | 2, string>>;
   onExpand: (opener: HTMLButtonElement) => void;
 }) {
   const floorName = floor.floor === 1 ? 'Ground floor' : 'Upstairs';
@@ -309,7 +264,6 @@ export function PanelMapView({
   expanded,
   busyDevices,
   problem,
-  assetBase = '/map',
   assetSources,
   dialogRef,
   onExpand,
@@ -332,7 +286,6 @@ export function PanelMapView({
   expanded: boolean;
   busyDevices: ReadonlySet<string>;
   problem: string;
-  assetBase?: string;
   assetSources?: Partial<Record<1 | 2, string>>;
   dialogRef?: Ref<HTMLElement>;
   onExpand: (opener: HTMLButtonElement) => void;
@@ -363,14 +316,9 @@ export function PanelMapView({
             <MiniFloor
               key={floor.floor}
               floor={floor}
-              dogs={state.dogs}
-              floors={state.floors}
               devices={state.devices.filter(
                 (device) => device.floor === floor.floor,
               )}
-              roomArt={state.roomArt}
-              assetBase={assetBase}
-              assetSources={assetSources}
               onExpand={onExpand}
             />
           ))}

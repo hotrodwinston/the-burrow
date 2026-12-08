@@ -46,44 +46,12 @@ export function shownFields<R extends object>(edit: FieldEdits<R>, server: R): R
   return edit === null ? server : { ...server, ...edit.value };
 }
 
-/**
- * For a form a screen holds as plain values, where an answer fills fields the person may already have changed (last
- * time's numbers into an open sheet, a save's answer into the next entry): each field of `next` lands only where
- * `current` still holds what `base` held when the request went out. Prefer the edit overlay above for a field the
- * server keeps; this is for an answer that proposes values once.
- */
-export function fillUnchanged<R extends Record<string, unknown>>(current: R, base: R, next: R): R {
-  const out = { ...current };
-  for (const key of Object.keys(next) as Array<keyof R>) {
-    if (Object.is(current[key], base[key])) out[key] = next[key];
-  }
-  return out;
-}
-
 /** One change per row (a person, a device): a row that is absent shows the server's value. */
 export type Edits<T> = Readonly<Record<string, { readonly value: T }>>;
 
 /** What row `key`'s field shows. */
 export function shownAt<T>(edits: Edits<T>, key: string, server: T): T {
   return Object.prototype.hasOwnProperty.call(edits, key) ? edits[key]!.value : server;
-}
-
-/** The person changed row `key`'s field. */
-export function editedAt<T>(edits: Edits<T>, key: string, value: T): Edits<T> {
-  return { ...edits, [key]: edited(value) };
-}
-
-/** Row `key`'s change, or null. */
-export function editAt<T>(edits: Edits<T>, key: string): Edit<T> {
-  return Object.prototype.hasOwnProperty.call(edits, key) ? edits[key]! : null;
-}
-
-/** As `afterSave`, for one row: the row follows the server again unless it was changed after `sent` was taken. */
-export function afterSaveAt<T>(edits: Edits<T>, key: string, sent: Edit<T>): Edits<T> {
-  if (editAt(edits, key) !== sent || !Object.prototype.hasOwnProperty.call(edits, key)) return edits;
-  const next = { ...edits };
-  delete next[key];
-  return next;
 }
 
 // ── a read that began before a save ──────────────────────────────────────────────────────────────────────────────

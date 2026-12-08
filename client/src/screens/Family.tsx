@@ -6,7 +6,6 @@ import {
   type FamilyPerson,
   type Mailbox,
   type Person,
-  type PrayerWeek,
   type Progress,
   type WellnessDay,
 } from '../api.ts';
@@ -38,16 +37,6 @@ export function familySendState(
     return { kind: 'disabled', label: 'Mail could not open — try again soon' };
   }
   return { kind: 'send', label: '✉ Send a letter' };
-}
-
-export function prayerCountWords(count: number): string {
-  return `${count} ${count === 1 ? 'prayer' : 'prayers'}`;
-}
-
-export function prayersToday(week: PrayerWeek | null, personId: string): number | null {
-  if (!week) return null;
-  const days = week.people.find((row) => row.person === personId)?.days;
-  return days?.find((entry) => entry.day === week.today)?.count ?? null;
 }
 
 export function familyLine(person: FamilyPerson, people: readonly FamilyPerson[]): string {

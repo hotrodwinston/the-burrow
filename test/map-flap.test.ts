@@ -20,7 +20,6 @@ import {
   mapRoomFlapKey,
   openMapRoomDevice,
   roomDeviceCoords,
-  MapDeviceControl,
 } from '../client/src/screens/Map.tsx';
 import { roomCoords } from '../server/modules/map/roomart.ts';
 
@@ -248,7 +247,7 @@ describe("Marauder's Map room flap", () => {
     expect(toggled).toEqual([everyday.entity_id]);
   });
 
-  test('flap candles scale from the flap while the full-floor target stays unchanged', () => {
+  test('flap lights scale from the flap while the full-floor target stays unchanged', () => {
     const batchCss = source('client/src/map-batch.css');
     const appCss = source('client/src/app.css');
     const flapRule = batchCss.match(
@@ -272,9 +271,6 @@ describe("Marauder's Map room flap", () => {
     expect(computedFlapSize).toBeGreaterThan(44);
     expect(flapRule).toMatch(
       new RegExp(`block-size:\\s*clamp\\(${minimum}px,\\s*${containerPercent}cqi,\\s*${maximum}px\\)`),
-    );
-    expect(batchCss).toMatch(
-      /\.map-room-flap-plan \.map-device-light \.map-candle-stick\s*\{[^}]*width:\s*18%[^}]*height:\s*30%/s,
     );
 
     expect(appCss).toMatch(

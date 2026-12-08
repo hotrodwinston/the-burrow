@@ -30,11 +30,6 @@ import './wall-map.css';
 /** The sheet, in stage px: THE HOUSE's body under its slim bar. */
 export const WALL_MAP_SHEET = { width: 1888, height: 998 } as const;
 
-/** Kept for the shell's old consumers; the modern sheet has no fold. */
-export const WALL_MAP_FOLD_STRIP = 0;
-export const WALL_MAP_SIDE_BOX = { left: 0, top: 0, width: WALL_MAP_SHEET.width, height: WALL_MAP_SHEET.height, bound: 'width' as const };
-export const WALL_MAP_SIDE_COLUMN = { left: 0, width: 0 } as const;
-
 /** How long the house's reason for a refusal stays on the wall. */
 export const WALL_MAP_REFUSAL_MS = 6_000;
 /** How long an accepted quick action is confirmed on the wall. */

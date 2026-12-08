@@ -13,7 +13,6 @@ import {
   type DeckMedia,
   type ProgressFile,
   type ProgressReview,
-  type ProgressSchedule,
   type VerseMap,
 } from './import.ts';
 import { DECK_OPTIONS_DEFAULTS, nextMemory, storedMemory, type Memory, type Rating } from './sched.ts';

@@ -10,7 +10,7 @@
  * audit"). The pixel probe of ISC-33 runs in a real browser, outside this file.
  */
 import { describe, expect, test } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 

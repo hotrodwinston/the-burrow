@@ -9,7 +9,7 @@ import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import type { GoogleEvent } from '../server/modules/calendar/google.ts';
 import { replaceWindow, syncWindow, tick, toRow, type EventRow } from '../server/modules/calendar/sync.ts';
 import { wallIdFor } from '../server/modules/calendar/write/ids.ts';
-import { keepWindow, missingTracked, type Fetched } from '../server/modules/calendar/write/keep.ts';
+import type { Fetched } from '../server/modules/calendar/write/keep.ts';
 import { settleDue } from '../server/modules/calendar/write/settle.ts';
 import { userId } from '../server/seed.ts';
 import { EVENTS, cleanupWall, configureWall, picnic, removeWallDir, wallHouse } from './fixtures/calendar-wall.ts';

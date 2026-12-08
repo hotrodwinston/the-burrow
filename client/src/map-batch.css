@@ -17,44 +17,6 @@
 .map-dinner button:not(:disabled):hover { border-color: var(--ink); }
 .map-dinner button:disabled { cursor: default; }
 
-.map-temp-region {
-  position: absolute;
-  z-index: 3;
-  left: calc(var(--map-x) * 1%);
-  top: calc(var(--map-y) * 1%);
-  width: calc(var(--map-width) * 1%);
-  height: calc(var(--map-height) * 1%);
-  box-sizing: border-box;
-  display: grid;
-  align-items: start;
-  justify-items: end;
-  padding: clamp(2px, .6vw, 6px);
-  overflow: clip;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-}
-
-.map-temp-chip {
-  max-width: 100%;
-  padding: 2px 5px;
-  overflow: hidden;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  box-shadow: 1px 1px 0 var(--line-soft);
-  color: var(--ink);
-  font-family: var(--display);
-  font-size: clamp(10px, 1vw, 13px);
-  line-height: 1;
-  text-overflow: clip;
-  white-space: nowrap;
-}
-
-.map-still .map-temp-region {
-  opacity: 1;
-  animation: none;
-}
-
 .map-room-flap-plan {
   container-type: inline-size;
 }
@@ -62,28 +24,6 @@
 .map-room-flap-plan .map-device-light {
   inline-size: clamp(48px, 8cqi, 64px);
   block-size: clamp(48px, 8cqi, 64px);
-}
-
-.map-room-flap-plan .map-device-light .map-candle-halo {
-  inset: 4%;
-}
-
-.map-room-flap-plan .map-device-light .map-candle-stick {
-  bottom: 18%;
-  width: 18%;
-  height: 30%;
-}
-
-.map-room-flap-plan .map-device-light .map-candle-wick {
-  bottom: 48%;
-  width: 2px;
-  height: 9%;
-}
-
-.map-room-flap-plan .map-device-light .map-candle-flame {
-  bottom: 48%;
-  width: 23%;
-  height: 32%;
 }
 
 .map-spells-strip {
@@ -157,23 +97,6 @@
   grid-column: 1 / -1;
 }
 
-.map-dog-pair {
-  position: absolute;
-  z-index: 2;
-  left: calc(var(--map-x) * 1%);
-  top: calc(var(--map-y) * 1%);
-  width: clamp(28px, 4vw, 42px);
-  height: clamp(19px, 2.8vw, 30px);
-  display: flex;
-  align-items: end;
-  justify-content: center;
-  gap: 1px;
-  pointer-events: none;
-  color: var(--ink-2);
-  filter: drop-shadow(1px 1px 0 var(--surface));
-  transform: translate(-50%, -50%);
-}
-
 .map-dog-pair-drift {
   transition: left 6s cubic-bezier(.22, .61, .36, 1) 1.2s,
     top 6s cubic-bezier(.22, .61, .36, 1) 1.2s;
@@ -195,121 +118,6 @@
 @keyframes map-dog-arrive {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-.map-dog-silhouette {
-  position: relative;
-  width: 18px;
-  height: 19px;
-  display: block;
-}
-
-.map-dog-silhouette-second {
-  width: 16px;
-  transform: scale(.9) translateY(1px);
-}
-
-.map-dog-body,
-.map-dog-head,
-.map-dog-legs,
-.map-dog-tail {
-  position: absolute;
-  display: block;
-  background-color: currentColor;
-}
-
-.map-dog-body {
-  left: 3px;
-  bottom: 5px;
-  width: 12px;
-  height: 8px;
-  border-radius: 55% 45% 42% 50%;
-}
-
-.map-dog-head {
-  right: 0;
-  bottom: 9px;
-  width: 7px;
-  height: 7px;
-  border-radius: 48% 58% 48% 45%;
-}
-
-.map-dog-head::before,
-.map-dog-head::after {
-  content: '';
-  position: absolute;
-  top: -3px;
-  width: 3px;
-  height: 5px;
-  background-color: currentColor;
-  border-radius: 70% 20% 60% 30%;
-}
-
-.map-dog-head::before {
-  left: 0;
-  transform: rotate(-20deg);
-}
-
-.map-dog-head::after {
-  right: 0;
-  transform: rotate(20deg);
-}
-
-.map-dog-legs {
-  left: 5px;
-  bottom: 1px;
-  width: 2px;
-  height: 6px;
-  box-shadow: 7px 0 0 currentColor;
-}
-
-.map-dog-tail {
-  left: 0;
-  bottom: 10px;
-  width: 7px;
-  height: 2px;
-  border-radius: 70% 0 0 70%;
-  transform: rotate(-38deg);
-  transform-origin: right center;
-}
-
-.map-dog-pair-sleeping {
-  align-items: center;
-  gap: 0;
-}
-
-.map-dog-pair-sleeping .map-dog-silhouette {
-  width: 17px;
-  height: 15px;
-  transform: rotate(-8deg);
-}
-
-.map-dog-pair-sleeping .map-dog-silhouette-second {
-  transform: scale(.9) rotate(9deg) translate(-1px, 2px);
-}
-
-.map-dog-pair-sleeping .map-dog-body {
-  left: 1px;
-  bottom: 1px;
-  width: 15px;
-  height: 13px;
-  border-radius: 58% 48% 55% 50%;
-}
-
-.map-dog-pair-sleeping .map-dog-head {
-  right: 1px;
-  bottom: 3px;
-}
-
-.map-dog-pair-sleeping .map-dog-legs,
-.map-dog-pair-sleeping .map-dog-tail {
-  display: none;
-}
-
-.map-dog-pair-compact {
-  width: 24px;
-  height: 17px;
-  transform: translate(-50%, -50%) scale(.72);
 }
 
 .map-panel-compact .map-spells-strip {

@@ -66,7 +66,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
    (no z-index of its own), so the cards, the header and the dock paint over it
    and Pat's dimming and light (z-index 50) over everything. It takes no space
    and moves nothing; the flakes fall by transform only (christmas.css). */
-.wall-home > .xmas-chrome { position: absolute; z-index: auto; }
+
 /* Zero specificity, so a card's own margin (the tasks foot, the notices) always wins. */
 :where(.wall-home) :where(p, h2) { margin: 0; }
 

@@ -45,7 +45,6 @@ import {
   dueCount,
   ensureStates,
   ensureVerseStates,
-  getQueue,
   getQueueDetail,
   gradeCard,
   gradeVerse,
@@ -72,7 +71,6 @@ import { exportGuided, parseGuidedRecords, restoreGuided, retiredCardId } from '
 import { generateVerseNote as legacyGenerateVerseNote } from './generate-v1.ts';
 import { deriveVerseStates, migrateScrambleLadders } from './verse-derive.ts';
 import { effort, statsFor } from './stats.ts';
-import { dayKey } from './day.ts';
 import { deckIdentity } from './deck-identity.ts';
 import { restoreNoteIdentities, restoreReviewIdentities } from './restore-identities.ts';
 import { exportStudy } from './study/export.ts';

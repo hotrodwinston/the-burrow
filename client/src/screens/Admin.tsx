@@ -14,9 +14,6 @@ import {
   type AdminSession,
   type AgentToken,
   type AuditRow,
-  type CopyworkAssignment,
-  type CopyworkPassage,
-  type CopyworkRep,
   type DayLoad,
   type Deck,
   type LadderPassage,
@@ -266,28 +263,6 @@ export function createDraftAfterNameChange<T extends { name: string; username: s
       ? suggestedUsername(name)
       : current.username;
   return { ...current, name, username };
-}
-
-export function formatCopyworkDuration(milliseconds: number): string {
-  if (!Number.isFinite(milliseconds) || milliseconds <= 0) return '—';
-  if (milliseconds < 1_000) return 'under a second';
-  const seconds = Math.round(milliseconds / 1_000);
-  if (seconds < 60) return `${seconds} sec`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes >= 60) {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return rest === 0 ? plural(hours, 'hour') : `${hours} hr ${rest} min`;
-  }
-  const remainder = seconds % 60;
-  return remainder === 0 ? plural(minutes, 'minute') : `${minutes} min ${remainder} sec`;
-}
-
-export function copyworkWordsPerMinute(
-  rep: Pick<CopyworkRep, 'chars' | 'duration_ms'>,
-): number {
-  if (rep.chars <= 0 || rep.duration_ms <= 0) return 0;
-  return Math.round((rep.chars / 5) / (rep.duration_ms / 60_000));
 }
 
 function formatCopyworkMoment(value: string): string {

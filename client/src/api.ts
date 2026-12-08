@@ -2575,24 +2575,6 @@ function admitted(sent: Sending | null, res: Response): boolean {
   return admit(sent, res.headers.get(ANSWERED_AS_HEADER), res.status) !== 'stop';
 }
 
-/** A5: a `fetch` for a caller that needs the raw answer (the parents-only door in Care.tsx, a camera frame), behind
- *  the same gate and the same check as `call`. Never settles once the document is retired, nor for an answer that
- *  retires it. Outside the kept store by construction. `transport` is `fetch` unless a test hands in its own. */
-export async function checkedFetch(path: string, init: RequestInit = {}, transport: typeof fetch = fetch): Promise<Response> {
-  const sent = sending(path, init.method ?? 'GET', init.headers);
-  if (!sent) return never<Response>();
-  const response = await transport(path, init);
-  if (!admitted(sent, response)) return never<Response>();
-  return response;
-}
-
-/** The body of an answer `checkedFetch` let through, as JSON; never settles if the document retired meanwhile. */
-export async function checkedJson<T>(response: Response): Promise<T> {
-  const value = await response.json() as T;
-  if (documentRetired()) return never<T>();
-  return value;
-}
-
 /** The errors `call` threw for a GET refused with 401 or 403 whose body was not JSON (an HTML page from a proxy, an
  *  empty body, a body whose read failed): today's error object, remembered so `isRefusal` can still tell. */
 const refusals = new WeakSet<object>();
@@ -4117,10 +4099,6 @@ export const api = {
 };
 
 export { ApiError };
-
-export function schoolNarrationAudioUrl(id: string): string {
-  return `/api/m/school/narrations/${encodeURIComponent(id)}/audio`;
-}
 
 export function mapCameraStreamUrl(entityId: string): string {
   return `/api/m/map/stream/${encodeURIComponent(entityId)}`;

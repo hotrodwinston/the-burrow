@@ -48,7 +48,6 @@ import {
 } from '../server/modules/scriptorium/scheduler.ts';
 import {
   actOnCard,
-  getQueueDetail,
   planDay,
   stuckCards,
   undoLast,
@@ -56,14 +55,6 @@ import {
 import { DEFAULT_PREFS, prefsFor, setPrefs } from '../server/modules/scriptorium/prefs.ts';
 import { forecast, retention, shelf } from '../server/modules/scriptorium/stats.ts';
 import { weekday } from '../server/modules/scriptorium/day.ts';
-import {
-  bandOf,
-  passageKey,
-  type LadderCard,
-  type LadderNote,
-} from '../server/modules/scriptorium/ladder.ts';
-import { generateVerseNote } from '../server/modules/scriptorium/generate.ts';
-import { resolvePassage } from '../server/modules/scriptorium/esv.ts';
 import { addGuidedRecords, GUIDED_TABLES } from './guided-records-fixture.ts';
 
 const ROOT = join(import.meta.dir, '..');
@@ -93,20 +84,7 @@ function historyNamesIn(src: string, names: RegExp): string[] {
   return [...src.matchAll(names)].map((m) => m[1]!);
 }
 
-const DESIGNED_TEST_VERSE =
-  'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform';
 let tmp: string;
-
-function preparedTestVerse(reference: string) {
-  const verse = Number(reference.split(':').at(-1));
-  return generateVerseNote({
-    kind: 'ok',
-    book: 'Genesis',
-    chapter: 1,
-    canonical: reference,
-    verses: [{ n: verse, text: DESIGNED_TEST_VERSE }],
-  });
-}
 
 function freshDb(): DB {
   return openDb(join(tmp, `${rid('db')}.sqlite`), allMigrations());

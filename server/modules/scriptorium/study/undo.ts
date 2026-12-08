@@ -5,7 +5,6 @@ import {
   dropUndo,
   getAction,
   getAnswerRow,
-  getDeckOptions,
   markActionUndone,
   markAnswerUndone,
   pushUndo,

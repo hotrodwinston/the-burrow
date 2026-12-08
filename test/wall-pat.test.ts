@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PAT_FEED_URL, patFeedWanted, type PatPhase } from '../client/src/wall/contract.ts';
-import { createPatFeed, PAT_CONNECT_TIMEOUT_MS, PAT_RECONNECT_MS, type PatFeed, type PatSocketLike } from '../client/src/wall/pat/feed.ts';
+import { createPatFeed, PAT_CONNECT_TIMEOUT_MS, type PatFeed, type PatSocketLike } from '../client/src/wall/pat/feed.ts';
 import { fitAnswer, PAT_ANSWER_FLOOR, PAT_ELLIPSIS } from '../client/src/wall/pat/fit.ts';
 import {
   initialPatState,

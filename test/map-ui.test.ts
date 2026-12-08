@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MAP_PLAN } from '../server/modules/map/plan.ts';
 import { CHRISTMAS_THEMES, themeBlock, tokenThemes } from './fixtures/christmas-looks.ts';
 import {
   api,
@@ -624,9 +623,7 @@ describe("Marauder's Map Phase 7 live layer", () => {
     expect(css).not.toContain('@keyframes map-ink-spread');
     expect(css).toMatch(/\.map-still \.map-floor-art\s*\{[^}]*mask-image:\s*none/s);
     expect(css).toMatch(/\.map-still \.map-floor-art\s*\{[^}]*opacity:\s*1/s);
-    expect(css).toMatch(
-      /\.map-still \.map-device-active \.map-candle-flame,[\s\S]*?\.map-still \.map-device-playing \.map-gramophone-note,[\s\S]*?\.map-still \.map-footprints-recent\s*\{[^}]*animation:\s*none/s,
-    );
+    expect(css).toMatch(/\.map-still \.map-device\s*\{[^}]*animation:\s*none/s);
 
     // One --wash and one --candle-halo per theme block, every theme read from
     // tokens.css itself (Christmas ISC-50), the three Christmas looks among them.

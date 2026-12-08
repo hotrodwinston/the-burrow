@@ -69,7 +69,7 @@ function mapJson(value: unknown, refs: References, field = ''): unknown {
   return value;
 }
 
-export function translateGuidedRow(table: GuidedTable, row: Row, refs: References): Row {
+export function translateGuidedRow(_table: GuidedTable, row: Row, refs: References): Row {
   return Object.fromEntries(Object.entries(row).map(([column, value]) => {
     if (column === 'user_id') return [column, refs.user(value as string)];
     if (column === 'note_id') return [column, refs.note(value as string)];

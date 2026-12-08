@@ -417,5 +417,3 @@
 /* Who has read: two short lines in each face (the name, and the line app.css shows on the wall that
    says whether she has read), at 24 px like the rest, so 20.4 px drawn at 0.85. Set close (1.2), so
    the heading and eight faces still make one page of the pane at its floor. */
-.wall-view .wall-pane .bread-panel .bread-face,
-.wall-view .wall-pane .bread-panel .bread-hidden { font-size: 24px; line-height: 1.2; }

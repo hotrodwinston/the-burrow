@@ -1,108 +1,10 @@
 /**
- * The wall Map's hand-drawn marks, from the approved mockup (mockups/previews/wall-map-v1.html,
+ * The wall Map's hand-drawn dogs, from the approved mockup (mockups/previews/wall-map-v1.html,
  * Alex's yes 2026-11-21). Every state is told by SHAPE, never by colour alone (Alex is
- * colourblind): a lit candle has a flame and rays, a sleeping one a snuffed wick; a shut eye
- * has lashes and no iris; resting dogs lie down with a "z", awake ones sit up.
+ * colourblind): resting dogs lie down with a "z", awake ones sit up.
  * No colour lives here: every fill and stroke is a class the floor's CSS gives a token.
  */
 import { useId, type ReactElement } from 'react';
-
-/** The footprint, the mockup's PRINT path (viewBox 0 0 9 15). */
-export const PRINT_PATH = 'M4.5 0.8c1.8 0 3 1.7 3 3.9 0 1.7-.9 2.8-1.6 3.4-.5.5-.9 1-.9 1.9h-1c0-.9-.4-1.4-.9-1.9C2.4 7.5 1.5 6.4 1.5 4.7c0-2.2 1.2-3.9 3-3.9zM3.4 11.2h2.2c.5 0 .9.4.9 1s-.6 2-2 2-2-1.4-2-2 .4-1 .9-1z';
-
-export type CandleState = 'on' | 'off' | 'na';
-
-function Flame({ left, top }: { left: number; top: number }): ReactElement {
-  return (
-    <span className="wmf-flame" style={{ left, top }} aria-hidden="true">
-      <svg viewBox="0 0 20 30">
-        <path className="wmf-flame-outer" d="M10 1C14 8 19 13 19 19a9 9 0 0 1-18 0C1 13 6 8 10 1z" />
-        <path className="wmf-flame-inner" d="M10 13c2 3 4 5 4 8a4 4 0 0 1-8 0c0-3 2-5 4-8z" />
-      </svg>
-    </span>
-  );
-}
-
-function Smoke({ left }: { left: number }): ReactElement {
-  return (
-    <span className="wmf-smoke" style={{ left }} aria-hidden="true">
-      <svg viewBox="0 0 22 36"><path d="M11 34c-6-6 6-10 0-16s6-10 0-16" /></svg>
-    </span>
-  );
-}
-
-/** One lamp: a candle. Lit = flame and rays; asleep = snuffed wick and a puff of smoke; out of reach = dashed. */
-export function CandleGlyph({ state }: { state: CandleState }): ReactElement {
-  return (
-    <span className={`wmf-gl wmf-candle is-${state}`} aria-hidden="true">
-      <span className="wmf-halo" />
-      <svg viewBox="0 0 46 56">
-        {state === 'on' ? <path className="wmf-rays" d="M23 -16v-6M8 -6l-5-4M38 -6l5-4M3 8h-6M43 8h6" /> : null}
-        <ellipse className="wmf-dish" cx="23" cy="50" rx="19" ry="5.5" />
-        <rect className="wmf-stick" x="14" y="16" width="18" height="34" rx="2.5" />
-        <path className="wmf-wick" d="M23 16v-6" />
-        {state === 'off' ? <path className="wmf-snuff" d="M17 8l12 -6" /> : null}
-      </svg>
-      {/* centred on the wick of the 18 x 22 candle (wall-map-floor.css .wmf-gl, .wmf-flame 8 px, .wmf-smoke 10 px; ISC-18) */}
-      {state === 'on' ? <Flame left={5} top={-6} /> : null}
-      {state === 'off' ? <Smoke left={4} /> : null}
-    </span>
-  );
-}
-
-/** A switch that is not a lamp: a lever, up for on, down for off. */
-export function SwitchGlyph({ on, reachable }: { on: boolean; reachable: boolean }): ReactElement {
-  return (
-    <span className={`wmf-gl wmf-switch is-${reachable ? (on ? 'on' : 'off') : 'na'}`} aria-hidden="true">
-      <svg viewBox="0 0 46 56">
-        <rect className="wmf-plate" x="9" y="6" width="28" height="44" rx="4" />
-        <circle className="wmf-pivot" cx="23" cy="28" r="4" />
-        <path className="wmf-lever" d={on ? 'M23 28V10' : 'M23 28V46'} />
-        <circle className="wmf-knob" cx="23" cy={on ? 10 : 46} r="4.5" />
-      </svg>
-    </span>
-  );
-}
-
-/** A camera: an eye that looks about; shut, with lashes, when the camera cannot be reached. */
-export function EyeGlyph({ open }: { open: boolean }): ReactElement {
-  return (
-    <span className={`wmf-gl wmf-eye is-${open ? 'open' : 'shut'}`} aria-hidden="true">
-      <svg viewBox="0 0 50 34">
-        {open ? (
-          <>
-            <path className="wmf-lid" d="M2 17Q25 -3 48 17Q25 37 2 17Z" />
-            <circle className="wmf-iris" cx="25" cy="17" r="7" />
-          </>
-        ) : <path className="wmf-shut" d="M3 15Q25 30 47 15M10 21l-3 6M18 24l-1 6M26 25v6M34 24l1 6M42 21l3 6" />}
-      </svg>
-    </span>
-  );
-}
-
-/** A music note, drawn (not a font glyph, so the Pi's P052 never needs one). */
-function Note({ step }: { step: number }): ReactElement {
-  return (
-    <span className={`wmf-note wmf-note-${step}`} aria-hidden="true">
-      <svg viewBox="0 0 16 22"><path d="M6 17V3l8-2v12" /><ellipse cx="4" cy="17" rx="3.6" ry="2.8" /><ellipse cx="12" cy="13" rx="3.6" ry="2.8" /></svg>
-    </span>
-  );
-}
-
-/** A speaker or TV: a gramophone; notes rise from it while it plays. */
-export function GramophoneGlyph({ playing }: { playing: boolean }): ReactElement {
-  return (
-    <span className={`wmf-gl wmf-gramophone${playing ? ' is-playing' : ''}`} aria-hidden="true">
-      <svg viewBox="0 0 54 54">
-        <rect x="8" y="34" width="26" height="14" rx="2" />
-        <circle cx="15" cy="41" r="2" />
-        <path d="M24 34V22q0-8 8-10" />
-        <path className="wmf-bell" d="M30 12q10-12 20-6q4 10-8 16q-6 3-12-10z" />
-      </svg>
-      {playing ? [0, 1, 2].map((step) => <Note key={step} step={step} />) : null}
-    </span>
-  );
-}
 
 // ------------------------------------------------------------------------ the dogs (run ISA ISC-21)
 // Biscuit, a fawn pug, and Pip, a blue merle miniature Australian Shepherd. They
@@ -346,20 +248,6 @@ export function DogsGlyph({ awake }: { awake: boolean }): ReactElement {
           <span className="wmf-zz wmf-zz-1">z</span>
         </>
       )}
-    </span>
-  );
-}
-
-/** One footprint. */
-export function PrintGlyph(): ReactElement {
-  return <svg viewBox="0 0 9 15" aria-hidden="true"><path d={PRINT_PATH} /></svg>;
-}
-
-/** The pending ring a mark wears while its command is out: a dashed circle that turns (shape, not colour). */
-export function PendingRing(): ReactElement {
-  return (
-    <span className="wmf-pending" aria-hidden="true">
-      <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" /></svg>
     </span>
   );
 }

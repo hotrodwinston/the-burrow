@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import type { DB } from '../../db.ts';
 import type { HAState } from './ha.ts';
 import { ROOMS, type MapRoom } from './rooms.ts';
-import { reprojectMapEntity } from './placement-migration.ts';
 
 export type MapKind =
   | 'light'

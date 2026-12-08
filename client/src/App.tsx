@@ -6,7 +6,6 @@ import {
   type HouseBranding,
   type NavItem,
   type Perch as PerchState,
-  type PerchChannel,
   type Person,
   type SessionPayload,
   type KeeperLoginState,
@@ -74,15 +73,6 @@ export function usePaintedSeason(season: SeasonPayload | null): void {
 type LegacyLocation = Pick<Location, 'pathname' | 'search' | 'hash'>;
 
 export { MOBILE_PINNED_HREFS };
-
-export function remembrallUsesAnki(path: string, me: Pick<Person, 'anki' | 'role' | 'remembrall'>): boolean {
-  if (switchedRemembrall(me)) return false;
-  return me.role !== 'guest' && me.anki !== undefined && (path === '/review' || path === '/memory' || path.startsWith('/memory/') || path.startsWith('/decks/'));
-}
-
-export function perchChannelsToMark(_data: PerchState | null): PerchChannel[] {
-  return [];
-}
 
 export function navHrefIsActive(href: string, path: string): boolean {
   return (

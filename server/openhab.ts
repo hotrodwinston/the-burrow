@@ -788,7 +788,7 @@ export class OpenHabClient {
     this.itemById = byId;
   }
 
-  private commandFor(domain: string, service: string, desired: 'on' | 'off' | undefined, before: HAState | undefined): string | undefined {
+  private commandFor(domain: string, service: string, _desired: 'on' | 'off' | undefined, before: HAState | undefined): string | undefined {
     if (service === 'turn_on') return 'ON';
     if (service === 'turn_off') return 'OFF';
     if (service === 'toggle') return 'TOGGLE';

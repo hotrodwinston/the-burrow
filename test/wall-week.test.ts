@@ -638,7 +638,6 @@ describe('the lane is on, and its page is the wall\'s own', () => {
     expect(unkeptCard.none).toContain('25 November to 23 January');
 
     // Moved open event inside refreshed week updates header, weather and dinner to its new day.
-    const beforeEv: CalendarEvent = { ...timed('2026-11-24', '14:00', '15:00', 'Piano moved'), id: 'family:move-1' };
     const afterEv: CalendarEvent = { ...timed('2026-11-26', '14:00', '15:00', 'Piano moved'), id: 'family:move-1' };
     const mAfter = model([afterEv]);
     const opened = { kind: 'event' as const, id: 'family:move-1', day: '2026-11-24' };

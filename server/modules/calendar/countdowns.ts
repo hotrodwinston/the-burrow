@@ -34,7 +34,7 @@ import { rid } from '../../lib/ids.ts';
 import { patDoor } from '../../lib/pat.ts';
 import { exactKeys, fileText, validDay as isDay } from '../../lib/restore.ts';
 import { hasLineBreak, type TextNormalization } from '../../lib/text.ts';
-import type { Ctx, ExportFile, RestorePeople, Route, ViewCtx } from '../../module.ts';
+import type { ExportFile, RestorePeople, Route, ViewCtx } from '../../module.ts';
 import { peopleInTitle, type NamedPerson } from '../../../client/src/wall/people/match.ts';
 import * as faces from '../pensieve/faces.ts';
 import { dayOf, daySpan, shiftDay, tz } from './time.ts';

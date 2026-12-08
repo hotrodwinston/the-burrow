@@ -31,15 +31,6 @@
 .zm-clockmeta b { color: var(--ink); font-weight: 600; }
 
 /* the track: elapsed is a hatched fill AND the broom marker */
-.zm-track { position: relative; height: 56px; margin: var(--sp-4) 4px 0; }
-.zm-rail { position: absolute; left: 0; right: 0; top: 14px; height: 14px; border: 1.5px solid var(--gold-ink); border-radius: var(--radius-pill); background-color: var(--surface-2); overflow: hidden; }
-.zm-fill { position: absolute; inset: 0 auto 0 0; background-color: var(--gold); background-image: repeating-linear-gradient(45deg, var(--wax-lo) 0 3px, transparent 3px 8px); }
-.zm-flag { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
-.zm-flag i { display: block; width: 2px; height: 30px; background-color: var(--gold-ink); }
-.zm-flag span { margin-top: 4px; color: var(--ink-2); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.zm-flag.passed span::before { content: '✓ '; }
-.zm-marker { position: absolute; top: 6px; transform: translateX(-50%); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background-color: var(--surface); border: 2px solid var(--ink); color: var(--ink); }
-.zm-marker svg.i { width: 18px; height: 18px; }
 
 /* the girls: a face each, a word each */
 .zm-faces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-2); margin: var(--sp-4) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--line-soft); list-style: none; }
@@ -112,14 +103,7 @@
 .zg-clock-l { position: relative; margin: 2px 0 0; color: var(--on-bg-2); font-size: 14px; letter-spacing: .16em; text-transform: uppercase; }
 .zg-clock-l b { color: var(--on-bg); font-weight: 400; }
 .zg-banner.is-lastcall .zg-clock { animation: zone-beat 1s ease-in-out infinite; }
-.zg-track { position: relative; height: 52px; margin: var(--sp-4) 14px 0; }
-.zg-rail { position: absolute; left: 0; right: 0; top: 12px; height: 14px; border: 1.5px solid var(--on-bg-2); border-radius: var(--radius-pill); background-color: var(--bg-2); overflow: hidden; }
-.zg-fill { position: absolute; inset: 0 auto 0 0; background-color: var(--on-accent); background-image: repeating-linear-gradient(45deg, var(--wax-lo) 0 3px, transparent 3px 8px); }
-.zg-flag { position: absolute; top: 2px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
-.zg-flag i { display: block; width: 2px; height: 32px; background-color: var(--on-bg); }
-.zg-flag span { margin-top: 2px; color: var(--on-bg-2); font-size: 12px; white-space: nowrap; }
-.zg-flag.passed span { color: var(--on-bg); }
-.zg-flag.passed span::before { content: '✓ '; }
+
 /* the marker paints cream: --ink */
 .zg-marker { position: absolute; top: 4px; transform: translateX(-50%); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background-color: var(--surface); border: 2px solid var(--on-accent); color: var(--ink); }
 .zg-marker svg.i { width: 18px; height: 18px; }
@@ -204,9 +188,7 @@
 .zw-ribbon { display: inline-flex; align-items: center; gap: 14px; max-width: 100%; height: 68px; padding: 0 50px; background-color: var(--surface); color: var(--accent-ink); font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 28px) 50%, 100% 100%, 0 100%, 28px 50%); box-shadow: var(--shadow); }
 .zw-next { margin: 0; color: var(--on-bg-2); font-size: 24px; letter-spacing: .06em; }
 .zw-next b { color: var(--on-bg); font-weight: 400; }
-.zw-track { position: relative; width: min(1080px, 100%); height: 104px; margin-top: var(--sp-4); }
-.zw-rail { position: absolute; left: 0; right: 0; top: 36px; height: 24px; border: 2px solid var(--on-bg-2); border-radius: var(--radius-pill); background-color: var(--bg-2); overflow: hidden; }
-.zw-fill { position: absolute; inset: 0 auto 0 0; background-color: var(--on-accent); background-image: repeating-linear-gradient(45deg, var(--wax-lo) 0 5px, transparent 5px 13px); }
+
 .zw-flag { position: absolute; top: 28px; width: 0; }
 .zw-flag i { position: absolute; left: -1.5px; top: 0; display: block; width: 3px; height: 40px; background-color: var(--on-bg); }
 .zw-flag span { position: absolute; top: 46px; left: 0; transform: translateX(-50%); color: var(--on-bg-2); font-size: 22px; white-space: nowrap; }

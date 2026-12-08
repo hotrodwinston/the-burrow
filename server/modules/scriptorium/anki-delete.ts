@@ -4,7 +4,6 @@ import { getUser } from '../../actor.ts';
 import { audit } from '../../audit.ts';
 import { forbidden, notFound } from '../../lib/http.ts';
 import { now } from '../../lib/ids.ts';
-import { userId } from '../../seed.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GUIDED_COLUMNS } from './guided/records.ts';

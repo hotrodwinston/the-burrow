@@ -78,17 +78,6 @@ export function Avatar({ glyph }: { glyph: string }) {
   );
 }
 
-/** A hand-drawn flourish for the foot of a column. */
-export function Flourish() {
-  return (
-    <svg width="190" height="18" viewBox="0 0 360 26" fill="none" stroke="var(--line)" strokeWidth="1.4" style={{ display: 'block', margin: '18px auto 6px' }} aria-hidden="true">
-      <path d="M0 13h130M230 13h130" />
-      <path d="M150 13c8-9 18-9 26 0-8 9-18 9-26 0zM210 13c-8-9-18-9-26 0 8 9 18 9 26 0z" />
-      <circle cx="180" cy="13" r="4" />
-    </svg>
-  );
-}
-
 /** "1 day", not "1 days". A wall panel is read by children learning to read. */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

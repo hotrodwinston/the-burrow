@@ -445,7 +445,7 @@ describe('the note is durable: it exports and restores with the Burrow (ISC-57)'
 
     const fresh = freshDb();
     seedUsers(fresh);
-    owlery.restore!(fresh, files.filter((file) => file.content !== undefined), { byUsername: () => undefined, byName: () => undefined, hasId: (id: unknown): id is string => false } as never, new TextNormalization());
+    owlery.restore!(fresh, files.filter((file) => file.content !== undefined), { byUsername: () => undefined, byName: () => undefined, hasId: (_id: unknown): _id is string => false } as never, new TextNormalization());
     expect(sheetsAndLines(fresh)).toEqual(sheetsAndLines(db));
     expect(sheetsAndLines(fresh).strokes.length).toBe(3);
     expect(owlery.exportContent(fresh).find((file) => file.path === 'owlery/note.json')!.content).toBe(note!.content);
@@ -486,7 +486,7 @@ describe('the note is durable: it exports and restores with the Burrow (ISC-57)'
     const db = freshDb();
     expect(owlery.exportContent(db).map((file) => file.path)).not.toContain('owlery/note.json');
     const fresh = freshDb();
-    owlery.restore!(fresh, [], { byUsername: () => undefined, byName: () => undefined, hasId: (id: unknown): id is string => false } as never, new TextNormalization());
+    owlery.restore!(fresh, [], { byUsername: () => undefined, byName: () => undefined, hasId: (_id: unknown): _id is string => false } as never, new TextNormalization());
     expect(sheetsAndLines(fresh)).toEqual({ sheets: [], strokes: [] });
   });
 
@@ -495,7 +495,7 @@ describe('the note is durable: it exports and restores with the Burrow (ISC-57)'
     const at = new Date('2026-11-22T15:00:00.000Z');
     addStroke(db, line('lineAAAA1'), at);
     const good = JSON.parse(owlery.exportContent(db).find((file) => file.path === 'owlery/note.json')!.content!);
-    const people = { byUsername: () => undefined, byName: () => undefined, hasId: (id: unknown): id is string => false } as never;
+    const people = { byUsername: () => undefined, byName: () => undefined, hasId: (_id: unknown): _id is string => false } as never;
     const cases: [string, (file: any) => void][] = [
       ['an extra key on a sheet', (file) => { file.sheets[0].who = 'x'; }],
       ['a third state', (file) => { file.sheets[0].state = 'draft'; }],

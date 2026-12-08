@@ -551,7 +551,6 @@ describe('day: a tap opens the day large and one tap closes it (ISC-105)', () =>
   });
 
   test('day pages: a day too full for the last step of the card is paged, and paging through reaches every event of the day once', async () => {
-    const last = DAY_CARD_STEPS.length - 1;
     const crowded = Array.from({ length: 43 }, (_, i) => ev(`p${i}`, '2026-11-25', `${String(6 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`, `Thing ${i + 1}`));
     const card = dayCard('2026-11-25', answer('2026-11', crowded), null, NOW, false);
     expect(card.rows).toHaveLength(43);

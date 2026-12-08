@@ -517,7 +517,7 @@ describe('ISC-2 behind FAMILY: whole rows, the rest counted in words or paged', 
 
   /** A stand-in list box: rows stacked top to bottom, the hidden ones taking no room. */
   function list(heights: number[], height: number, labels: number[] = []) {
-    const rows = heights.map((h, i) => ({
+    const rows = heights.map((_h, i) => ({
       hidden: false,
       label: labels.includes(i),
       style: { translate: '' },

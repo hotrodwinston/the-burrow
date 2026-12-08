@@ -7,9 +7,6 @@
  */
 import type { MapDevice, MapPanelBlock } from '../../api.ts';
 
-/** The stage the Map is laid out on (the kitchen wall). */
-export const WALL_MAP_STAGE = { width: 1920, height: 1080 } as const;
-
 /** No two marks a finger can press sit closer than this, centre to centre (parent ISC-110). */
 export const WALL_MAP_MIN_MARK_GAP = 64;
 

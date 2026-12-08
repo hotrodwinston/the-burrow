@@ -35,7 +35,7 @@ import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
 import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
-import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
+import { isDemoMode, withRequestDemoMode } from './demo/index.ts';
 import { askAudio, askText, assistantStatus, MAX_AUDIO_BYTES } from './assistant.ts';
 import { announce, announceStatus } from './announce.ts';
 import { panelHealth } from './health.ts';

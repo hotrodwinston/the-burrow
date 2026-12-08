@@ -359,7 +359,7 @@ describe('the grant itself is checked, on every refresh', () => {
 describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else reaches Google', () => {
   const TRANSPORT = /\b(calendarFetch|googleFetch|fetch|globalThis\.fetch|Bun\.fetch)\b/;
   const talkersIn = (files: Source[]) =>
-    files.filter(({ path, body }) => {
+    files.filter(({ body }) => {
       const lines = body.split('\n').filter((line) => !/^\s*import\b/.test(line) && !/^\s*export function googleFetch\b/.test(line));
       return lines.some((line) => TRANSPORT.test(line.replace(/\bsetCalendarFetch\b|\bresetCalendarFetch\b|\bCalendarFetch\b|defaultCalendarFetch/g, '')));
     }).map(({ path }) => path);

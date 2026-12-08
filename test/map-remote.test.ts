@@ -22,7 +22,7 @@ import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { openDb } from '../server/db.ts';
 import { writeExport } from '../server/export.ts';
-import { rid, sha256 } from '../server/lib/ids.ts';
+import { sha256 } from '../server/lib/ids.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import {
   HA_ACTOR_LIMIT,
@@ -46,7 +46,6 @@ import {
   type MapMapping,
   type MapMappingDevice,
   type MapRemote,
-  type MapRemoteCommand,
 } from '../client/src/api.ts';
 import {
   KeeperMapEditor,

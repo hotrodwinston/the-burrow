@@ -39,7 +39,6 @@ const AT = '2026-09-01T10:00:00.000Z';
 
 const alex = () => userId('Alex');
 const sam = () => userId('Sam');
-const maya = () => userId('Maya');
 const leo = () => userId('Leo');
 const nora = () => userId('Nora');
 

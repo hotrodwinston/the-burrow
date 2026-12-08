@@ -1,16 +1,7 @@
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:test';
-import { createHash } from 'node:crypto';
-import {
-  copyFileSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-} from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Database } from 'bun:sqlite';
 import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { openDb, type DB } from '../server/db.ts';
@@ -26,7 +17,6 @@ import { allMigrations } from '../server/modules/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { composePayload } from '../client/src/screens/Owlery.tsx';
 
-const LIVE_COPY = '/tmp/sample-user/code/burrow/var/live-copy-20260803.sqlite';
 const FIXED_NOW = new Date('2026-08-03T18:00:00.000Z');
 const M = '/api/m/owlery';
 let tmp: string;
@@ -81,10 +71,6 @@ function stamp(id: string, overrides: Record<string, unknown> = {}) {
 
 function textBox(id: string, text: string, overrides: Record<string, unknown> = {}) {
   return { id, type: 'text', x: 500, y: 500, text, ...overrides };
-}
-
-function digest(path: string): string {
-  return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
 beforeAll(() => {

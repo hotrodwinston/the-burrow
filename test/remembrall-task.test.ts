@@ -20,7 +20,7 @@ import { listFor } from '../server/modules/tasks/model.ts';
 import { userId } from '../server/seed.ts';
 import { TaskRow, TasksListView } from '../client/src/screens/TaskList.tsx';
 import type { TaskItem, TasksToday } from '../client/src/api.ts';
-import { grade, own, studyDeck } from './fixtures/remembrall-answers.ts';
+import { grade, studyDeck } from './fixtures/remembrall-answers.ts';
 import { makeNote } from './fixtures/remembrall-study.ts';
 import { taskHouse } from './fixtures/remembrall-task.ts';
 import { cleanupTasks } from './fixtures/tasks.ts';

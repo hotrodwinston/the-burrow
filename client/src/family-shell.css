@@ -643,13 +643,6 @@
   color: var(--ink);
 }
 
-.fc-activity-prayer {
-  margin: var(--sp-3) 0 0;
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--line-soft);
-  color: var(--ink-2);
-}
-
 @media (max-width: 760px) {
   .ad-activity-people {
     grid-template-columns: 1fr;
