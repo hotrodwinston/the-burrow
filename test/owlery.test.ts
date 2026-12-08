@@ -1666,8 +1666,9 @@ describe('owlery client surface contract', () => {
     );
     expect(css).not.toMatch(/\.ow-inkpad[^}]*touch-action/s);
     expect(css).not.toMatch(/\.ow-tool-draw \.ow-inkpad/);
-    expect(css).toMatch(/\.ow-letter-text\s*\{[^}]*font-family:\s*var\(--hand\)/s);
-    expect(css).toMatch(/\.ow-letter-text\s*\{[^}]*overflow:\s*hidden/s);
+    const canvasCss = client('owlery-canvas.css');
+    expect(canvasCss).toMatch(/\.ow-positioned-text\s*\{[^}]*font-family:\s*var\(--hand\)/s);
+    expect(canvasCss).toMatch(/\.ow-positioned-text\s*\{[^}]*overflow:\s*hidden/s);
     expect(css).toMatch(/\.ow-tools\s*\{[^}]*flex-wrap:\s*wrap/s);
     expect(css).toMatch(/\.ow-voicepill\s*\{[^}]*flex-wrap:\s*wrap/s);
     expect(css).toContain('.ow-tray');

@@ -21,7 +21,6 @@ type Config = {
 
 type MailboxShape = {
   owl: unknown | null;
-  owl_away: boolean;
 };
 
 type ChromeTarget = {
@@ -212,9 +211,6 @@ async function signInAndPrepareOwl(config: Config): Promise<{
     ).body;
   }
   if (mailbox.owl === null) throw new Error('the Mail account still has no messenger after claim');
-  if (mailbox.owl_away) {
-    throw new Error('the owl is away; use an account whose owl is home so compose can open');
-  }
   return { cookieName: cookie.name, cookieValue: cookie.value };
 }
 
@@ -452,7 +448,7 @@ async function run(): Promise<void> {
         })()`,
       );
       if (!sendState.found) throw new Error('the Send a letter control did not appear');
-      if (sendState.disabled) throw new Error('the owl is away and compose is disabled');
+      if (sendState.disabled) throw new Error('the Send a letter control is disabled after the mailbox was claimed');
       await evaluate(
         cdp,
         `(() => {

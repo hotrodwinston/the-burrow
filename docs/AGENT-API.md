@@ -193,13 +193,11 @@ carries `opened_at`.
 | `POST /letters/:id/open` | addressed letters only — a broadcast never "opens" |
 | `POST /owl` | `{ portrait: 1–4, name: 1–40 chars }`, once per person |
 | `PATCH /owl/:userId` [admin] | `{ portrait?, name? }` |
-| `POST /owl/feed` · `POST /owl/preen` | — |
-| `GET /owls` | — |
 | `GET /note` · `POST /note` | shared kitchen wall finger-drawn Note Board (`owlery_note_sheets`) |
 
 A letter needs words, a drawing, or a voice. A voice needs both its media id and
-its length (≤60 s, ≤5 MB, and the media must be `kind: audio`). An owl carries one
-letter at a time; while she is away the next send is refused.
+its length (≤60 s, ≤5 MB, and the media must be `kind: audio`). A letter is
+delivered the moment it is sent.
 
 ---
 

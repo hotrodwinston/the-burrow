@@ -32,7 +32,6 @@ import {
   moveInkGesture,
   normalizeInkPoint,
   type InkBounds,
-  type PointerPosition,
 } from './owlery-ink.ts';
 export {
   addInkPoint,
@@ -792,7 +791,6 @@ export function VoiceToolControls({
 function ComposeView({
   me,
   people,
-  mailbox,
   replyTo,
   back,
   sent,
@@ -800,7 +798,6 @@ function ComposeView({
 }: {
   me: Person;
   people: Person[];
-  mailbox: Mailbox;
   replyTo: string | null;
   back: () => void;
   sent: (mailbox: Mailbox) => Promise<void>;
@@ -2485,7 +2482,6 @@ export function Owlery({ me }: { me: Person }) {
         beneath={beneath}
         me={me}
         people={people}
-        mailbox={mailbox}
         replyTo={replyTo}
         back={closeCompose}
         sent={async (refreshed) => {

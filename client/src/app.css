@@ -3178,24 +3178,6 @@ body > .tasks-family-modal > .tasks-overlay {
   border-radius: var(--radius-sm);
   color: var(--ink);
 }
-.ow-letter-text {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  padding: 13px 14px 15px;
-  resize: none;
-  overflow: hidden;
-  background-color: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--hand);
-  font-size: 18px;
-  line-height: 28px;
-}
-.ow-letter-text:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ow-inkwrap {
   position: absolute;
   inset: 0;
