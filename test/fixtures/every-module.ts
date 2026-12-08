@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { createUser, setGrants } from '../../server/auth.ts';
 import type { DB } from '../../server/db.ts';
 import { classifyMedia } from '../../server/media.ts';
-import { feedOwl, preenOwl } from '../../server/modules/owlery/care.ts';
 import { claimOwl, sendLetter } from '../../server/modules/owlery/index.ts';
 import { addMember, saveNote, upsertDeck } from '../../server/modules/scriptorium/index.ts';
 import { resolvePassage } from '../../server/modules/scriptorium/esv.ts';
@@ -150,13 +149,11 @@ function populateOwlery(db: DB): void {
   const sent = new Date('2026-09-01T10:00:00.000Z');
   claimOwl(db, leo(), 2, 'Zz Fixture Owl A', sent);
   claimOwl(db, nora(), 3, 'Zz Fixture Owl B', sent);
-  feedOwl(db, leo(), new Date('2026-09-01T09:00:00.000Z'));
-  preenOwl(db, leo(), new Date('2026-09-01T09:05:00.000Z'));
-  sendLetter(db, leo(), { audience: nora(), body_text: 'Zz fixture letter.' }, sent, 180);
+  sendLetter(db, leo(), { audience: nora(), body_text: 'Zz fixture letter.' }, sent);
   sendLetter(db, nora(), {
     audience: 'everyone',
     ink_json: JSON.stringify({ strokes: [{ p: [[10, 10], [40, 60], [80, 20]] }] }),
-  }, new Date('2026-09-01T11:00:00.000Z'), 300);
+  }, new Date('2026-09-01T11:00:00.000Z'));
 }
 
 function populateGrocery(db: DB): void {

@@ -242,7 +242,7 @@ const PANEL = {
     pensieve: { status: 'ok', asOf: '2026-11-21T06:00:00.000Z', slides: [{ year: 2018, ago: '8 years ago', people: ['Reeds'], place: null, src: '/api/panel/m/pensieve/asset/sample-1/preview' }] },
     devotions: { plan: 'Gospel of John', day: 3, of: 21, display: 'John 3', question: 'Who came by night?', faces: [{ id: 'u-nora', name: 'Nora', glyph: '🦊', read: true }], paused: false },
     grocery: { needs: 2 },
-    owlery: { flights: [{ to: 'Leo' }], broadcasts: [] },
+    owlery: { broadcasts: [{ sender: 'Maya', body_text: 'A letter for the whole house.', ink: null, stamps: null, carried_by: 'Athena', day: '2026-11-21' }] },
     copywork: { assignments: [{ id: 'c1', user_id: 'u-eli', name: 'Eli', glyph: '🐢', reps_done: 1, reps_assigned: 3 }] },
     christmas: { edition: 2026, familyNumber: 4 },
     tasks: BOARD,
@@ -295,7 +295,7 @@ describe('ISC-33 THE DAY opens today\'s calendar with the Pensieve\'s photos and
     expect(html).toContain('class="pv-panel"');
     expect(html).toContain('class="bread-panel"');
     expect(html).toContain('Groceries · 2 needed');
-    expect(html).toContain('A letter is on its way to Leo');
+
     expect(html).toContain('The Quill');
   });
 

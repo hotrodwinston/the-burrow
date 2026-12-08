@@ -11,10 +11,8 @@ import { getMedia } from '../../media.ts';
 import { exactKeys, fileText, jsonArray, textOrNull } from '../../lib/restore.ts';
 import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
 import { dayKey } from '../scriptorium/day.ts';
-import { careFor, feedOwl, preenOwl } from './care.ts';
 import { inkPoints } from './ink.ts';
 import { exportNote, NOTE_ROUTES, notePanelApi, noteView, restoreNote } from './note.ts';
-import { notifyOwlFlight } from './sound.ts';
 
 export type Owl = {
   user_id: string;
@@ -356,69 +354,20 @@ export function owlFor(db: DB, userId: string): Owl | null {
   );
 }
 
-type OwlCareSummary = {
-  resting: boolean;
-  hungry: boolean;
-  ruffled: boolean;
-  flights: number;
-};
-
-export function allOwls(db: DB): Owl[];
-export function allOwls(db: DB, at: Date): Array<Owl & { care: OwlCareSummary }>;
-export function allOwls(db: DB, at?: Date): Owl[] | Array<Owl & { care: OwlCareSummary }> {
-  const owls = db
-    // guests: already filters guests: SQL restricts the household roster
-    .query<Owl, []>(
-      `SELECT o.user_id, o.portrait, o.name
-         FROM owlery_owls o
-         JOIN users u ON u.id = o.user_id
-        WHERE u.role <> 'guest'
-        ORDER BY u.sort, u.name`,
-    )
-    .all();
-  if (!at) return owls;
-  return owls.map((owl) => {
-    const care = careFor(db, owl.user_id, at)!;
-    return {
-      ...owl,
-      care: {
-        resting: care.resting,
-        hungry: care.hungry,
-        ruffled: care.ruffled,
-        flights: care.flights,
-      },
-    };
-  });
-}
-
-export function owlAway(db: DB, userId: string, at = new Date()): boolean {
-  return (
-    db
-      .query<{ away: number }, [string, string]>(
-        `SELECT EXISTS(
-           SELECT 1 FROM owlery_letters
-            WHERE sender = ? AND deliver_at > ?
-         ) AS away`,
-      )
-      .get(userId, at.toISOString())?.away === 1
-  );
-}
-
+/**
+ * Mail is delivered at the moment it is sent. Delivery used to wait on a
+ * two-to-ten-minute flight, which also locked the sender out until the last
+ * letter landed; both are gone. `deliver_at` stays a column because existing
+ * letters and exports carry it, and it is written equal to `sent_at`.
+ */
 export function sendLetter(
   db: DB,
   sender: string,
   input: NewLetter,
   at = new Date(),
-  flightSeconds?: number,
 ): string {
   if (!input || typeof input !== 'object') throw badRequest('say what the letter should carry');
-  const owl = owlFor(db, sender);
-  if (!owl) throw badRequest('open your mailbox first');
-  if (owlAway(db, sender, at)) {
-    throw badRequest(
-      `${owl.name} is still away — she can carry the next letter when she's home`,
-    );
-  }
+  if (!owlFor(db, sender)) throw badRequest('open your mailbox first');
 
   const audience = input.audience;
   if (typeof audience !== 'string' || !audience) throw badRequest('choose who it is for');
@@ -483,15 +432,9 @@ export function sendLetter(
     throw badRequest('a letter needs words, a drawing, or a voice');
   }
 
-  const seconds =
-    flightSeconds === undefined ? 120 + Math.floor(Math.random() * 481) : flightSeconds;
-  if (!Number.isInteger(seconds) || seconds < 120 || seconds > 600) {
-    throw badRequest('a letter must take between two and ten minutes');
-  }
-
   const id = rid('ow');
   const sentAt = at.toISOString();
-  const deliverAt = new Date(at.getTime() + seconds * 1000).toISOString();
+  const deliverAt = sentAt;
   db.query(
     `INSERT INTO owlery_letters
        (id, sender, audience, body_text, ink_json, stamps_json, voice_media_id,
@@ -625,25 +568,6 @@ function exportOwlery(db: DB): ExportFile[] {
         ORDER BY u.sort, u.name`,
     )
     .all();
-  const care = db
-    // guests: export/restore/migration: household-readable durable content preserves authors
-    .query<
-      {
-        user: string;
-        fed_at: string | null;
-        preened_at: string | null;
-        feeds: number;
-        preens: number;
-      },
-      []
-    >(
-      `SELECT u.name AS user, c.fed_at, c.preened_at, c.feeds, c.preens
-         FROM owlery_care c
-         JOIN users u ON u.id = c.user_id
-        ORDER BY u.sort, u.name`,
-    )
-    .all();
-
   const markdown = letters
     .map((letter, index) => {
       const layers = [
@@ -686,10 +610,6 @@ function exportOwlery(db: DB): ExportFile[] {
       path: 'owlery/owls.json',
       content: JSON.stringify(owls, null, 2) + '\n',
     },
-    {
-      path: 'owlery/care.json',
-      content: JSON.stringify(care, null, 2) + '\n',
-    },
   ];
 
   const exportedMedia = new Set<string>();
@@ -706,16 +626,14 @@ function exportOwlery(db: DB): ExportFile[] {
 }
 
 /**
- * The Owlery's half of a restore (#126): owls, then care (which needs the
- * owls), then letters. The voice bytes are already in: the core media step
- * reads `owlery/media` as well as `media/`, so `files` holds only the text.
- * Owls and letters carry raw user ids; care names its person, who must have
- * an owl. `opened` comes back as `opened_at = deliver_at`, since an export
- * never says when a letter was read.
+ * The Owlery's half of a restore (#126): owls, then letters. The voice bytes
+ * are already in: the core media step reads `owlery/media` as well as
+ * `media/`, so `files` holds only the text. Owls and letters carry raw user
+ * ids. `opened` comes back as `opened_at = deliver_at`, since an export never
+ * says when a letter was read.
  */
-function restoreOwlery(db: DB, files: readonly ExportFile[], people: RestorePeople): void {
+function restoreOwlery(db: DB, files: readonly ExportFile[]): void {
   const owlsPath = 'owlery/owls.json';
-  const carePath = 'owlery/care.json';
   const lettersPath = 'owlery/letters.json';
   const has = (path: string) => files.some((file) => file.path === path);
   const read = (path: string): string => {
@@ -754,63 +672,6 @@ function restoreOwlery(db: DB, files: readonly ExportFile[], people: RestorePeop
          VALUES (?, ?, ?, ?)`,
       ).run(row.user_id, row.portrait as number, row.name, row.claimed_at);
     }
-  }
-
-  if (has(carePath)) {
-    db.transaction(() => {
-      const parsed = jsonArray(read(carePath), carePath);
-      for (const [i, value] of parsed.entries()) {
-        if (!value || typeof value !== 'object' || Array.isArray(value)) {
-          throw new Error(`owlery/care.json row ${i} is malformed`);
-        }
-        const row = value as Record<string, unknown>;
-        const expectedKeys = ['fed_at', 'feeds', 'preened_at', 'preens', 'user'];
-        if (!exactKeys(row, expectedKeys)) {
-          throw new Error(
-            `owlery/care.json row ${i} must contain exactly ${expectedKeys.join(', ')}`,
-          );
-        }
-        const nullableCanonicalIso = (value: unknown): value is string | null => {
-          if (value === null) return true;
-          if (typeof value !== 'string') return false;
-          const parsedValue = new Date(value);
-          return !Number.isNaN(parsedValue.getTime()) && parsedValue.toISOString() === value;
-        };
-        if (
-          typeof row.user !== 'string' ||
-          !row.user.trim() ||
-          !nullableCanonicalIso(row.fed_at) ||
-          !nullableCanonicalIso(row.preened_at) ||
-          !Number.isInteger(row.feeds) ||
-          (row.feeds as number) < 0 ||
-          !Number.isInteger(row.preens) ||
-          (row.preens as number) < 0
-        ) {
-          throw new Error(`owlery/care.json row ${i} is malformed`);
-        }
-        const userId = people.byName(row.user);
-        const hasOwl = userId
-          ? db
-              .query<{ one: number }, [string]>(
-                'SELECT 1 AS one FROM owlery_owls WHERE user_id = ?',
-              )
-              .get(userId)
-          : null;
-        if (!userId || !hasOwl) {
-          throw new Error(`owlery/care.json row ${i} does not name a restored person with an owl`);
-        }
-        db.query(
-          `INSERT INTO owlery_care (user_id, fed_at, preened_at, feeds, preens)
-           VALUES (?, ?, ?, ?, ?)`,
-        ).run(
-          userId,
-          row.fed_at as string | null,
-          row.preened_at as string | null,
-          row.feeds as number,
-          row.preens as number,
-        );
-      }
-    }).immediate();
   }
 
   if (has(lettersPath)) {
@@ -960,28 +821,6 @@ function mailbox(db: DB, userId: string, at: Date) {
   const atIso = at.toISOString();
   const gate = readableBy(db, userId, at);
   const owl = owlFor(db, userId);
-  const away = owlAway(db, userId, at);
-  const flyingPerson = away
-    ? db
-        // guests: filtered by helper: guest identities are visible only to their own viewer
-        .query<{ id: string | null; name: string | null }, [string, string]>(
-          `SELECT u.id, CASE WHEN l.audience = 'everyone' THEN 'Everyone' ELSE u.name END AS name
-             FROM owlery_letters l
-             LEFT JOIN users u ON u.id = l.audience
-            WHERE l.sender = ? AND l.deliver_at > ?
-            ORDER BY l.deliver_at
-            LIMIT 1`,
-        )
-        .get(userId, atIso) ?? null
-    : null;
-  const flying = flyingPerson ? maskGuest(db, flyingPerson, userId).name : null;
-  const flightsIn =
-    db
-      .query<{ n: number }, [string, string]>(
-        `SELECT COUNT(*) AS n FROM owlery_letters
-          WHERE audience = ? AND deliver_at > ?`,
-      )
-      .get(userId, atIso)?.n ?? 0;
   const sealed = db
     .query<LetterRow, any[]>(
       `${LETTER_SELECT}
@@ -1025,10 +864,6 @@ function mailbox(db: DB, userId: string, at: Date) {
 
   return {
     owl,
-    care: careFor(db, userId, at),
-    owl_away: away,
-    flying_to: flying,
-    flights_in: flightsIn,
     sealed,
     broadcasts,
     chest_count: chestCount,
@@ -1141,18 +976,6 @@ function mine(ctx: Ctx): string {
 
 function publicPanel(ctx: ViewCtx) {
   const atIso = ctx.today.toISOString();
-  const flights = ctx.db
-    // guests: filtered by helper: guest identities are visible only to their own viewer
-    .query<{ id: string | null; to: string }, [string]>(
-      `SELECT recipient.id, CASE WHEN l.audience = 'everyone' THEN 'Everyone' ELSE recipient.name END AS "to"
-         FROM owlery_letters l
-         LEFT JOIN users recipient ON recipient.id = l.audience
-        WHERE l.deliver_at > ?
-        ORDER BY l.deliver_at`,
-    )
-    .all(atIso)
-    .filter((row) => guestVisible(ctx.db, row.id, null))
-    .map(({ id, to }) => ({ to: id ? nameFor(ctx.db, id, to, null) : to }));
   const since = new Date(ctx.today.getTime() - 7 * 86_400_000).toISOString();
   const broadcasts = ctx.db
     // guests: filtered by helper: guest identities are visible only to their own viewer
@@ -1192,7 +1015,7 @@ function publicPanel(ctx: ViewCtx) {
       day: dayKey(new Date(row.deliver_at)),
     }));
   // The family's note board (note.ts, run ISA wall-kit F6): the home board shows it small.
-  return { flights, broadcasts, note: noteView(ctx.db) };
+  return { broadcasts, note: noteView(ctx.db) };
 }
 
 export const owlery: BurrowModule = {
@@ -1206,14 +1029,16 @@ export const owlery: BurrowModule = {
       name: 'owlery/002_objects.sql',
       sql: readFileSync(join(import.meta.dir, '002_objects.sql'), 'utf8'),
     },
-    {
-      name: 'owlery/003_care.sql',
-      sql: readFileSync(join(import.meta.dir, '003_care.sql'), 'utf8'),
-    },
     // The family's note board on the kitchen wall (note.ts; the name lane E holds in reserved-migrations.ts).
     {
       name: 'owlery/004_note.sql',
       sql: readFileSync(join(import.meta.dir, '004_note.sql'), 'utf8'),
+    },
+    // Retires owl care and the old two-to-ten-minute flights (2026-12-08);
+    // every letter still waiting is delivered at once.
+    {
+      name: 'owlery/005_instant_mail.sql',
+      sql: readFileSync(join(import.meta.dir, '005_instant_mail.sql'), 'utf8'),
     },
   ],
 
@@ -1257,7 +1082,6 @@ export const owlery: BurrowModule = {
         const me = mine(ctx);
         const id = sendLetter(ctx.db, me, await ctx.body<NewLetter>());
         audit(ctx.db, ctx.actor, 'owlery.letter.send', id, { sender: me });
-        notifyOwlFlight(me);
         return { id };
       },
     },
@@ -1299,44 +1123,6 @@ export const owlery: BurrowModule = {
         return { owl: result.owl };
       },
     },
-    {
-      method: 'POST',
-      path: '/owl/feed',
-      scope: 'owlery:write',
-      handler: (ctx) => {
-        const userId = mine(ctx);
-        const at = new Date();
-        return ctx.db.transaction(() => {
-          const { feeds } = feedOwl(ctx.db, userId, at);
-          audit(ctx.db, ctx.actor, 'owlery.owl.feed', userId, { feeds });
-          return { care: careFor(ctx.db, userId, at) };
-        }).immediate();
-      },
-    },
-    {
-      method: 'POST',
-      path: '/owl/preen',
-      scope: 'owlery:write',
-      handler: (ctx) => {
-        const userId = mine(ctx);
-        const at = new Date();
-        return ctx.db.transaction(() => {
-          const { preens } = preenOwl(ctx.db, userId, at);
-          audit(ctx.db, ctx.actor, 'owlery.owl.preen', userId, { preens });
-          return { care: careFor(ctx.db, userId, at) };
-        }).immediate();
-      },
-    },
-    {
-      method: 'GET',
-      path: '/owls',
-      scope: 'owlery:read',
-      handler: (ctx) => {
-        mine(ctx);
-        const at = new Date();
-        return { owls: allOwls(ctx.db, at) };
-      },
-    },
     // A parent's phone: the note board's last cleared note, brought back for a day (note.ts).
     ...NOTE_ROUTES,
   ],
@@ -1359,8 +1145,8 @@ export const owlery: BurrowModule = {
   panelApi: notePanelApi,
 
   exportContent: (db) => [...exportOwlery(db), ...exportNote(db)],
-  restore: (db, files, people) => {
-    restoreOwlery(db, files, people);
+  restore: (db, files) => {
+    restoreOwlery(db, files);
     restoreNote(db, files);
   },
 };

@@ -173,8 +173,6 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
           letters.push(id);
         }
         await call(alex, `/api/m/owlery/letters/${letters[0]}/open`, {});
-        await call(guest.id, '/api/m/owlery/owl/feed', {});
-        await call(guest.id, '/api/m/owlery/owl/preen', {});
         ids.owlery = letters;
         row('owlery', 'owlery_owls', 'user_id'); row('owlery', 'owlery_letters', 'sender'); row('owlery', 'owlery_letters', 'audience');
       },

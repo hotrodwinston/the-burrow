@@ -94,9 +94,7 @@ describe('family profile privacy contracts', () => {
       app.db,
       userId('Maya'),
       { audience: userId('Leo'), body_text: letterBody },
-      new Date('2026-07-20T12:00:00Z'),
-      120,
-    );
+      new Date('2026-07-20T12:00:00Z'));
 
     const response = await app.fetch(req('/api/panel'));
     expect(response.status).toBe(200);
@@ -113,9 +111,7 @@ describe('family profile privacy contracts', () => {
       app.db,
       userId('Maya'),
       { audience: userId('Leo'), body_text: thirdPartyBody },
-      new Date('2026-07-20T12:00:00Z'),
-      120,
-    );
+      new Date('2026-07-20T12:00:00Z'));
     expect(
       app.db
         .query<{ n: number }, []>(
@@ -177,7 +173,6 @@ describe('family profile privacy contracts', () => {
   test('send state hides self and never enables before successful mailbox truth', () => {
     const unclaimed = mailbox(null);
     const home = mailbox({ user_id: 'me', portrait: 2, name: 'Juniper' });
-    const away = mailbox({ user_id: 'me', portrait: 2, name: 'Juniper' }, true);
 
     expect(familySendState('me', 'me', { kind: 'loading' })).toEqual({ kind: 'none' });
     expect(familySendState('me', 'leo', { kind: 'loading' })).toEqual({
@@ -195,10 +190,6 @@ describe('family profile privacy contracts', () => {
     expect(familySendState('me', 'leo', { kind: 'ready', mailbox: home })).toEqual({
       kind: 'send',
       label: '✉ Send a letter',
-    });
-    expect(familySendState('me', 'leo', { kind: 'ready', mailbox: away })).toEqual({
-      kind: 'disabled',
-      label: 'A letter is on its way — back soon',
     });
   });
 
@@ -251,15 +242,11 @@ function profilePerson(id: string, name: string): Person {
   };
 }
 
-function mailbox(owl: Mailbox['owl'], owl_away = false): Mailbox {
+function mailbox(owl: Mailbox['owl']): Mailbox {
   return {
     owl,
-    care: null,
-    owl_away,
-    flying_to: owl_away ? 'Leo' : null,
-    flights_in: 0,
     sealed: [],
     broadcasts: [],
     chest_count: 0,
-  };
+  } as unknown as Mailbox;
 }

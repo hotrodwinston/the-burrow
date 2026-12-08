@@ -144,7 +144,6 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     note: 'The entity or script names the rooms module calls. Only set what your house actually has; a blank field leaves that control hidden.',
     fields: [
       { key: 'BURROW_DINNER_SCRIPT', label: 'Dinner script', kind: 'text', help: 'For example script.start_dinner_music' },
-      { key: 'BURROW_OWL_SOUND_SCRIPT', label: 'Mail sound script', kind: 'text', help: 'Played when a letter arrives.' },
       { key: 'BURROW_ZONE_MODE_SCRIPT', label: 'Chore zone mode script', kind: 'text', help: 'Called whenever a zone mode changes.' },
       { key: 'BURROW_ZONE_MODE_LOCK', label: 'Lock zone modes', kind: 'text', help: 'Set to 1, on, true or yes to stop the wall changing zone modes without you.' },
       { key: 'BURROW_ZONE_TIMER_RULE', label: 'openHAB timer rule', kind: 'text', help: 'The openHAB rule name that starts timers. openHAB only.' },

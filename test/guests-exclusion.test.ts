@@ -104,11 +104,11 @@ describe('guest exclusion from every family-facing surface', () => {
        VALUES (?, 2, 'Guest owl', ?)`,
     ).run(guest.id, now.toISOString());
 
-    const owlResponse = await app.fetch(request('/api/m/owlery/owls', { cookie: keeper }));
-    expect(owlResponse.status).toBe(200);
-    const owlPayload = await json<{ owls: { user_id: string }[] }>(owlResponse);
-    expect(owlPayload.owls.length).toBeGreaterThan(0);
-    expect(owlPayload.owls.some((owl) => owl.user_id === guest.id)).toBe(false);
+    const rosterMailbox = await app.fetch(request('/api/m/owlery/mailbox', { cookie: keeper }));
+    expect(rosterMailbox.status).toBe(200);
+    expect((await json<{ owl: { user_id: string } | null }>(rosterMailbox)).owl?.user_id).toBe(
+      userId('Alex'),
+    );
 
     const addressGuest = await app.fetch(request('/api/m/owlery/letters', {
       method: 'POST',
@@ -237,7 +237,6 @@ describe('guest exclusion from every family-facing surface', () => {
     }>(perchResponse);
 
     const familyPayloads: unknown[] = [
-      owlPayload.owls,
       progress,
       ladder.ladder,
       draft.payload.learners,

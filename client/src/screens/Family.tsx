@@ -5,7 +5,6 @@ import {
   isRefusal,
   type FamilyPerson,
   type Mailbox,
-  type Owl,
   type Person,
   type PrayerWeek,
   type Progress,
@@ -13,7 +12,6 @@ import {
 } from '../api.ts';
 import { kept } from '../kept.ts';
 import { Masthead } from '../ui.tsx';
-import { owlCornerCopy } from './Owlery.tsx';
 
 const ORDINAL = ['the first', 'the second', 'the third', 'the fourth', 'the fifth', 'the littlest'];
 
@@ -39,12 +37,6 @@ export function familySendState(
   if (state.kind === 'failed') {
     return { kind: 'disabled', label: 'Mail could not open — try again soon' };
   }
-  if (state.mailbox.owl && state.mailbox.owl_away) {
-    return {
-      kind: 'disabled',
-      label: 'A letter is on its way — back soon',
-    };
-  }
   return { kind: 'send', label: '✉ Send a letter' };
 }
 
@@ -62,17 +54,6 @@ export function familyLine(person: FamilyPerson, people: readonly FamilyPerson[]
   if (person.role === 'admin') return 'keeper of the burrow';
   const rank = people.filter((candidate) => candidate.role === 'member').indexOf(person);
   return ORDINAL[rank] ?? 'one of the kids';
-}
-
-export function familyOwlLine(owl: Owl & { care: NonNullable<Owl['care']> }): {
-  dt: string;
-  dd: string;
-} {
-  const status = owlCornerCopy(owl.care, owl.name).status;
-  return {
-    dt: owl.name,
-    dd: `${status.slice(owl.name.length + 1)} · ${owl.care.flights} letters flown`,
-  };
 }
 
 export type WellnessBaseline = {

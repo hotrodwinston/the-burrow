@@ -177,7 +177,7 @@ describe('owlery positioned-object validation and canonical storage', () => {
       text: 'just type',
     };
     const payload = composePayload(recipient, '', [], [], null, [plain]);
-    const id = sendLetter(db, sender, payload, FIXED_NOW, 120);
+    const id = sendLetter(db, sender, payload, FIXED_NOW);
 
     expect(
       db
@@ -213,9 +213,7 @@ describe('owlery positioned-object validation and canonical storage', () => {
       db,
       sender,
       { audience: recipient, body_text: 'ignored', objects_json: objectsJson(objects) },
-      FIXED_NOW,
-      120,
-    );
+      FIXED_NOW);
     const row = db
       .query<{ objects_json: string; body_text: string }, [string]>(
         'SELECT objects_json, body_text FROM owlery_letters WHERE id = ?',
@@ -268,9 +266,7 @@ describe('owlery positioned-object validation and canonical storage', () => {
             db,
             sender,
             { audience: recipient, body_text: 'legacy words', objects_json: value },
-            FIXED_NOW,
-            120,
-          ),
+            FIXED_NOW),
         label,
       ).toThrow();
       expect(
@@ -293,9 +289,7 @@ describe('owlery positioned-object validation and canonical storage', () => {
       db,
       sender,
       { audience: recipient, body_text: '  legacy words  ', objects_json: '{ "objects" : [] }' },
-      FIXED_NOW,
-      120,
-    );
+      FIXED_NOW);
     expect(
       db
         .query<{ body_text: string; objects_json: string | null }, [string]>(
@@ -342,9 +336,7 @@ describe('owlery positioned-object validation and canonical storage', () => {
       db,
       sender,
       { audience: recipient, body_text: 'must be replaced', objects_json: raw },
-      FIXED_NOW,
-      120,
-    );
+      FIXED_NOW);
     const row = db
       .query<{ body_text: string; objects_json: string }, [string]>(
         'SELECT body_text, objects_json FROM owlery_letters WHERE id = ?',
@@ -371,9 +363,7 @@ describe('owlery positioned-object validation and canonical storage', () => {
         body_text: 'legacy body remains',
         objects_json: objectsJson([stamp('only_stamp')]),
       },
-      FIXED_NOW,
-      120,
-    );
+      FIXED_NOW);
     expect(
       stampOnlyDb.db
         .query<{ body_text: string }, [string]>(
@@ -389,17 +379,13 @@ describe('owlery positioned-object validation and canonical storage', () => {
       db,
       sender,
       { audience: recipient, body_text: 'legacy' },
-      new Date(FIXED_NOW.getTime() - 600_000),
-      120,
-    );
+      new Date(FIXED_NOW.getTime() - 600_000));
     const positionedRaw = objectsJson([textBox('words', 'positioned', { x: 25, y: 75 })]);
     const positioned = sendLetter(
       db,
       sender,
       { audience: 'everyone', objects_json: positionedRaw },
-      new Date(FIXED_NOW.getTime() - 300_000),
-      120,
-    );
+      new Date(FIXED_NOW.getTime() - 300_000));
     const legacyRow = db
       .query<LetterRow, [string]>(
         `SELECT l.*, o.name AS carried_by FROM owlery_letters l
@@ -449,9 +435,7 @@ describe('owlery movable ink storage', () => {
         audience: 'everyone',
         ink_json: JSON.stringify({ strokes, offset: [125, -75] }),
       },
-      FIXED_NOW,
-      120,
-    );
+      FIXED_NOW);
     const stored = db
       .query<{ ink_json: string }, [string]>(
         'SELECT ink_json FROM owlery_letters WHERE id = ?',
@@ -510,9 +494,7 @@ describe('owlery movable ink storage', () => {
       db,
       sender,
       { audience: recipient, ink_json: legacy },
-      FIXED_NOW,
-      120,
-    );
+      FIXED_NOW);
     const stored = db
       .query<{ ink_json: string }, [string]>(
         'SELECT ink_json FROM owlery_letters WHERE id = ?',

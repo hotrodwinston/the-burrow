@@ -112,7 +112,7 @@ describe('guest-bound agent tokens', () => {
 
     // Taking the owlery grant away silences the token there on the next request.
     setGrants(app.db, pat.id, ['grocery']);
-    await missing('/api/m/owlery/owls');
+    await missing('/api/m/owlery/mailbox');
     expect((await app.fetch(req('/api/m/grocery/state', { token }))).status).toBe(200);
     app.db.close();
   });

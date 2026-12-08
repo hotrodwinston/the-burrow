@@ -401,7 +401,6 @@ describe('the page covers the whole house', () => {
       'BURROW_HOUSE_NAME',
       'BURROW_MUSIC_SPEAKERS',
       'BURROW_DINNER_SCRIPT',
-      'BURROW_OWL_SOUND_SCRIPT',
       'BURROW_ZONE_MODE_SCRIPT',
       'BURROW_WALL_SATELLITE',
       'BURROW_NEW_PER_DAY',

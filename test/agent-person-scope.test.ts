@@ -96,10 +96,10 @@ const SITES = [
     keeperMayName: false,
   },
   {
-    site: 'owlery /owl/feed',
-    path: '/api/m/owlery/owl/feed',
+    site: 'owlery /letters',
+    path: '/api/m/owlery/letters',
     method: 'POST',
-    body: {} as unknown,
+    body: { audience: 'everyone', body_text: 'scope probe' } as unknown,
     keeperMayName: false,
   },
   {
@@ -229,7 +229,7 @@ describe('An agent acts only as the person it is bound to (ISC-532)', () => {
     const maya = userId('Maya');
     const hers = plantToken(app, 'nora empty', nora);
     claimOwl(app.db, maya, 1, 'Maya Sweep');
-    sendLetter(app.db, maya, { audience: nora, body_text: 'for a steady hand' }, new Date(Date.now() - 120_000), 120);
+    sendLetter(app.db, maya, { audience: nora, body_text: 'for a steady hand' }, new Date(Date.now() - 120_000));
     const mine = await call(app, `/api/m/owlery/mailbox?user=${nora}`, { bearer: hers });
     expect(((await mine.clone().json()) as { sealed: unknown[] }).sealed.length)
       .toBeGreaterThan(0);

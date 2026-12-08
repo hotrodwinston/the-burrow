@@ -106,7 +106,7 @@ test('ISC-6: Owlery masks guest senders and retained recipients, retaining self 
   expect(panel.status).toBe(200);
   const payload = await panel.json() as any;
   anonymous(payload, guest);
-  expect(payload.blocks.owlery.flights).toEqual([]);
+  expect(payload.blocks.owlery).not.toHaveProperty('flights');
   expect(payload.blocks.owlery.broadcasts).toEqual([]);
   app.db.query(`INSERT INTO owlery_letters(id,sender,audience,body_text,sent_at,deliver_at) VALUES('fixture-guest-future',?,'everyone','Future fixture',?,?)`)
     .run(guest.id, now.toISOString(), new Date(now.getTime()+60_000).toISOString());

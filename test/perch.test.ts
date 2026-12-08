@@ -220,9 +220,7 @@ describe('the Perch letter half and schema', () => {
       db,
       sender,
       { audience: recipient, body_text: 'A note for Nora' },
-      new Date(at.getTime() - 10 * 60_000),
-      120,
-    );
+      new Date(at.getTime() - 10 * 60_000));
 
     expect(perchFor(db, recipient, at)).toEqual({
       letters: 1,
@@ -250,14 +248,16 @@ describe('the Perch letter half and schema', () => {
       db,
       sender,
       { audience: recipient, body_text: 'landed' },
-      new Date(at.getTime() - 10 * 60_000),
-      120,
-    );
+      new Date(at.getTime() - 10 * 60_000));
     db.query('UPDATE owlery_letters SET opened_at = ? WHERE id = ?').run(
       at.toISOString(),
       delivered,
     );
-    sendLetter(db, sender, { audience: recipient, body_text: 'flying' }, at, 120);
+    const pending = sendLetter(db, sender, { audience: recipient, body_text: 'not yet' }, at);
+    db.query('UPDATE owlery_letters SET deliver_at = ? WHERE id = ?').run(
+      new Date(at.getTime() + 60_000).toISOString(),
+      pending,
+    );
     db.query(
       `INSERT INTO owlery_letters
          (id, sender, audience, body_text, ink_json, stamps_json, voice_media_id,
@@ -272,6 +272,13 @@ describe('the Perch letter half and schema', () => {
     );
 
     expect(perchFor(db, recipient, at).letters).toBe(0);
+
+    // The same letter, once it has landed, is the one that counts.
+    db.query('UPDATE owlery_letters SET deliver_at = ? WHERE id = ?').run(
+      new Date(at.getTime() - 1_000).toISOString(),
+      pending,
+    );
+    expect(perchFor(db, recipient, at).letters).toBe(1);
   });
 
   test('bell_seen stays explicitly transient while registered module tables remain counted', () => {
@@ -338,7 +345,6 @@ describe('the Perch letter half and schema', () => {
       'music_play_records',
       'music_recents',
       'notes',
-      'owlery_care',
       'owlery_letters',
       'owlery_note_sheets',
       'owlery_note_strokes',

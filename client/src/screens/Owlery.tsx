@@ -6,7 +6,6 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
 } from 'react';
 import {
   api,
@@ -17,8 +16,6 @@ import {
   type LetterObject,
   type LetterStamp,
   type Mailbox,
-  type Owl,
-  type OwlCare,
   type OutboxLetter,
   type Person,
   type PositionedStamp,
@@ -56,7 +53,6 @@ type LetterLayerSource = Pick<
   Letter,
   'body_text' | 'ink' | 'stamps' | 'objects' | 'voice'
 >;
-type OwlCareState = Pick<OwlCare, 'resting' | 'hungry' | 'ruffled'>;
 
 export function owlerySenderName(sender: string, roster: ReadonlyMap<string, Pick<Person, 'name'>>) {
   return roster.get(sender)?.name ?? (sender || 'Someone');
@@ -68,38 +64,6 @@ export function owleryAudienceName(audience: string, roster: ReadonlyMap<string,
 
 export function owleryCarrierName(carrier: string | null) {
   return carrier ?? 'a messenger';
-}
-
-export function owlRingState(
-  care: OwlCareState | null,
-): '' | 'hungry' | 'ruffled' | 'hungry ruffled' {
-  if (!care || care.resting) return '';
-  if (care.hungry && care.ruffled) return 'hungry ruffled';
-  if (care.hungry) return 'hungry';
-  if (care.ruffled) return 'ruffled';
-  return '';
-}
-
-export function owlCornerCopy(care: OwlCareState, owlName: string) {
-  const status = care.resting
-    ? `${owlName} is resting`
-    : care.hungry && care.ruffled
-      ? `${owlName} came home hungry and ruffled`
-      : care.hungry
-        ? `${owlName} came home hungry`
-        : care.ruffled
-          ? `${owlName} is ruffled`
-          : `${owlName} is content`;
-
-  return {
-    status,
-    feedLabel: `Give ${owlName} a treat`,
-    preenLabel: `Preen ${owlName}`,
-    small:
-      !care.resting && !care.hungry && !care.ruffled
-        ? `${owlName} would love one anyway`
-        : null,
-  };
 }
 
 /** One normalized view of a letter's independent layers, reusable by chest and sealed views. */
@@ -557,104 +521,6 @@ type CanvasDragSession = {
   active: boolean;
   holdTimer: ReturnType<typeof setTimeout> | null;
 };
-
-export function OwlPortrait({ portrait }: { portrait: Owl['portrait'] }) {
-  let drawing: ReactNode;
-
-  if (portrait === 1) {
-    drawing = (
-      <>
-        <path d="M16 34 q0 -22 16 -22 q16 0 16 22 q0 20 -16 20 q-16 0 -16 -20 z" />
-        <path d="M32 19 q9 -2 11 7 q2 10 -11 17 q-13 -7 -11 -17 q2 -9 11 -7 z" />
-        <circle cx="26" cy="30" r="1.7" fill="currentColor" stroke="none" />
-        <circle cx="38" cy="30" r="1.7" fill="currentColor" stroke="none" />
-        <path d="M32 33 l-1.8 3.4 h3.6 z" />
-        <path d="M27 50 q2.5 2.4 5 0 M32 50 q2.5 2.4 5 0" />
-      </>
-    );
-  } else if (portrait === 2) {
-    drawing = (
-      <>
-        <path d="M15 35 q0 -23 17 -23 q17 0 17 23 q0 19 -17 19 q-17 0 -17 -19 z" />
-        <circle cx="25" cy="29" r="6.5" />
-        <circle cx="39" cy="29" r="6.5" />
-        <circle cx="25" cy="29" r="1.6" fill="currentColor" stroke="none" />
-        <circle cx="39" cy="29" r="1.6" fill="currentColor" stroke="none" />
-        <path d="M32 33 l-2.6 4.4 h5.2 z" />
-        <path d="M24 45 q3 3 6 0 M34 45 q3 3 6 0" />
-        <path d="M27 54 v4 M37 54 v4" />
-      </>
-    );
-  } else if (portrait === 3) {
-    drawing = (
-      <>
-        <path d="M17 35 q-2 -21 15 -23 q17 2 15 23 q2 17 -15 19 q-17 -2 -15 -19 z" />
-        <path d="M21 15 l-4 -8 9 5 z M43 15 l4 -8 -9 5 z" />
-        <path d="M19 25 l10 -3 M45 25 l-10 -3" />
-        <circle cx="25" cy="31" r="5.5" />
-        <circle cx="39" cy="31" r="5.5" />
-        <circle cx="25" cy="31" r="1.5" fill="currentColor" stroke="none" />
-        <circle cx="39" cy="31" r="1.5" fill="currentColor" stroke="none" />
-        <path d="M32 34 l-2.4 4 h4.8 z" />
-        <path d="M25 45 q3 3 6 0 M33 45 q3 3 6 0" />
-      </>
-    );
-  } else {
-    drawing = (
-      <>
-        <path d="M15 35 q0 -23 17 -23 q17 0 17 23 q0 19 -17 19 q-17 0 -17 -19 z" />
-        <path d="M21 29 q3.5 3.5 7 0 M36 29 q3.5 3.5 7 0" />
-        <path d="M32 33 l-2.4 4.2 h4.8 z" />
-        <path d="M23 44 q3 3 6 0 M33 44 q3 3 6 0" />
-        <path d="M27 54 v4 M37 54 v4" />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <svg
-        viewBox="0 0 64 64"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {drawing}
-      </svg>
-    </>
-  );
-}
-
-export function FlyingOwl() {
-  return (
-    <>
-    <svg
-      className="ow-fly"
-      viewBox="0 0 88 44"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <ellipse cx="46" cy="23" rx="13" ry="7.5" />
-      <circle cx="62" cy="16" r="6.2" />
-      <path d="M58 11 l-1.5 -4.5 4 2 z M65 10.5 l3 -3.8 .5 4.4 z" />
-      <circle cx="63" cy="15" r="2.1" />
-      <circle cx="63" cy="15" r="1" fill="currentColor" stroke="none" />
-      <path d="M68.5 17.5 l4 1.2 -4 1.6" />
-      <path d="M44 17 q-8 -13 -24 -11 q11 5 16 13" />
-      <path d="M40 29 q-9 7 -19 7 q9 2 17 -2" />
-      <rect x="50" y="30" width="11" height="8" rx="1" />
-      <path d="M50 30 l5.5 4 5.5 -4" />
-    </svg>
-    </>
-  );
-}
 
 export function postDay(value: string): string {
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
@@ -1555,7 +1421,7 @@ function ComposeView({
     try {
       await sent(await api.mailbox());
     } catch {
-      setNotice('The letter is flying, but the mailbox did not open yet.');
+      setNotice('The letter was sent, but the mailbox did not open yet.');
     } finally {
       if (mountedRef.current) setPending(false);
     }
@@ -1569,7 +1435,7 @@ function ComposeView({
       recording ||
       requestingVoice ||
       (!letterSentRef.current &&
-        (mailbox.owl_away || !canSendDraft(audience, text, strokes, stamps, voice)))
+        !canSendDraft(audience, text, strokes, stamps, voice))
     ) {
       return;
     }
@@ -1597,7 +1463,7 @@ function ComposeView({
     } catch (error) {
       setNotice(
         letterSentRef.current
-          ? 'The letter is flying, but the mailbox did not open yet.'
+          ? 'The letter was sent, but the mailbox did not open yet.'
           : error instanceof Error
             ? error.message
             : 'that letter did not leave',
@@ -1630,8 +1496,13 @@ function ComposeView({
       !requestingVoice &&
       !uploadingVoice &&
       !recording &&
-      !mailbox.owl_away &&
       canSendDraft(audience, text, strokes, stamps, voice));
+  const sendBlocked =
+    ready || recording
+      ? null
+      : audience === ''
+        ? 'Choose who it is for to send.'
+        : 'Add words, a drawing or a voice to send.';
 
   return (
     <main
@@ -2030,9 +1901,10 @@ function ComposeView({
               ? 'Try the mailbox again'
               : recording ? 'Finish your recording first' : 'Send it'}
           </button>
+          {sendBlocked ? <p className="ow-quiet ow-send-why">{sendBlocked}</p> : null}
         </form>
         <p className="ow-quiet">
-          A letter takes two to ten minutes to arrive.
+          It arrives the moment you send it.
         </p>
       </div>
     </main>
@@ -2293,11 +2165,6 @@ function OutboxView({
   const roster = new Map(people.map((person) => [person.id, person]));
 
   function statusCopy(letter: OutboxLetter): string {
-    if (letter.status === 'flying') {
-      return letter.audience === 'everyone'
-        ? 'Sending to everyone…'
-        : `Sending to ${owleryAudienceName(letter.audience, roster)}…`;
-    }
     if (letter.status === 'landed') return `Delivered ${letter.landed} — still sealed`;
     if (letter.status === 'opened') return `Opened ${letter.opened_day}`;
     return 'Sent to everyone';
@@ -2379,9 +2246,9 @@ function owleryReopening(): OwleryReopening | null {
   return null;
 }
 
-/** A letter can be written (and a reply reopened) only to an owl that is home: never while the last one flies. */
+/** A letter can be written (and a reply reopened) once a mailbox has been claimed. */
 function composeOpen(box: Mailbox | null): boolean {
-  return !!box?.owl && !box.owl_away;
+  return !!box?.owl;
 }
 
 export function Owlery({ me }: { me: Person }) {
@@ -2809,7 +2676,7 @@ export function Owlery({ me }: { me: Person }) {
             <button
               className="cta ow-send"
               type="button"
-              disabled={mailbox.owl_away}
+              disabled={!mailbox.owl}
               onClick={() => {
                 setReplyTo(null);
                 setView('compose');
@@ -2817,11 +2684,6 @@ export function Owlery({ me }: { me: Person }) {
             >
               ✒ Send a letter
             </button>
-            {mailbox.owl_away ? (
-              <p className="ow-quiet">
-                A letter you sent is still on its way. Writing opens again when it arrives.
-              </p>
-            ) : null}
             <div className="ow-secondary-actions">
               <button className="cta ow-chest-button" type="button" onClick={() => setView('chest')}>
                 The keepsake chest · {mailbox.chest_count}

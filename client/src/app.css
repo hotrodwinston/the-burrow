@@ -571,9 +571,6 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 .fcard dl div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dotted var(--line-soft); }
 .fcard dt { color: var(--ink-2); }
 .fcard dd { margin: 0; color: var(--ink); text-align: right; }
-.fcard .fc-owl-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
-.fcard .fc-owl-row dt { overflow-wrap: normal; }
-.fcard .fc-owl-row dd { text-align: left; }
 .fc-season .card { margin: 0; }
 .fc-season .grades { margin-top: 0; }
 
@@ -724,12 +721,6 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   margin: 0;
   color: var(--ink);
   text-align: right;
-}
-.fc-owl-line {
-  margin: 14px 0 0;
-  color: var(--ink-2);
-  font-family: var(--hand);
-  font-size: 18px;
 }
 .fc-prayer-group + .fc-prayer-group {
   margin-top: 16px;
@@ -990,8 +981,7 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 .panel .bread-panel .bread-face { font-size: 22px; color: var(--on-bg); }
 .panel .bread-panel .bread-face-lit { color: var(--surface); }
 .panel .bread-panel .bread-hidden { display: block; position: static; width: auto; height: auto; clip: auto; overflow: visible; margin: 0; font-size: 20px; white-space: normal; }
-.panel .ow-panel-flights, .panel .ow-panel-broadcasts { grid-template-columns: minmax(0, 1fr); }
-.panel .ow-panel-flight { font-size: 24px; }
+.panel .ow-panel-broadcasts { grid-template-columns: minmax(0, 1fr); }
 .panel .ow-panel-quiet { font-size: 20px; line-height: 1.3; }
 .panel .map-panel-heading { flex-wrap: wrap; }
 .panel .map-spell-button { font-size: 22px; }
@@ -2883,162 +2873,11 @@ body > .tasks-family-modal > .tasks-overlay {
   align-content: start;
 }
 
-.ow-owlrow {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 11px 14px;
-  background-color: var(--surface);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.ow-owlrow > div { min-width: 0; }
-.ow-ring {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--surface-2);
-  border: 2px solid var(--line);
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 3px var(--surface),
-    inset 0 0 0 4px var(--line-soft);
-  color: var(--gold-ink);
-}
-.ow-ring svg { width: 40px; height: 40px; }
-.ow-ring[data-care~="hungry"] { color: var(--accent-ink); }
-.ow-ring[data-care~="ruffled"] svg { transform: rotate(-6deg); }
-.ow-care-badge {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  display: grid;
-  min-width: 18px;
-  min-height: 18px;
-  padding: 2px;
-  place-items: center;
-  background-color: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 1;
-}
 .ow-name {
   overflow-wrap: anywhere;
   color: var(--ink);
   font-family: var(--display);
   font-size: 18px;
-}
-.ow-status { font-size: 12px; color: var(--ink-2); }
-.ow-status b { color: var(--gold-ink); font-weight: 400; }
-
-.ow-care {
-  display: grid;
-  min-width: 0;
-  gap: 10px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.ow-care-status {
-  margin: 0;
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 16px;
-  line-height: 1.35;
-}
-.ow-care .ow-error { margin: 0; color: var(--ink-2); }
-.ow-care-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.ow-care-actions .cta {
-  min-width: 0;
-  min-height: 44px;
-}
-.ow-care-actions .cta:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.ow-care-note,
-.ow-care-jar,
-.ow-care-first,
-.ow-care-flights {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.ow-care-shelf { min-width: 0; }
-.ow-care-shelf .label { color: var(--ink-2); }
-.ow-trinkets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ow-trinkets li {
-  display: flex;
-  flex: 1 1 148px;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  max-width: 100%;
-  gap: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--line-soft);
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.ow-trinket-label {
-  color: var(--ink);
-  font-size: 19px;
-  font-weight: 700;
-}
-.ow-trinkets small {
-  display: block;
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 400;
-}
-.ow-trinket-next { opacity: .55; border-style: dashed; }
-
-.ow-flight {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 12px 14px;
-  border: 1px dashed var(--on-bg-3);
-  border-radius: var(--radius);
-  color: var(--on-bg-2);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-.ow-flight .ow-fly {
-  width: 62px;
-  flex: 0 0 auto;
-  color: var(--on-accent);
-  animation: ow-bob 2.8s ease-in-out infinite;
-}
-.ow-outbound-flight {
-  justify-content: center;
-  padding: 26px 14px;
-}
-.ow-outbound-flight .ow-fly { width: 84px; }
-.ow-flight span { display: block; color: var(--on-bg-3); font-size: 12px; }
-@keyframes ow-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
 }
 
 .ow-post {
@@ -3085,7 +2924,6 @@ body > .tasks-family-modal > .tasks-overlay {
   text-transform: uppercase;
 }
 .ow-seal-button:focus-visible,
-.ow-pick:focus-visible,
 .ow-claim-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ow-back:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 2px; }
 
@@ -3233,12 +3071,6 @@ body > .tasks-family-modal > .tasks-overlay {
   .ow-mailbox > .ow-column:last-child { break-inside: avoid; margin: 0 0 12px; }
 
   /* D-30: the owl's row takes the house card padding. */
-  .ow-owlrow { padding: var(--card-padding); }
-
-  /* D-23: every trinket row is one height. The next trinket's count stays in
-     its 19 px bold name (the dimmed tile keeps large-text contrast, pinned by
-     test/owlery-care.test.ts), so the rows share the tallest tile's height. */
-  .ow-trinkets { grid-auto-rows: 1fr; }
 }
 /* D-24: an empty mailbox reads as the house empty state (.card.empty): its
    label and its dash centred together, the card frame kept. At every width
@@ -3284,24 +3116,6 @@ body > .tasks-family-modal > .tasks-overlay {
 }
 .ow-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ow-fieldset .label { padding: 0; }
-.ow-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
-.ow-pick {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  padding: 11px 4px 9px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-}
-.ow-pick[aria-pressed='true'] {
-  padding: 10px 3px 8px;
-  background-color: var(--surface-2);
-  border: 2px solid var(--accent);
-}
-.ow-name-label { display: block; margin-top: 20px; }
 .ow-hint { margin: 9px 0 0; color: var(--ink-2); font-size: 12px; line-height: 1.45; }
 .ow-claim .ow-error { color: var(--accent-ink); }
 .ow-claim-button { margin-top: 18px; }
@@ -3659,27 +3473,6 @@ body > .tasks-family-modal > .tasks-overlay {
   color: var(--on-bg-3);
   text-align: center;
 }
-.ow-panel-flights {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.ow-panel-flight {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px dashed var(--on-bg-3);
-  border-radius: var(--radius);
-  color: var(--on-bg-2);
-  font-size: 16px;
-}
-.ow-panel-flight .ow-fly {
-  width: 70px;
-  flex: 0 0 auto;
-  color: var(--on-accent);
-  animation: ow-bob 2.8s ease-in-out infinite;
-}
 .ow-panel-broadcasts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3830,12 +3623,6 @@ body > .tasks-family-modal > .tasks-overlay {
 .quill-rep { min-height: 48px; }
 .fc-quill-row dt,
 .fc-quill-row dd { color: var(--accent-ink); }
-.fc-owl-row dt,
-.fc-owl-row dd {
-  min-width: 0;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
 .quill-panel {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5153,11 +4940,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   .il-grid {
     grid-template-columns: 1fr;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ow-flight .ow-fly,
-  .ow-panel-flight .ow-fly { animation: none; }
 }
 
 /* ---------------- the Marauder's Map ---------------- */
@@ -6963,10 +6745,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   /* D-17: the chest's filters are two equal columns, so no chip is left on a
      row of its own. */
   .ow-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* D-10: the next trinket takes the shelf's full width, so its one line is
-     not folded into a half-row three lines tall beside the earned ones. */
-  .ow-trinkets > .ow-trinket-next { grid-column: 1 / -1; }
-
   /* ── Family ── */
   /* A-14: the way back is the shared .back: 13 px display type in its quiet
      keyline, as on the decks page. */

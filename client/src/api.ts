@@ -520,26 +520,10 @@ export type PrayerSessionSettings = {
 };
 export type PrayerFolderNumbers = { base: number; items: Array<{ id: string; name: string; daily: number; due: number }> };
 
-export type OwlTrinket = { key: string; label: string; glyph: string; at: number };
-export type OwlCare = {
-  resting: boolean;
-  hungry: boolean;
-  ruffled: boolean;
-  fed_at: string | null;
-  preened_at: string | null;
-  feeds: number;
-  preens: number;
-  flights: number;
-  trinkets: {
-    earned: OwlTrinket[];
-    next: { trinket: OwlTrinket; needs: number } | null;
-  };
-};
 export type Owl = {
   user_id: string;
   portrait: 1 | 2 | 3 | 4;
   name: string;
-  care?: { resting: boolean; hungry: boolean; ruffled: boolean; flights: number };
 };
 export type LetterStamp = { g: string; slot: number };
 export type PositionedStamp = {
@@ -576,15 +560,11 @@ export type Letter = {
   opened_day?: string | null;
 };
 export type OutboxLetter = Letter & {
-  status: 'flying' | 'landed' | 'opened' | 'everyone';
+  status: 'landed' | 'opened' | 'everyone';
   landed?: string;
 };
 export type Mailbox = {
   owl: Owl | null;
-  care: OwlCare | null;
-  owl_away: boolean;
-  flying_to: string | null;
-  flights_in: number;
   sealed: (Letter & { landed: string })[];
   broadcasts: Letter[];
   chest_count: number;
@@ -1919,7 +1899,6 @@ export type Perch = {
 };
 export type PerchChannel = 'prayer' | 'letters' | 'copywork' | 'devotions';
 export type OwleryPanelBlock = {
-  flights: { to: string }[];
   broadcasts: {
     sender: string;
     body_text: string | null;
@@ -3215,11 +3194,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ portrait, name }),
     }),
-  feedOwl: () =>
-    call<{ care: OwlCare }>('/api/m/owlery/owl/feed', { method: 'POST' }),
-  preenOwl: () =>
-    call<{ care: OwlCare }>('/api/m/owlery/owl/preen', { method: 'POST' }),
-  owls: () => call<{ owls: Owl[] }>('/api/m/owlery/owls'),
   mapState: () => call<MapState>('/api/m/map/state'),
   callDinner: () => call<DinnerResult>('/api/m/map/dinner', { method: 'POST' }),
   mapControls: (signal?: AbortSignal) => call<MapControls>('/api/m/map/controls', { signal }),

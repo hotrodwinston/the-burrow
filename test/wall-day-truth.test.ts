@@ -178,7 +178,7 @@ describe('the house list', () => {
   });
 
   test('the house list: an empty post and no copywork with a failed grocery read show the failure, not a blank pane', () => {
-    const quiet = { today: '', blocks: { owlery: { flights: [], broadcasts: [] }, copywork: { assignments: [] } } } as unknown as WallPanel;
+    const quiet = { today: '', blocks: { owlery: { broadcasts: [] }, copywork: { assignments: [] } } } as unknown as WallPanel;
     for (const kiosk of [false, true]) {
       const html = pane(quiet, read(null, 'The grocery list lost the house.'), kiosk);
       expect(html, `kiosk ${kiosk}`).toContain('The grocery list lost the house.');
@@ -200,7 +200,12 @@ describe('a voice letter to everyone', () => {
   // hold words, a drawing or a voice (owlery_letters' CHECK), so a broadcast
   // with neither words nor a drawing is one whose content is its voice.
   const letter = (body: string | null) => ({ sender: 'Nora', body_text: body, ink: null, stamps: null, carried_by: 'Juniper', day: '2026-11-22' });
-  const post = (body: string | null) => renderToStaticMarkup(createElement(WallPost, { post: { flights: [], broadcasts: [letter(body)] } }));
+  const post = (body: string | null) =>
+    renderToStaticMarkup(
+      createElement(WallPost, {
+        post: { broadcasts: [letter(body)] } as unknown as Parameters<typeof WallPost>[0]['post'],
+      }),
+    );
 
   test('a voice letter to everyone: the wall says it is a voice letter to hear in Mail, and plays nothing', () => {
     const html = post(null);

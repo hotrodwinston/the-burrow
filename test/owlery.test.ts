@@ -33,10 +33,8 @@ import {
 } from '../client/src/screens/Owlery.tsx';
 import type { BurrowModule } from '../server/module.ts';
 import {
-  allOwls,
   claimOwl,
   openLetter,
-  owlAway,
   owlFor,
   owlery,
   readableBy,
@@ -165,8 +163,8 @@ describe('owlery registry and schema', () => {
     expect(owlery.migrations.map((migration) => migration.name)).toEqual([
       'owlery/001_schema.sql',
       'owlery/002_objects.sql',
-      'owlery/003_care.sql',
       'owlery/004_note.sql',
+      'owlery/005_instant_mail.sql',
     ]);
     expect(typeof owlery.widget).toBe('function');
     expect(typeof owlery.panel).toBe('function');
@@ -174,7 +172,6 @@ describe('owlery registry and schema', () => {
       'owlery/letters.md',
       'owlery/letters.json',
       'owlery/owls.json',
-      'owlery/care.json',
     ]);
 
     expect(
@@ -188,9 +185,6 @@ describe('owlery registry and schema', () => {
       { method: 'POST', path: '/letters/:id/open', scope: 'owlery:write', admin: undefined },
       { method: 'POST', path: '/owl', scope: 'owlery:write', admin: undefined },
       { method: 'PATCH', path: '/owl/:userId', scope: 'owlery:write', admin: true },
-      { method: 'POST', path: '/owl/feed', scope: 'owlery:write', admin: undefined },
-      { method: 'POST', path: '/owl/preen', scope: 'owlery:write', admin: undefined },
-      { method: 'GET', path: '/owls', scope: 'owlery:read', admin: undefined },
       // The note board's last cleared note, for a parent's phone (run ISA wall-kit F6, ISC-55).
       { method: 'GET', path: '/note', scope: 'owlery:read', admin: true },
       { method: 'POST', path: '/note/restore', scope: 'owlery:write', admin: true },
@@ -307,8 +301,6 @@ describe('owlery registry and schema', () => {
     expect(await res.json()).toEqual(
       expect.objectContaining({
         owl: null,
-        owl_away: false,
-        flights_in: 0,
         sealed: [],
         broadcasts: [],
       }),
@@ -351,7 +343,7 @@ describe('owlery registry and schema', () => {
   });
 });
 
-describe('owlery flight physics and validation', () => {
+describe('owlery claims and validation', () => {
   test('an owl is claimed once, with her trimmed name stored once', () => {
     const db = freshDb();
     seedUsers(db);
@@ -360,18 +352,13 @@ describe('owlery flight physics and validation', () => {
 
     claimOwl(db, nora, 3, '  Juniper  ', claimedAt);
     expect(owlFor(db, nora)).toEqual({ user_id: nora, portrait: 3, name: 'Juniper' });
-    expect(allOwls(db).find((owl) => owl.user_id === nora)).toEqual({
-      user_id: nora,
-      portrait: 3,
-      name: 'Juniper',
-    });
     expect(() => claimOwl(db, nora, 1, 'Another', claimedAt)).toThrow(
       'already has a mailbox',
     );
     expect(rowCount(db, 'owlery_owls')).toBe(1);
   });
 
-  test('flight bounds are exact, throttle holds before landing, and lifts at landing', () => {
+  test('a letter is delivered at the moment it is sent, and the next one goes at once', () => {
     const db = freshDb();
     seedUsers(db);
     const maya = userId('Maya');
@@ -381,45 +368,29 @@ describe('owlery flight physics and validation', () => {
     const first = sendLetter(
       db,
       maya,
-      { audience: userId('Leo'), body_text: 'first flight' },
-      at,
-      120,
-    );
-    expect(
-      db
-        .query<{ deliver_at: string }, [string]>(
-          'SELECT deliver_at FROM owlery_letters WHERE id = ?',
-        )
-        .get(first)!.deliver_at,
-    ).toBe('2026-07-27T12:02:00.000Z');
-    expect(owlAway(db, maya, new Date('2026-07-27T12:01:59.999Z'))).toBe(true);
+      { audience: userId('Leo'), body_text: 'first letter' },
+      at);
+    const firstRow = db
+      .query<{ sent_at: string; deliver_at: string }, [string]>(
+        'SELECT sent_at, deliver_at FROM owlery_letters WHERE id = ?',
+      )
+      .get(first)!;
+    expect(firstRow.sent_at).toBe('2026-07-27T12:00:00.000Z');
+    expect(firstRow.deliver_at).toBe(firstRow.sent_at);
 
-    expect(() =>
-      sendLetter(
-        db,
-        maya,
-        { audience: userId('Nora'), body_text: 'too soon' },
-        new Date('2026-07-27T12:01:59.999Z'),
-        600,
-      ),
-    ).toThrow("Athena is still away — she can carry the next letter when she's home");
-
-    const secondAt = new Date('2026-07-27T12:02:00.000Z');
-    expect(owlAway(db, maya, secondAt)).toBe(false);
     const second = sendLetter(
       db,
       maya,
-      { audience: userId('Nora'), body_text: 'right on landing' },
-      secondAt,
-      600,
-    );
+      { audience: userId('Nora'), body_text: 'right after' },
+      at);
     expect(
       db
         .query<{ deliver_at: string }, [string]>(
           'SELECT deliver_at FROM owlery_letters WHERE id = ?',
         )
         .get(second)!.deliver_at,
-    ).toBe('2026-07-27T12:12:00.000Z');
+    ).toBe(at.toISOString());
+    expect(rowCount(db, 'owlery_letters')).toBe(2);
   });
 
   test('a stamps-only empty letter is refused in an isolated database', () => {
@@ -457,7 +428,7 @@ describe('owlery flight physics and validation', () => {
 });
 
 describe('owlery mailbox and privacy gate', () => {
-  test('recipient sees only an anonymous flight before landing, then one sealed letter', async () => {
+  test('a letter is sealed the moment it is sent and readable at once', async () => {
     const { app, cookies } = household();
     const sender = userId('Maya');
     claimOwl(app.db, sender, 1, 'Athena');
@@ -470,29 +441,16 @@ describe('owlery mailbox and privacy gate', () => {
         ink_json: JSON.stringify({ strokes: [{ p: [[0, 0], [1000, 1000]] }] }),
         stamps_json: JSON.stringify({ placed: [{ g: '✿', slot: 2 }] }),
       },
-      new Date(),
-      600,
-    );
+      new Date());
 
     const beforeRes = await call(app, '/mailbox', { cookie: cookies.Leo });
     expect(beforeRes.status).toBe(200);
-    const before = await beforeRes.json();
-    expect(before.flights_in).toBe(1);
-    expect(before.sealed).toEqual([]);
-    const anonymous = JSON.stringify(before);
-    expect(anonymous).not.toContain(id);
-    expect(anonymous).not.toContain(sender);
-    expect(anonymous).not.toContain('the blue-ribbon personal body');
-    expect(anonymous).not.toContain('strokes');
-    expect(anonymous).not.toContain('placed');
-    expect((await call(app, `/letters/${id}`, { cookie: cookies.Leo })).status).toBe(404);
-
-    app.db
-      .query('UPDATE owlery_letters SET deliver_at = ? WHERE id = ?')
-      .run(new Date(Date.now() - 1_000).toISOString(), id);
-    const after = await (await call(app, '/mailbox', { cookie: cookies.Leo })).json();
-    expect(after.flights_in).toBe(0);
-    expect(after.sealed).toHaveLength(1);
+    const mailbox = await beforeRes.json();
+    expect(mailbox).not.toHaveProperty('flights_in');
+    expect(mailbox).not.toHaveProperty('owl_away');
+    expect(mailbox.sealed).toHaveLength(1);
+    expect((await call(app, `/letters/${id}`, { cookie: cookies.Leo })).status).toBe(200);
+    const after = mailbox;
     expect(after.sealed[0]).toEqual(
       expect.objectContaining({
         id,
@@ -504,7 +462,6 @@ describe('owlery mailbox and privacy gate', () => {
       }),
     );
     expect(JSON.stringify(after.sealed)).not.toContain('opened_at');
-    expect((await call(app, `/letters/${id}`, { cookie: cookies.Leo })).status).toBe(200);
   });
 
   test('chest with-person is incoming only while sent is the distinct outgoing filter', async () => {
@@ -519,16 +476,12 @@ describe('owlery mailbox and privacy gate', () => {
       app.db,
       maya,
       { audience: leo, body_text: 'from Maya to Leo' },
-      past,
-      120,
-    );
+      past);
     const outgoing = sendLetter(
       app.db,
       leo,
       { audience: maya, body_text: 'from Leo to Maya' },
-      past,
-      120,
-    );
+      past);
     openLetter(app.db, leo, incoming, new Date());
 
     const withMaya = await (
@@ -556,16 +509,12 @@ describe('owlery mailbox and privacy gate', () => {
         app.db,
         maya,
         { audience: leo, body_text: 'landed before Central midnight' },
-        sentAt,
-        120,
-      );
+        sentAt);
       sendLetter(
         app.db,
         nora,
         { audience: 'everyone', body_text: 'Central-day broadcast' },
-        sentAt,
-        120,
-      );
+        sentAt);
 
       const mailbox = await (await call(app, '/mailbox', { cookie: cookies.Leo })).json();
       expect(
@@ -593,9 +542,7 @@ describe('owlery mailbox and privacy gate', () => {
       app.db,
       sender,
       { audience: recipient, body_text: 'for Leo alone' },
-      sentAt,
-      120,
-    );
+      sentAt);
 
     expect(readableBy(app.db, userId('Maya'), new Date())).toEqual({
       clause:
@@ -623,9 +570,7 @@ describe('owlery mailbox and privacy gate', () => {
       app.db,
       sender,
       { audience: recipient, body_text: 'a nonempty private keepsake' },
-      new Date(openedAt.getTime() - 10 * 60_000),
-      120,
-    );
+      new Date(openedAt.getTime() - 10 * 60_000));
 
     openLetter(app.db, recipient, id, openedAt);
     openLetter(app.db, recipient, id, new Date(openedAt.getTime() + 60 * 60_000));
@@ -674,33 +619,25 @@ describe('owlery mailbox and privacy gate', () => {
         app.db,
         maya,
         { audience: leo, body_text: 'Maya sent this herself' },
-        new Date(viewedAt.getTime() - 8 * 60_000),
-        120,
-      );
+        new Date(viewedAt.getTime() - 8 * 60_000));
       const noraPersonal = sendLetter(
         app.db,
         nora,
         { audience: eli, body_text: 'Nora sent this herself' },
-        new Date(viewedAt.getTime() - 10 * 60_000),
-        120,
-      );
+        new Date(viewedAt.getTime() - 10 * 60_000));
       const broadcast = sendLetter(
         app.db,
         nora,
         { audience: 'everyone', body_text: 'Everyone gets this' },
-        new Date(viewedAt.getTime() - 6 * 60_000),
-        120,
-      );
+        new Date(viewedAt.getTime() - 6 * 60_000));
       app.db
         .query('UPDATE owlery_letters SET opened_at = ? WHERE id = ?')
         .run(viewedAt.toISOString(), broadcast);
-      const flying = sendLetter(
+      const latest = sendLetter(
         app.db,
         nora,
-        { audience: leo, body_text: 'Still in the sky' },
-        new Date(viewedAt.getTime() - 60_000),
-        600,
-      );
+        { audience: leo, body_text: 'Sent a minute ago' },
+        new Date(viewedAt.getTime() - 60_000));
 
       const before = await (await call(app, '/outbox', { cookie: cookies.Maya })).json();
       expect(before.letters).toHaveLength(1);
@@ -738,17 +675,21 @@ describe('owlery mailbox and privacy gate', () => {
 
       const noraOutbox = await (await call(app, '/outbox', { cookie: cookies.Nora })).json();
       expect(noraOutbox.letters.map((letter: { id: string }) => letter.id)).toEqual([
-        flying,
+        latest,
         broadcast,
         noraPersonal,
       ]);
-      const flyingRow = noraOutbox.letters.find(
-        (letter: { id: string }) => letter.id === flying,
+      const latestRow = noraOutbox.letters.find(
+        (letter: { id: string }) => letter.id === latest,
       );
-      expect(flyingRow).toEqual(
-        expect.objectContaining({ status: 'flying', opened: false, opened_day: null }),
+      expect(latestRow).toEqual(
+        expect.objectContaining({
+          status: 'landed',
+          landed: 'today',
+          opened: false,
+          opened_day: null,
+        }),
       );
-      expect(flyingRow).not.toHaveProperty('landed');
       const everyone = noraOutbox.letters.find(
         (letter: { id: string }) => letter.id === broadcast,
       );
@@ -838,9 +779,7 @@ describe('owlery mailbox and privacy gate', () => {
       app.db,
       sender,
       { audience: 'everyone', body_text: 'cocoa in the kitchen' },
-      new Date(Date.now() - 10 * 60_000),
-      120,
-    );
+      new Date(Date.now() - 10 * 60_000));
 
     for (const person of FAMILY) {
       const letter = await call(app, `/letters/${id}`, { cookie: cookies[person.name] });
@@ -854,7 +793,7 @@ describe('owlery mailbox and privacy gate', () => {
 });
 
 describe('owlery public panel, widget, and audits', () => {
-  test('panel publishes a real broadcast and anonymous flight destinations, never personal content', async () => {
+  test('panel publishes a real broadcast and no flight destinations or personal content', async () => {
     const { app } = household();
     const privateSender = userId('Maya');
     const broadcaster = userId('Nora');
@@ -873,9 +812,7 @@ describe('owlery public panel, widget, and audits', () => {
         voice_media_id: 'private-voice-media-id',
         voice_seconds: 12,
       },
-      new Date(),
-      600,
-    );
+      new Date());
     const broadcastId = sendLetter(
       app.db,
       broadcaster,
@@ -885,19 +822,15 @@ describe('owlery public panel, widget, and audits', () => {
         ink_json: JSON.stringify({ strokes: [{ p: [[9, 9], [10, 10]] }] }),
         stamps_json: JSON.stringify({ placed: [{ g: '☀', slot: 0 }] }),
       },
-      new Date(Date.now() - 10 * 60_000),
-      120,
-    );
+      new Date(Date.now() - 10 * 60_000));
 
     const res = await app.fetch(req('/api/panel'));
     expect(res.status).toBe(200);
     const block = (await res.json()).blocks.owlery as {
-      flights: { to: string }[];
+      flights?: unknown;
       broadcasts: Record<string, unknown>[];
     };
-    expect(block.flights.length).toBeGreaterThan(0);
-    expect(block.flights).toContainEqual({ to: 'Leo' });
-    expect(block.flights.every((flight) => Object.keys(flight).join(',') === 'to')).toBe(true);
+    expect(block).not.toHaveProperty('flights');
     expect(block.broadcasts).toHaveLength(1);
     expect(block.broadcasts[0]).toEqual({
       sender: 'Nora',
@@ -934,29 +867,24 @@ describe('owlery public panel, widget, and audits', () => {
       claimOwl(db, userId(name), portrait, `${name} Owl`);
     }
 
-    sendLetter(db, userId('Maya'), { audience: leo, body_text: 'sealed' }, past, 120);
+    sendLetter(db, userId('Maya'), { audience: leo, body_text: 'sealed' }, past);
     const opened = sendLetter(
       db,
       userId('Nora'),
       { audience: leo, body_text: 'opened' },
-      past,
-      120,
-    );
-    sendLetter(
+      past);
+    const alsoOpened = sendLetter(
       db,
       userId('Eli'),
-      { audience: leo, body_text: 'still flying' },
-      new Date(),
-      600,
-    );
+      { audience: leo, body_text: 'also opened' },
+      new Date());
     sendLetter(
       db,
       userId('Sam'),
       { audience: 'everyone', body_text: 'broadcast' },
-      past,
-      120,
-    );
+      past);
     openLetter(db, leo, opened, new Date());
+    openLetter(db, leo, alsoOpened, new Date());
 
     expect(owlery.widget({ db, userId: leo, today: new Date() })).toEqual({ sealed: 1 });
   });
@@ -1071,17 +999,6 @@ describe('owlery export and restore', () => {
       claimOwl(db, nora, 2, 'Pippin', sentAt);
       claimOwl(db, eli, 3, 'Juniper', sentAt);
       claimOwl(db, sam, 4, 'Thistle', sentAt);
-      db.query(
-        `INSERT INTO owlery_care (user_id, fed_at, preened_at, feeds, preens)
-         VALUES (?, ?, ?, ?, ?)`,
-      ).run(
-        maya,
-        '2026-07-27T15:02:30.000Z',
-        '2026-07-27T15:02:45.000Z',
-        2,
-        3,
-      );
-
       const voice = await storeMedia(
         db,
         new File([voiceBytes], 'keepsake.wav', { type: 'audio/wav' }),
@@ -1096,17 +1013,13 @@ describe('owlery export and restore', () => {
           voice_media_id: voice.id,
           voice_seconds: 7,
         },
-        sentAt,
-        120,
-      );
+        sentAt);
       openLetter(db, leo, openedId, landedAt);
       const unopenedId = sendLetter(
         db,
         nora,
         { audience: leo, body_text: 'Still under its seal.' },
-        sentAt,
-        120,
-      );
+        sentAt);
       const broadcastId = sendLetter(
         db,
         eli,
@@ -1114,9 +1027,7 @@ describe('owlery export and restore', () => {
           audience: 'everyone',
           ink_json: JSON.stringify({ strokes: [{ p: [[10, 20], [30, 40]] }] }),
         },
-        sentAt,
-        120,
-      );
+        sentAt);
       const sharedVoiceId = sendLetter(
         db,
         sam,
@@ -1125,16 +1036,13 @@ describe('owlery export and restore', () => {
           voice_media_id: voice.id,
           voice_seconds: 7,
         },
-        sentAt,
-        120,
-      );
+        sentAt);
 
       const moduleFiles = owlery.exportContent(db);
       expect(moduleFiles.map((file) => file.path)).toEqual([
         'owlery/letters.md',
         'owlery/letters.json',
         'owlery/owls.json',
-        'owlery/care.json',
         `owlery/media/${voice.id}.wav`,
       ]);
       const lettersContent = moduleFiles.find(
@@ -1171,12 +1079,11 @@ describe('owlery export and restore', () => {
       const exportDir = join(tmp, rid('owlery-export'));
       writeExport(db, exportDir);
       expect(existsSync(join(exportDir, 'owlery', 'letters.json'))).toBe(true);
-      expect(existsSync(join(exportDir, 'owlery', 'care.json'))).toBe(true);
+      expect(existsSync(join(exportDir, 'owlery', 'care.json'))).toBe(false);
       expect(existsSync(join(exportDir, 'owlery', 'media', `${voice.id}.wav`))).toBe(true);
 
       const before = {
         owls: rowCount(db, 'owlery_owls'),
-        care: rowCount(db, 'owlery_care'),
         letters: rowCount(db, 'owlery_letters'),
         media: rowCount(db, 'media'),
       };
@@ -1184,7 +1091,6 @@ describe('owlery export and restore', () => {
       const restoredMediaDir = join(tmp, rid('owlery-restored-media'));
       const after = restore(exportDir, target, restoredMediaDir);
       expect(after.owlery_owls).toBe(before.owls);
-      expect(after.owlery_care).toBe(before.care);
       expect(after.owlery_letters).toBe(before.letters);
       expect(after.media).toBe(before.media);
 
@@ -1192,30 +1098,10 @@ describe('owlery export and restore', () => {
       try {
         expect(
           restored
-            .query<
-              {
-                fed_at: string | null;
-                preened_at: string | null;
-                feeds: number;
-                preens: number;
-              },
-              [string]
-            >(
-              'SELECT fed_at, preened_at, feeds, preens FROM owlery_care WHERE user_id = ?',
+            .query<{ name: string }, []>(
+              "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'owlery_care'",
             )
-            .get(maya),
-        ).toEqual({
-          fed_at: '2026-07-27T15:02:30.000Z',
-          preened_at: '2026-07-27T15:02:45.000Z',
-          feeds: 2,
-          preens: 3,
-        });
-        expect(
-          restored
-            .query<{ user_id: string }, [string]>(
-              'SELECT user_id FROM owlery_care WHERE user_id = ?',
-            )
-            .get(nora),
+            .get(),
         ).toBeNull();
         expect(
           restored
@@ -1541,16 +1427,17 @@ describe('owlery client surface contract', () => {
     expect(source).toContain("call<{ id: string }>('/api/m/owlery/letters'");
     expect(source).toContain('`/api/m/owlery/letters/${id}/open`');
     expect(source).toContain("call<{ owl: Owl }>('/api/m/owlery/owl'");
-    expect(source).toContain("call<{ owls: Owl[] }>('/api/m/owlery/owls')");
+    expect(source).not.toContain("call<{ owls: Owl[] }>('/api/m/owlery/owls')");
+    expect(source).not.toContain('feedOwl');
+    expect(source).not.toContain('preenOwl');
     expect(source.match(/async uploadMedia\(/g)).toHaveLength(1);
   });
 
-  test('the Owlery screen binds mailbox truth, exact copy, claim mutation, and four inline portraits', () => {
+  test('the Owlery screen binds mailbox truth, exact copy, and the claim mutation', () => {
     const source = client('screens/Owlery.tsx');
 
     for (const binding of [
       'api.mailbox()',
-      'mailbox.owl_away',
       'mailbox.sealed',
       'mailbox.broadcasts',
       'mailbox.chest_count',
@@ -1564,9 +1451,7 @@ describe('owlery client surface contract', () => {
       'Break the seal',
       'To everyone',
       '✒ Send a letter',
-      'A letter you sent is still on its way. Writing opens again when it arrives.',
       'Sent letters ·',
-      'Sending to everyone…',
       'Delivered ',
       'still sealed',
       'Opened ',
@@ -1579,16 +1464,13 @@ describe('owlery client surface contract', () => {
     expect(source).not.toContain(
       'No one can see when you read a letter — not even the one who sent it.',
     );
-    for (const copiedPath of [
-      'M16 34 q0 -22 16 -22',
-      'M15 35 q0 -23 17 -23',
-      'M17 35 q-2 -21 15 -23',
-      'M21 29 q3.5 3.5 7 0',
-    ]) {
-      expect(source).toContain(copiedPath);
-    }
     expect(source).not.toContain('<use ');
-    expect(source).toContain('disabled={mailbox.owl_away}');
+    expect(source).not.toContain('mailbox.owl_away');
+    expect(source).not.toContain('OwlPortrait');
+    expect(source).not.toContain('FlyingOwl');
+    expect(source).not.toContain(
+      'A letter you sent is still on its way. Writing opens again when it arrives.',
+    );
     expect(source).toContain("setView('mailbox')");
     expect(source).toContain('letterLayers(letter)');
     expect(source).toContain('<polyline');
@@ -1611,17 +1493,21 @@ describe('owlery client surface contract', () => {
     expect(app).toContain("path === '/mail'");
     expect(app).toContain('<Owlery me={me} />');
 
-    for (const selector of [
+    for (const selector of ['.ow-post', '.ow-bcast', '.ow-wax']) {
+      expect(css).toContain(selector);
+    }
+    for (const dead of [
       '.ow-owlrow',
       '.ow-ring',
       '.ow-flight',
-      '.ow-post',
-      '.ow-bcast',
-      '.ow-wax',
+      '.ow-fly',
+      '.ow-care',
+      '.ow-trinket',
+      '.ow-panel-flight',
+      '@keyframes ow-bob',
     ]) {
-      expect(css).toContain(selector);
+      expect(css).not.toContain(dead);
     }
-    expect(css).toContain('@keyframes ow-bob');
     expect(css).toContain('@media (min-width: 900px)');
   });
 
@@ -1672,7 +1558,9 @@ describe('owlery client surface contract', () => {
       'Mommy and Daddy can read the post.',
       'That is the house rule, said out loud.',
       'Send it',
-      'A letter takes two to ten minutes to arrive.',
+      'It arrives the moment you send it.',
+      'Choose who it is for to send.',
+      'Add words, a drawing or a voice to send.',
       'Tap or click the paper, then type.',
     ]) {
       expect(source).toContain(copy);
@@ -1744,7 +1632,7 @@ describe('owlery client surface contract', () => {
     expect(source).toContain('letterSentRef.current');
     expect(source).toContain('sentAwaitingMailbox');
     expect(source).toContain('Try the mailbox again');
-    expect(source).toContain('The letter is flying, but the mailbox did not open yet.');
+    expect(source).not.toContain('The letter is flying, but the mailbox did not open yet.');
     expect(source).toContain('const fits = positionedTextAcceptsGrowth(');
     expect(source).not.toContain('scrollHeight > event.currentTarget.clientHeight');
     expect(source).toContain('The parchment is full — this letter is ready to fly.');
@@ -1764,7 +1652,9 @@ describe('owlery client surface contract', () => {
     expect(source).not.toContain('!sentAwaitingMailbox ? 0 : -1');
     expect(source).toContain('className="ow-pressed ow-compose-stamp ow-positioned-stamp"');
     expect(source).toContain("aria-label={`Remove ${stamp.g} stamp`}");
-    expect(source).toContain('A letter you sent is still on its way. Writing opens again when it arrives.');
+    expect(source).not.toContain(
+      'A letter you sent is still on its way. Writing opens again when it arrives.',
+    );
     expect(css).toMatch(
       /\.ow-inkwrap\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0[^}]*z-index:\s*2[^}]*pointer-events:\s*none/s,
     );
@@ -1892,10 +1782,11 @@ describe('owlery client surface contract', () => {
 
     expect(panel).toContain('<WallPost key="post" post={blocks.owlery} />,');
     expect(panel).toContain('The post');
-    expect(panel).toContain('A letter is on its way to {flight.to}…');
+    expect(panel).not.toContain('flight.to');
+    expect(panel).not.toContain('.flights');
     expect(panel).toContain('post.broadcasts.map');
     expect(panel).toContain('<LayeredLetter');
-    expect(panel).toContain('Sealed letters stay sealed. The wall only ever knows that a letter is on its way.');
+    expect(panel).toContain('Sealed letters stay sealed.');
     // Its approved position: one tap from the home board, behind THE DAY; since 2026-11-22 the home board also
     // carries the family's note from this block (run ISA wall-kit F6, mockup beats-1-home).
     expect(contract).toContain("owlery: ['home', 'day'],");
@@ -1915,7 +1806,6 @@ describe('owlery client surface contract', () => {
       '.ow-chest-card',
       '.ow-filter',
       '.ow-panel-post',
-      '.ow-panel-flight',
       '.ow-panel-broadcasts',
     ]) {
       expect(css).toContain(selector);
