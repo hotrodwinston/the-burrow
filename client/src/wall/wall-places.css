@@ -75,3 +75,7 @@
 .wall[data-places~="note"] .wall-cap { display: block; left: 18px; right: 14px; bottom: 14px; }
 .wall[data-places~="note"] .wall-cap b { display: block; line-height: 1.1; }
 .wall[data-places~="note"] .wall-cap span { display: block; font-size: 22px; }
+/* The pinned note narrows the photo card to a 194 px fallback frame: scale the
+   seal's footprint so its words clear the caption instead of being clipped. */
+.wall[data-places~="note"] .wall-pic-none { padding: 0 18px; }
+.wall[data-places~="note"] .wall-pic-seal { transform: scale(0.6); margin: -24px 0; }
