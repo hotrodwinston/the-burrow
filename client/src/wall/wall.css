@@ -297,7 +297,9 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
   content: ""; position: absolute; inset: 13px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-soft);
 }
 .wall-ring i { position: relative; font-style: normal; font-size: 64px; font-weight: 600; line-height: 1; color: var(--ink); }
-.wall-girl b { display: block; max-width: 100%; font-size: 34px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A 156 px column holds a long name whole at 32 px (Kristopher is 151 px here); 34 px cut it off.
+   Dense rows already use 32, so every name now has the same size. */
+.wall-girl b { display: block; max-width: 100%; font-size: 32px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wall-girl-count { font-size: 25px; color: var(--ink-2); }
 .wall-girl[data-done="true"] .wall-ring {
   background: var(--gold); box-shadow: 0 0 0 5px color-mix(in srgb, var(--line) 35%, transparent);
