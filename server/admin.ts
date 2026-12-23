@@ -30,6 +30,7 @@ import { aiImageUsage } from './ai.ts';
 import { resetSharedHomeAssistant } from './ha.ts';
 import { integrationStatus, readIntegrationChange, saveIntegrationSettings } from './integrations.ts';
 import { openHabDoctor } from './openhab-doctor.ts';
+import { houseModel, placeHouseModelItem } from './openhab-model.ts';
 import { keeperLoginState } from './seed.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
@@ -492,6 +493,24 @@ export async function handleAdmin(
   // Read-only: which item names the wall will look for, and which openHAB lacks.
   if (sub === '/house/openhab' && req.method === 'GET') {
     return openHabDoctor(db);
+  }
+
+  // Every openHAB item, the room openHAB puts it in, and the mark it owns here.
+  if (sub === '/house/model' && req.method === 'GET') {
+    return houseModel(db);
+  }
+
+  // One item's mark: its room, its name, and the item that mark commands.
+  if (sub === '/house/model' && req.method === 'PUT') {
+    const input = await body<Record<string, unknown>>();
+    const saved = await placeHouseModelItem(db, actor, input);
+    audit(db, actor, 'admin.house.model.place', saved.entity_id, {
+      item: saved.item,
+      room: saved.room,
+    });
+    // The mapping just changed; the next house call must rebuild its client.
+    resetSharedHomeAssistant();
+    return saved;
   }
 
   // Integration endpoints and tokens typed in the UI. The response never

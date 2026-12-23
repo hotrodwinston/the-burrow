@@ -739,6 +739,44 @@ export type MapMappingPatch = {
   display_name?: string;
   drive_by?: MapRemoteDriveBy;
 };
+export type HouseModelKind = 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
+export type HouseModelRoom = { id: string; label: string; floor: 1 | 2 };
+export type HouseModelItem = {
+  item: string;
+  label: string;
+  type: string;
+  location: string | null;
+  location_from: 'semantics' | 'group' | null;
+  semantics_class: 'Location' | 'Equipment' | 'Point' | null;
+  entity_id: string | null;
+  kind: HouseModelKind | null;
+  room: string | null;
+  display_name: string | null;
+  mapped: boolean;
+};
+export type HouseModel = {
+  transport: 'openhab' | 'home-assistant' | 'demo';
+  base_url: string | null;
+  reachable: boolean | null;
+  problem: string | null;
+  rooms: HouseModelRoom[];
+  items: HouseModelItem[];
+  counts: { items: number; drawable: number; placed: number };
+  checked_at: string;
+};
+export type HouseModelSave = {
+  item: string;
+  entity_id: string;
+  display_name: string;
+  room: string | null;
+};
+export type HouseModelSaved = {
+  item: string;
+  entity_id: string;
+  display_name: string;
+  room: string | null;
+  floor: 1 | 2 | null;
+};
 export type MapLiveState = {
   floors: {
     floor: 1 | 2;
@@ -3994,6 +4032,12 @@ export const api = {
     }),
   adminKeeperLogin: () => call<KeeperLoginState>('/api/admin/keeper-login'),
   adminIntegrations: () => call<IntegrationsStatus>('/api/admin/integrations'),
+  adminHouseModel: () => call<HouseModel>('/api/admin/house/model'),
+  adminPlaceHouseModel: (input: HouseModelSave) =>
+    call<HouseModelSaved>('/api/admin/house/model', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
   adminSaveIntegrations: (input: { set?: Record<string, string>; clear?: string[] }) =>
     call<IntegrationsStatus>('/api/admin/integrations', {
       method: 'PUT',

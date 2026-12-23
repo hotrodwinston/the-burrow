@@ -30,6 +30,7 @@ import { KeeperMapArea } from './KeeperMap.tsx';
 import { TasksKeeperArea } from './TasksKeeper.tsx';
 import { MusicKeeperArea } from './Music.tsx';
 import { HouseDoctorArea } from './HouseDoctor.tsx';
+import { HouseModelArea } from './HouseModel.tsx';
 import { IntegrationsArea } from './Integrations.tsx';
 
 type AdminView = 'people' | 'memory' | 'map' | 'house' | 'integrations' | 'tasks' | 'stats' | 'history' | 'keys' | 'music';
@@ -349,7 +350,7 @@ export function Admin({ remembrall }: { remembrall?: Person['remembrall'] } = {}
         <div hidden={view !== 'people'}><PeopleArea /></div>
         <div hidden={view !== 'memory'}>{remembrall === 'decks' ? <RemembrallMoved /> : <RemembrallArea />}</div>
         <div hidden={view !== 'map'}><KeeperMapArea /></div>
-        <div hidden={view !== 'house'}><HouseDoctorArea /></div>
+        <div hidden={view !== 'house'}><HouseDoctorArea /><HouseModelArea /></div>
         <div hidden={view !== 'integrations'}><IntegrationsArea /></div>
         <div hidden={view !== 'music'}><MusicKeeperArea /></div>
         <div hidden={view !== 'tasks'}><TasksKeeperArea /></div>
