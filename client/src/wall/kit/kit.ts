@@ -45,13 +45,13 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
   root: [
     { key: 'koin', label: 'Burrow Koin: a gold coin with a 1', ground: true },
     { key: 'koin-small', label: 'Burrow Koin, small: a gold coin with a 1', ground: true },
-    { key: 'family', label: 'The whole family: eight figures under the moon', ground: false },
+    { key: 'family', label: 'The whole family: two adults and two children', ground: false },
     { key: 'masthead', label: 'The Daily Burrow, the front page title', ground: false },
   ],
   task: [
     { key: 'bed', label: 'Make the bed: a bed with a moon on the headboard', ground: true },
     { key: 'teeth', label: 'Brush teeth: a smiling tooth and a toothbrush', ground: true },
-    { key: 'kitchen', label: 'The kitchen: a frying pan with an egg', ground: true },
+    { key: 'kitchen', label: 'The kitchen: a stove with two lit burners and an oven', ground: true },
     { key: 'dishes', label: 'Dishes: a plate, a sponge and soap bubbles', ground: true },
     { key: 'bathroom', label: 'The bathroom: a shining toilet', ground: true },
     { key: 'laundry', label: 'Laundry: a basket of clothes', ground: true },
