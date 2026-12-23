@@ -285,7 +285,7 @@ describe('ISC-14 For the Keepers: admins only, and only when a parent is needed'
     expect(day.keepers).toEqual([]);
   });
 
-  test('ISC-2: waiting Burrow Koin asks add a For the Keepers row linking to /wall-settings/asks for admins only', () => {
+  test('ISC-2: waiting Coin asks add a For the Keepers row linking to /wall-settings/asks for admins only', () => {
     const one = planDay({
       role: 'admin', userId: 'u_alex', now: MORNING,
       widgets: { tasks: { day: '2026-11-25', current_part: 'morning', user_id: 'u_alex', read_aloud: false, items: [], koin_asks_waiting: 1 } },

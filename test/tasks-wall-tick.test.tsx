@@ -54,7 +54,7 @@ describe('the purse number: the server\'s balance, counted up only for her own f
   test('the card draws the balance the board sent, and never a number of its own', () => {
     const html = list(today(HALF), 4, 43);
     expect(html).toContain('<b class="twl-balance">43</b>');
-    expect(html).toContain('aria-label="Cora has 43 Burrow Koin to spend"');
+    expect(html).toContain('aria-label="Cora has 43 Coin to spend"');
     expect(list(today(HALF), 4, -4)).toContain('<span class="twl-owes"><small>owes</small><b>4</b></span>');
   });
 });
@@ -136,11 +136,11 @@ describe('the all-done day: a gold ring under a drawn crown, "All done!" in word
     expect(html.match(/class="twl-tile is-done"/g)).toHaveLength(WALL_TILES_PER_PAGE - 1);
     expect(html).toContain('class="twl-hooray"');
     expect(html).toContain('data-wall-list-more=""');
-    for (const size of [...html.matchAll(/<img class="tasks-kit-img"[^>]*width="(\d+)"/g)].map((m) => Number(m[1]))) expect(size).toBeGreaterThanOrEqual(96);
+    for (const size of [...html.matchAll(/<svg class="tasks-kit-img kit-art"[^>]*width="(\d+)"/g)].map((m) => Number(m[1]))) expect(size).toBeGreaterThanOrEqual(96);
     // One tile left in the evening: the banner beside it, the picture at its full 250 px.
     const one = list({ ...today([item('e1', 'Bath time', 'bath', 'evening', true)], true), current_part: 'evening' });
     expect(one).toContain('<div class="twl-tiles" data-rows="1">');
-    expect(one).toMatch(/<img class="tasks-kit-img"[^>]*width="250"/);
+    expect(one).toMatch(/<svg class="tasks-kit-img kit-art"[^>]*width="250"/);
   });
 });
 
@@ -176,8 +176,8 @@ describe('the youngest\'s tiles carry a task\'s steps and a parent\'s send-back 
     const html = list(today(tall, true));
     expect(html).toContain('<div class="twl-tiles" data-rows="1">');
     expect(html.match(/class="twl-tile"/g)).toHaveLength(3);
-    expect(html.match(/<img class="tasks-kit-img"/g)).toHaveLength(3);
-    for (const size of [...html.matchAll(/<img class="tasks-kit-img"[^>]*width="(\d+)"/g)].map((m) => Number(m[1]))) expect(size).toBe(128);
+    expect(html.match(/<svg class="tasks-kit-img kit-art"/g)).toHaveLength(3);
+    for (const size of [...html.matchAll(/<svg class="tasks-kit-img kit-art"[^>]*width="(\d+)"/g)].map((m) => Number(m[1]))) expect(size).toBe(128);
     expect(html).toContain('data-wall-list-more=""');
   });
 
@@ -281,7 +281,7 @@ describe('step completions, queued paying taps, shop->list refresh, and custom g
       await act(async () => { propsOf(stepBtn).onClick!({ currentTarget: stepBtn, clientX: 10, clientY: 10 }); });
       const firstDone = { ...first, done: true, state: 'done' as const, steps: [s1, { ...s2, done: true }] };
       await renderList(today([firstDone, second, third]));
-      expect(dom.container.textContent).toContain('+5Koin');
+      expect(dom.container.textContent).toContain('+5Coin');
       expect(dom.container.querySelector('.twl-flight')).not.toBeNull();
 
       // Now tap two paying tasks back-to-back before updates settle: both get +N badges.
@@ -298,8 +298,8 @@ describe('step completions, queued paying taps, shop->list refresh, and custom g
         { ...third, done: true, state: 'done' as const },
       ]));
       const earnTexts = dom.container.querySelectorAll('.twl-earnword').map((e) => e.textContent);
-      expect(earnTexts).toContain('+3Koin');
-      expect(earnTexts).toContain('+4Koin');
+      expect(earnTexts).toContain('+3Coin');
+      expect(earnTexts).toContain('+4Coin');
     } finally {
       await act(async () => { root.unmount(); });
       restore();

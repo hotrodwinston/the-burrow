@@ -1,4 +1,4 @@
-// Burrow Koin's phone routes and their gate (run ISA wall-kit F9:
+// Coin's phone routes and their gate (run ISA wall-kit F9:
 // ISC-76, ISC-85, ISC-89, ISC-134, ISC-135, ISC-139, ISC-147). Names of tasks
 // and reasons are made up.
 import { afterEach, describe, expect, test } from 'bun:test';

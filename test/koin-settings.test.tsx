@@ -1,4 +1,4 @@
-// Burrow Koin's parents' phone pages (run ISA wall-kit F9: ISC-76,
+// Coin's parents' phone pages (run ISA wall-kit F9: ISC-76,
 // ISC-85, ISC-88, ISC-139; approved mockup beats-9-parents.html screens 3 and 4).
 // Every name of a task and every reason here is made up.
 import { describe, expect, test } from 'bun:test';
@@ -44,8 +44,8 @@ const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToSta
 
 describe('the words', () => {
   test('a balance, a debt said whole, what a task pays, and a step held to 0 to 500 (ISC-88)', () => {
-    expect([koinWords(16), koinWords(0), koinWords(-3)]).toEqual(['16 Koin', '0 Koin', 'owes 3']);
-    expect([payWords(FAMILY.tasks[0]!), payWords(FAMILY.tasks[1]!), payWords(FAMILY.tasks[2]!)]).toEqual(['Pays 2 Koin', 'Pays nothing', 'Not a whole number: set it again']);
+    expect([koinWords(16), koinWords(0), koinWords(-3)]).toEqual(['16 Coin', '0 Coin', 'owes 3']);
+    expect([payWords(FAMILY.tasks[0]!), payWords(FAMILY.tasks[1]!), payWords(FAMILY.tasks[2]!)]).toEqual(['Pays 2 Coin', 'Pays nothing', 'Not a whole number: set it again']);
     expect([stepPay(null, 1), stepPay(0, -1), stepPay(500, 1), stepPay(7, -1)]).toEqual([1, 0, 500, 6]);
     expect(tasksOf(FAMILY, 'u-dot').map((t) => t.id)).toEqual(['t2', 't3']);
   });
@@ -68,8 +68,8 @@ describe('the words', () => {
 describe('the pages', () => {
   test('what jobs pay: her switch in words, each of her tasks with Less and More, and no Save step', () => {
     const html = render(createElement(PayView, { family: FAMILY, picked: 'u-dot', saving: null, message: '', actions: { onPick: noop, onEarns: noop, onPay: noop } }));
-    expect(html).toContain('Dot earns Koin');
-    expect(html).toMatch(/aria-pressed="true"[^>]*><span>Dot earns Koin<\/span><b class="koin-switch-word">On<\/b>/);
+    expect(html).toContain('Dot earns Coin');
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span>Dot earns Coin<\/span><b class="koin-switch-word">On<\/b>/);
     expect(html).toContain('data-koin-task="t2"');
     expect(html).toContain('data-koin-task="t3"');
     expect(html).not.toContain('data-koin-task="t1"');
@@ -96,7 +96,7 @@ describe('the pages', () => {
   test('give or take: her balance before and after, a one-tap send that names what it does, and her newest Koin', () => {
     const draft: GiveDraft = { girl: 'u-cora', give: true, amount: 5, reason: 'A made-up reason' };
     const html = render(createElement(GiveView, { family: FAMILY, draft, saving: false, message: '', actions: { onDraft: noop, onSend: noop } }));
-    expect(html).toContain('Cora: 16 Koin, then 21 Koin');
+    expect(html).toContain('Cora: 16 Coin, then 21 Coin');
     expect(html).toMatch(/<button type="button" class="btn koin-send">Give Cora 5<\/button>/);
     expect(html).toContain('+4 by hand: Helped a made-up neighbour');
     expect(html).toContain('owes 3');
@@ -130,8 +130,8 @@ describe('when a send fails, the page says whether it knows', () => {
   test('a refusal the house answered is a definite no; a lost answer is "not sure", never "not saved"', async () => {
     const words = (await import('../client/src/screens/wall-settings/koin/koin-client.ts') as Record<string, unknown>).sendFailureWords as (error: unknown, retry: string) => string;
     expect(typeof words).toBe('function');
-    const refused = Object.assign(new Error('switch her on to earn Koin first'), { status: 400 });
-    expect(words(refused, 'Tap again.')).toBe('switch her on to earn Koin first That was not saved.');
+    const refused = Object.assign(new Error('switch her on to earn Coin first'), { status: 400 });
+    expect(words(refused, 'Tap again.')).toBe('switch her on to earn Coin first That was not saved.');
     for (const lost of [new TypeError('Failed to fetch'), new SyntaxError('Unexpected end of JSON input'), Object.assign(new Error('something went wrong'), { status: 502 }), 'gone']) {
       const said = words(lost, 'Tap again: it will not give twice.');
       expect(said, String(lost)).toContain('not sure');
@@ -154,11 +154,48 @@ describe('her own list says what a task pays (ISC-121)', () => {
     const { TaskRow } = await import('../client/src/screens/TaskList.tsx');
     const item = { id: 't1', name: 'Water the made-up fern', picture: 'fern', part: 'anytime', day: '2026-11-22', done: false, state: 'to_do', steps: [], note: null, habit: false, streak: null, your_turn: false, repeat: 'every day', pays: 3 } as never;
     const actions = { onMark: noop, onHear: noop };
-    expect(render(createElement(TaskRow, { item, readAloud: false, actions }))).toContain('Any time today · pays 3 Koin');
-    expect(render(createElement(TaskRow, { item: { ...(item as object), done: true, state: 'done' } as never, readAloud: false, actions }))).toContain('Any time today · earned 3 Koin');
+    expect(render(createElement(TaskRow, { item, readAloud: false, actions }))).toContain('Any time today · pays 3 Coin');
+    expect(render(createElement(TaskRow, { item: { ...(item as object), done: true, state: 'done' } as never, readAloud: false, actions }))).toContain('Any time today · earned 3 Coin');
     const wall = render(createElement(TaskRow, { item, readAloud: false, actions, links: false }));
     expect(wall).not.toContain('Any time today · pays');
     expect(wall).toContain('class="tasks-pays"');
-    expect(render(createElement(TaskRow, { item: { ...(item as object), pays: null } as never, readAloud: false, actions }))).not.toContain('Koin');
+    expect(render(createElement(TaskRow, { item: { ...(item as object), pays: null } as never, readAloud: false, actions }))).not.toContain('Coin');
+  });
+});
+
+describe("the coin name is the one a parent sets in admin, 'Coin' by default", () => {
+  test("the shipped family config names it Coin, and the admin field's help says so", () => {
+    const family = JSON.parse(readFileSync(join(import.meta.dir, '..', 'data', 'family.json'), 'utf8')) as { coinName: string };
+    expect(family.coinName).toBe('Coin');
+    const integrations = readFileSync(join(import.meta.dir, '..', 'server', 'integrations.ts'), 'utf8');
+    expect(integrations).toContain("key: 'BURROW_COIN_NAME', label: 'Coin name'");
+    expect(integrations).toContain("help: 'Default Coin.'");
+  });
+  test("a name saved in admin shows everywhere: wall badge, tasks, shop, purse, the parents pages; blank goes back to Coin", async () => {
+    const { setCoinName, coinName, DEFAULT_COIN_NAME } = await import('../client/src/coin-name.ts');
+    const { KoinBadgeView } = await import('../client/src/wall/koin/KoinBadge.tsx');
+    const { KoinTabs } = await import('../client/src/screens/TasksWall.tsx');
+    const { TaskRow } = await import('../client/src/screens/TaskList.tsx');
+    expect(DEFAULT_COIN_NAME).toBe('Coin');
+    expect(coinName()).toBe('Coin');
+    try {
+      setCoinName('Acorns');
+      expect(coinName()).toBe('Acorns');
+      expect(render(createElement(KoinBadgeView, { koin: { balance: 7, waiting: 0, newest: null }, name: 'Cora' })))
+        .toContain('aria-label="Cora has 7 Acorns"');
+      expect(render(createElement(KoinTabs, { tab: 'koin', onTab: noop }))).toContain('>My Acorns<');
+      expect(render(createElement(EarnersView, { family: FAMILY, saving: null, message: '', onEarns: noop }))).toContain('Dot earns Acorns');
+      expect(render(createElement(GiveView, { family: FAMILY, draft: { girl: 'u-cora', give: true, amount: 5, reason: 'A made-up reason' } as GiveDraft, saving: false, message: '', actions: { onDraft: noop, onSend: noop } })))
+        .toContain('Cora: 16 Acorns, then 21 Acorns');
+      expect(koinWords(16, 'Acorns')).toBe('16 Acorns');
+      expect(payWords(FAMILY.tasks[0]!, 'Acorns')).toBe('Pays 2 Acorns');
+      const item = { id: 't1', name: 'Water the made-up fern', picture: 'fern', part: 'anytime', day: '2026-11-22', done: false, state: 'to_do', steps: [], note: null, habit: false, streak: null, your_turn: false, repeat: 'every day', pays: 3 } as never;
+      expect(render(createElement(TaskRow, { item, readAloud: false, actions: { onMark: noop, onHear: noop } }))).toContain('pays 3 Acorns');
+      setCoinName('   ');
+      expect(coinName()).toBe('Coin');
+    } finally {
+      setCoinName(undefined);
+    }
+    expect(coinName()).toBe('Coin');
   });
 });

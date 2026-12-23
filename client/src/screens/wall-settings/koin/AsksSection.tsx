@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { houseTimeZone } from '../../../wall/home/header.ts';
 import type { WallSettingsSectionProps } from '../sections.ts';
+import { useCoinName } from '../../../coin-name.ts';
 import { KoinHead, KoinWaiting, useKoinFamily } from './KoinParts.tsx';
 import { answeredWords, answerReplyWords, koinWords, sendAnswer, sendFailureWords, type KoinFamily } from './koin-client.ts';
 
@@ -19,14 +20,15 @@ export const READY: boolean = true;
 const time = (at: string) => new Date(at).toLocaleTimeString('en-US', { timeZone: houseTimeZone(), hour: 'numeric', minute: '2-digit' });
 
 export function AsksView({ asks, saving, message, onAnswer }: { asks: KoinFamily['asks']; saving: number | null; message: string; onAnswer: (seq: number, yes: boolean) => void }) {
+  const coin = useCoinName();
   return (
     <>
       {message ? <p className="koin-message" role="status">{message}</p> : null}
       {asks.waiting.length ? asks.waiting.map((ask) => (
         <section key={ask.seq} className="card koin-card koin-ask-card" aria-label={`${ask.name} asked for ${ask.item_name}`} data-koin-ask={ask.seq}>
           <p className="koin-ask-who"><b>{ask.name}</b> asked for this at the wall, {time(ask.at)}</p>
-          <p className="koin-ask-item"><b>{ask.item_name}</b><span>{ask.price} Koin</span></p>
-          <p className="koin-ask-after">Set aside {ask.price} · left after {koinWords(ask.balance)}</p>
+          <p className="koin-ask-item"><b>{ask.item_name}</b><span>{ask.price} {coin}</span></p>
+          <p className="koin-ask-after">Set aside {ask.price} · left after {koinWords(ask.balance, coin)}</p>
           <div className="koin-choice">
             <button type="button" className="btn koin-send" disabled={saving === ask.seq} onClick={() => onAnswer(ask.seq, true)}>Approve</button>
             <button type="button" className="btn btn-quiet koin-send" disabled={saving === ask.seq} onClick={() => onAnswer(ask.seq, false)}>Send back</button>
@@ -44,13 +46,14 @@ export function AsksView({ asks, saving, message, onAnswer }: { asks: KoinFamily
 }
 
 export function AsksSection({ go }: WallSettingsSectionProps) {
+  const coin = useCoinName();
   const { family, problem, reload } = useKoinFamily();
   const [saving, setSaving] = useState<number | null>(null), [message, setMessage] = useState('');
   const onAnswer = async (seq: number, yes: boolean) => {
     const ask = family?.asks.waiting.find((a) => a.seq === seq);
     if (!ask || saving !== null) return;
     setSaving(seq); setMessage('');
-    try { const reply = await sendAnswer(seq, yes); setMessage(answerReplyWords(reply, ask.item_name, ask.name)); await reload(); }
+    try { const reply = await sendAnswer(seq, yes); setMessage(answerReplyWords(reply, ask.item_name, ask.name, coin)); await reload(); }
     catch (error) { setMessage(sendFailureWords(error, 'Tap it again: a request is answered once, and a second tap says who answered.')); }
     finally { setSaving(null); }
   };

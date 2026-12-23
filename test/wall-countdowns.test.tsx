@@ -46,8 +46,8 @@ describe('the words (ISC-37)', () => {
   test('the nearest countdown: its mark, its name, and the time left in words', () => {
     const html = line(LIST);
     // The mark is the kit's painted mark/countdown for the cream card, at its box's 46 px (joined to the kit).
-    expect(html).toContain('<span class="wall-countdown-mark" aria-hidden="true"><img class="wall-kit-picture" src="/wall/kit/mark/countdown.svg" alt="Countdown: a calendar page with a star" width="46" height="46" draggable="false"/></span>');
-    expect(html.match(/<img\b/g)).toHaveLength(1);
+    expect(html).toContain('<span class="wall-countdown-mark" aria-hidden="true"><svg class="wall-kit-picture kit-art" data-kit="mark/countdown" viewBox="0 0 24 24" width="46" height="46" role="img" aria-label="Countdown: a calendar page with a star" focusable="false">');
+    expect(html.match(/<svg class="wall-kit-picture kit-art"/g)).toHaveLength(1);
     // A kit without the countdown mark leaves its box empty: never a glyph.
     const bare = { ...KIT, mark: KIT.mark.filter(({ key }) => key !== 'countdown') };
     expect(renderToStaticMarkup(createElement(CountdownLine, { countdowns: LIST, now: AT, kit: bare }))).toContain('<span class="wall-countdown-mark" aria-hidden="true"></span>');

@@ -3,6 +3,9 @@ import { useLayoutEffect, type RefObject } from 'react';
 /** The verse's type, largest first, down to the wall's 20 px floor (ISC-25, ISC-3). */
 export const VERSE_SIZES = [26, 24, 22, 20] as const;
 
+/** The verse's type on the iPad edition's taller card (512 against 280), largest first, the same 20 px floor. */
+export const VERSE_SIZES_IPAD = [36, 33, 30, 27, 24, 22, 20] as const;
+
 /**
  * The first size that fits; when none does, the floor, marked cut. Nothing is
  * cut while a smaller size would still fit.

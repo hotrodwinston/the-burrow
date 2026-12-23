@@ -18,6 +18,7 @@ import { DayForecast } from '../client/src/wall/weather/DayForecast.tsx';
 import { HeaderWeather } from '../client/src/wall/weather/HeaderWeather.tsx';
 import { SKY, ageWords, currentWeather, degrees, forecastFor, forecastHeld, skyWord } from '../client/src/wall/weather/sky.ts';
 import { KIT, type KitLists } from '../client/src/wall/kit/kit.ts';
+import { KIT_ART } from '../client/src/wall/kit/art.ts';
 import { HA_WEATHER_CONDITIONS } from '../server/ha.ts';
 import { QUIET_ROOM, headerRoom, useHeaderRoom } from '../client/src/wall/weather/HeaderRoom.tsx';
 import { WallHeader } from '../client/src/wall/home/WallHeader.tsx';
@@ -44,6 +45,9 @@ const wx = (now: Partial<NonNullable<MapWeather['now']>> | null = {}, forecast: 
   forecast_at: forecastAt,
 });
 // React's static render writes a preload hint for an image it meets; it is not part of the component's markup.
+/** A kit picture as KitPicture draws it: inline SVG coloured by the design tokens. */
+const MARK = (id: string, label: string, size: number) =>
+  `<svg class="wall-kit-picture kit-art" data-kit="${id}" viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${label}" focusable="false">${KIT_ART[id]}</svg>`;
 const unhoisted = (markup: string) => markup.replace(/<link rel="preload"[^>]*>/g, '');
 // The kit without its weather marks: every mark's box stays empty, never a glyph.
 const NO_WX: KitLists = { ...KIT, wx: [] };
@@ -98,7 +102,7 @@ describe('the header\'s weather (ISC-30, ISC-32)', () => {
   test('current: the kit\'s mark for the ground in its 64 px box, the temperature and the word, and no age', () => {
     const out = html(createElement(HeaderWeather, { weather: wx(), now: NOW }));
     expect(out).toContain('data-wx="current"');
-    expect(out).toContain('<span class="wall-wx-mark" data-mark="partly-cloudy" aria-hidden="true"><img class="wall-kit-picture" src="/wall/kit/wx/partly-cloudy.ground.svg" alt="Partly cloudy: a sun behind a cloud" width="64" height="64" draggable="false"/></span>');
+    expect(out).toContain(`<span class="wall-wx-mark" data-mark="partly-cloudy" aria-hidden="true">${MARK('wx/partly-cloudy', 'Partly cloudy: a sun behind a cloud', 64)}</span>`);
     expect(out).toContain('<b class="wall-wx-temp" aria-hidden="true">61°</b>');
     expect(out).toContain('<span>Partly cloudy</span>');
     expect(out).toContain('aria-label="Partly cloudy, 61 degrees"');
@@ -143,19 +147,19 @@ describe('a day\'s forecast (ISC-31)', () => {
   test('the Week page: the kit\'s mark for a card in its 44 px box, the high over the low', () => {
     const out = unhoisted(html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-23', now: NOW, on: 'card' })));
     expect(out).toBe('<span class="wall-dwx" data-size="week" data-on="card" role="img" aria-label="Rain, high 54 degrees, low 47 degrees">'
-      + '<span class="wall-dwx-mark" data-mark="rain" aria-hidden="true"><img class="wall-kit-picture" src="/wall/kit/wx/rain.svg" alt="Rain: a cloud with raindrops" width="44" height="44" draggable="false"/></span>'
+      + `<span class="wall-dwx-mark" data-mark="rain" aria-hidden="true">${MARK('wx/rain', 'Rain: a cloud with raindrops', 44)}</span>`
       + '<span class="wall-dwx-nums" aria-hidden="true"><b>54°</b><small>47°</small></span></span>');
   });
 
   test('the Month page and the line: their sizes, the same day, each mark at its box\'s size and for its ground', () => {
     const month = html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-22', now: NOW, on: 'card', size: 'month' }));
     expect(month).toContain('data-size="month"');
-    expect(month).toContain('src="/wall/kit/wx/partly-cloudy.svg"');
+    expect(month).toContain('data-kit="wx/partly-cloudy"');
     expect(month).toContain('width="34" height="34"');
     expect(month).toContain('<b>61°</b><small>45°</small>');
     const line = html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-23', now: NOW, on: 'ground', size: 'line' }));
     expect(line).toContain('data-on="ground"');
-    expect(line).toContain('src="/wall/kit/wx/rain.ground.svg"');
+    expect(line).toContain('data-kit="wx/rain"');
     expect(line).toContain('width="48" height="48"');
     expect(line).toContain('<span class="wall-dwx-line" aria-hidden="true"><b>Rain</b>, high 54°, low 47°</span>');
   });

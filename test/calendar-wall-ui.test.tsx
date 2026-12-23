@@ -149,7 +149,8 @@ describe('the screens', () => {
     // Restated for H3 (2026-11-22): the new event's card wears the faces its title names, and an empty title
     // the whole family's mark, as the approved mockup's event card does (`evFaces`). That mark is the kit's own
     // file, served by the Burrow; with no face chosen there is still no photo, and nothing from anywhere else.
-    expect([...html.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/g)].map((m) => m[1])).toEqual(['/wall/kit/family.svg']);
+    expect([...html.matchAll(/\bdata-kit="([^"]+)"/g)].map((m) => m[1])).toEqual(['root/family']);
+    expect(html).not.toContain('<img');
   });
 
   test('each person on Who wears the face a parent chose, through the person mark, and her letter when none is chosen', () => {

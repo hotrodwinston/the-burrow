@@ -1,23 +1,24 @@
 /**
- * The wall's picture kit (run ISA wall-kit ISC-5, ISC-8,
- * ISC-120, ISC-153): every painted picture the new wall screens draw, as an
- * SVG file the Burrow serves from `client/public/wall/kit/`. The Pi has no
- * emoji font, so a picture is always one of these files, never a glyph.
+ * The wall's picture kit (run ISA wall-kit ISC-5, ISC-8, ISC-120, ISC-153):
+ * every picture the wall screens draw. The Pi has no emoji font, so a picture
+ * is always one of these entries, never a glyph.
  *
- * The files are lane B's, drawn after Alex's yes on the redrawn sheet, and so
- * are the entries below. Each entry has a file for a cream card
- * (`<group>/<key>.svg`) and, when `ground` is true, one for the jewel ground
- * (`<group>/<key>.ground.svg`). The root pictures (the coin, the whole family's
- * mark, the masthead) sit at the kit's root.
+ * The Material-style set: each entry is drawn as inline SVG on a 24 x 24 grid
+ * by art.ts (`<place>/<key>`), coloured by CSS classes in kit-art.css that read
+ * the design tokens, so every theme recolours the icons and one drawing serves
+ * the cream card and the jewel ground alike. The masthead is the exception: it
+ * is the family's painted title, still a file the Burrow serves from
+ * `client/public/wall/kit/` (`root/masthead.svg`), and the only entry with no
+ * inline drawing.
  *
- * test/wall-beats-places.test.ts holds the folder and this list to each other:
- * every file is named here and every entry has its files, every file is an SVG
- * by its bytes with nothing outside the Burrow in it, and every kit address in
- * the client names an entry. While both are empty the sweep says so and passes.
+ * The root pictures are the coin, the whole family's mark and the masthead.
  */
 
-/** Where the kit is served from: client/public/wall/kit/ in the build. */
+import { KIT_ART } from './art.ts';
+
+/** Where the kit's files are served from: client/public/wall/kit/ in the build (the masthead). */
 export const KIT_ROOT = '/wall/kit';
+
 
 /** Task pictures, shop prizes, weather marks and the small marks (dinner, note, countdown, timer). */
 export const KIT_GROUPS = ['task', 'shop', 'wx', 'mark'] as const;
@@ -35,23 +36,22 @@ export type KitEntry = {
 };
 
 /**
- * Lane B's lists, drawn in the hand Alex picked on 2026-11-22 ("C · Theatre poster": each task on a
- * footlit stage under an arch, each prize in a gold rosette). The drawing scripts live beside the
- * mockups, never in the repo (`mockups/previews/beats-assets/v2c/gen/kit.py`); re-running them
- * writes these files byte for byte. A task key matches its group in `shared/tasks-pictures.ts`
- * where that list has one; `any` is the fallback in both the tasks and the shop.
+ * The lists, now drawn in the Material style: each entry is inline SVG in art.ts (generated from
+ * var/visual/gen_art.py), coloured by the design tokens; the masthead is still a file. A task key
+ * matches its group in `shared/tasks-pictures.ts` where that list has one; `any` is the fallback in
+ * both the tasks and the shop.
  */
 export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
   root: [
-    { key: 'koin', label: 'Burrow Koin: a gold coin with a K', ground: true },
-    { key: 'koin-small', label: 'Burrow Koin, small: a gold coin with a K', ground: true },
+    { key: 'koin', label: 'Burrow Koin: a gold coin with a 1', ground: true },
+    { key: 'koin-small', label: 'Burrow Koin, small: a gold coin with a 1', ground: true },
     { key: 'family', label: 'The whole family: eight figures under the moon', ground: false },
     { key: 'masthead', label: 'The Daily Burrow, the front page title', ground: false },
   ],
   task: [
     { key: 'bed', label: 'Make the bed: a bed with a moon on the headboard', ground: true },
     { key: 'teeth', label: 'Brush teeth: a smiling tooth and a toothbrush', ground: true },
-    { key: 'kitchen', label: 'The kitchen: a frying pan with an egg, steaming', ground: true },
+    { key: 'kitchen', label: 'The kitchen: a frying pan with an egg', ground: true },
     { key: 'dishes', label: 'Dishes: a plate, a sponge and soap bubbles', ground: true },
     { key: 'bathroom', label: 'The bathroom: a shining toilet', ground: true },
     { key: 'laundry', label: 'Laundry: a basket of clothes', ground: true },
@@ -62,10 +62,11 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
     { key: 'shoes', label: 'Shoes: a pair of shoes side by side', ground: true },
     { key: 'broom', label: 'Sweep: a broom and a dust pile', ground: true },
     { key: 'dogs', label: 'Feed the dogs: a dog and a full food bowl', ground: true },
-    { key: 'dressed', label: 'Get dressed: a dress on a hanger', ground: true },
-    { key: 'hair', label: 'Brush hair: a hairbrush and a hair bow', ground: true },
+    { key: 'cat', label: 'Feed the cat: a cat and a full food bowl', ground: true },
+    { key: 'dressed', label: 'Get dressed: a shirt', ground: true },
+    { key: 'hair', label: 'Brush hair: a hairbrush', ground: true },
     { key: 'school', label: 'Schoolwork: a slate, a pencil and an apple', ground: true },
-    { key: 'table', label: 'Set the table: a table laid with plates, a cup and a candle', ground: true },
+    { key: 'table', label: 'Set the table: a plate, a cup and a candle', ground: true },
     { key: 'fold', label: 'Fold clothes: a stack of folded clothes', ground: true },
     { key: 'bath', label: 'Bath time: a bathtub with bubbles and a duck', ground: true },
     { key: 'wipe', label: 'Wipe: a spray bottle and a cloth', ground: true },
@@ -78,21 +79,21 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
     { key: 'ice-cream', label: 'Ice cream: a cone with two scoops and a cherry', ground: true },
     { key: 'popcorn', label: 'A movie: a box of popcorn', ground: true },
     { key: 'cupcake', label: 'A sweet treat: a cupcake with a cherry', ground: true },
-    { key: 'paint', label: 'Paint: a paint palette and a brush', ground: true },
+    { key: 'paint', label: 'Paint: a paint palette', ground: true },
     { key: 'pizza', label: 'Pick dinner: a slice of pizza', ground: true },
     { key: 'fort', label: 'Fort night: a blanket fort with a flag', ground: true },
-    { key: 'campfire', label: 'A campfire: logs, flames and a marshmallow', ground: true },
+    { key: 'campfire', label: 'A campfire: logs and flames', ground: true },
     { key: 'gift', label: 'A surprise: a wrapped present with a bow', ground: true },
-    { key: 'kite', label: 'The park: a kite with a bow tail', ground: true },
+    { key: 'kite', label: 'The park: a kite with a tail', ground: true },
     { key: 'any', label: 'Anything else: a golden ticket with a star', ground: true },
   ],
   wx: [
-    { key: 'clear', label: 'Clear: a smiling sun', ground: true },
+    { key: 'clear', label: 'Clear: a sun', ground: true },
     { key: 'clear-night', label: 'Clear night: a crescent moon and stars', ground: true },
     { key: 'partly-cloudy', label: 'Partly cloudy: a sun behind a cloud', ground: true },
     { key: 'cloudy', label: 'Cloudy: two clouds', ground: true },
     { key: 'rain', label: 'Rain: a cloud with raindrops', ground: true },
-    { key: 'storm', label: 'Storm: a dark cloud with lightning', ground: true },
+    { key: 'storm', label: 'Storm: a cloud with lightning', ground: true },
     { key: 'snow', label: 'Snow: a cloud with snowflakes', ground: true },
     { key: 'fog', label: 'Fog: a cloud above three bands of mist', ground: true },
     { key: 'wind', label: 'Wind: curling gusts and a blown leaf', ground: true },
@@ -109,13 +110,16 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
 export type KitLists = Readonly<Record<KitPlace, readonly KitEntry[]>>;
 
 /**
- * A kit picture as it is drawn: the file it is served from and its words. Null
- * when the kit holds no such picture, or holds it only for the other ground.
+ * A kit picture as it is drawn: its id (`<place>/<key>`), its inline drawing
+ * (art.ts; null for the masthead, which is a file), the file it is served from
+ * and its words. Null when the kit holds no such picture, or holds it only for
+ * the other ground.
  */
-export function kitPicture(place: KitPlace, key: string, on: 'card' | 'ground' = 'card', kit: KitLists = KIT): { src: string; label: string } | null {
+export function kitPicture(place: KitPlace, key: string, on: 'card' | 'ground' = 'card', kit: KitLists = KIT): { src: string; label: string; id: string; art: string | null } | null {
   const entry = kit[place].find((item) => item.key === key);
   if (!entry) return null;
   if (on === 'ground' && !entry.ground) return null;
   const folder = place === 'root' ? KIT_ROOT : `${KIT_ROOT}/${place}`;
-  return { src: `${folder}/${key}${on === 'ground' ? '.ground' : ''}.svg`, label: entry.label };
+  const id = `${place}/${key}`;
+  return { src: `${folder}/${key}${on === 'ground' ? '.ground' : ''}.svg`, label: entry.label, id, art: KIT_ART[id] ?? null };
 }

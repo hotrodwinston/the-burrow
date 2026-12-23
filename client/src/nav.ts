@@ -44,15 +44,15 @@ export function groupNavigation(nav: readonly NavItem[]): { groups: NavGroup[]; 
 
 const NAV_ICON: Record<string, IconName> = {
   '/': 'home',
-  '/memory': 'orb',
+  '/memory': 'book',
   '/calendar': 'cal',
   '/wall-settings': 'tv',
   '/map': 'map',
   '/music': 'music',
-  '/tasks': 'broom',
+  '/tasks': 'list',
   '/grocery': 'basket',
   '/mail': 'letter',
-  '/memories': 'basin',
+  '/memories': 'photo',
   '/family': 'people',
   '/admin': 'key',
 };

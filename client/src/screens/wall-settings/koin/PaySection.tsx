@@ -10,6 +10,7 @@
  */
 import { useRef, useState } from 'react';
 import type { WallSettingsSectionProps } from '../sections.ts';
+import { useCoinName } from '../../../coin-name.ts';
 import { GirlPicker, KoinHead, KoinWaiting, useKoinFamily } from './KoinParts.tsx';
 import { payWords, sendEarns, sendFailureWords, sendPay, stepPay, tasksOf, type KoinFamily, type KoinTask } from './koin-client.ts';
 
@@ -18,6 +19,7 @@ export const READY: boolean = true;
 export type PayActions = { onPick: (girl: string) => void; onEarns: (girl: string, earns: boolean) => void; onPay: (task: KoinTask, koin: number) => void };
 
 export function PayView({ family, picked, saving, message, actions }: { family: KoinFamily; picked: string | null; saving: string | null; message: string; actions: PayActions }) {
+  const coin = useCoinName();
   const girl = family.people.find((p) => p.id === picked) ?? null;
   const tasks = girl ? tasksOf(family, girl.id) : [];
   return (
@@ -26,14 +28,14 @@ export function PayView({ family, picked, saving, message, actions }: { family: 
       {girl ? (
         <section className="card koin-card" aria-label={`What ${girl.name}'s jobs pay`}>
           <button type="button" className="btn btn-quiet koin-switch" aria-pressed={girl.earns} disabled={saving !== null} onClick={() => actions.onEarns(girl.id, !girl.earns)}>
-            <span>{girl.name} earns Koin</span><b className="koin-switch-word">{girl.earns ? 'On' : 'Off'}</b>
+            <span>{girl.name} earns {coin}</span><b className="koin-switch-word">{girl.earns ? 'On' : 'Off'}</b>
           </button>
           {tasks.length ? null : <p className="koin-empty">{girl.name} has no tasks or zones yet.</p>}
           {tasks.map((task) => (
             <div className="koin-pay" key={task.id} data-koin-task={task.id}>
               <div className="koin-pay-text">
                 <b>{/ zone$/i.test(task.name) ? <span className="koin-zone">Zone</span> : null}{task.name}</b>
-                <span>{payWords(task)}{task.who.length > 1 ? ' · the same for everyone who does it' : ''}</span>
+                <span>{payWords(task, coin)}{task.who.length > 1 ? ' · the same for everyone who does it' : ''}</span>
               </div>
               <div className="koin-step" role="group" aria-label={`What ${task.name} pays`}>
                 <button type="button" className="btn btn-quiet" aria-label={`Pay less for ${task.name}`} disabled={saving !== null || (task.pays ?? 0) <= 0} onClick={() => actions.onPay(task, stepPay(task.pays, -1))}>Less</button>
@@ -51,6 +53,7 @@ export function PayView({ family, picked, saving, message, actions }: { family: 
 }
 
 export function PaySection({ go }: WallSettingsSectionProps) {
+  const coin = useCoinName();
   const { family, problem, reload } = useKoinFamily();
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
@@ -69,12 +72,12 @@ export function PaySection({ go }: WallSettingsSectionProps) {
   const shown = picked ?? family?.people[0]?.id ?? null;
   return (
     <section className="koin-page" aria-label="What jobs pay">
-      <KoinHead title="What jobs pay" sub="in whole Koin" go={go} />
+      <KoinHead title="What jobs pay" sub={`in whole ${coin}`} go={go} />
       {family ? (
         <PayView family={family} picked={shown} saving={saving} message={message} actions={{
           onPick: setPicked,
-          onEarns: (girl, earns) => void send(girl, () => sendEarns(girl, earns), earns ? 'Earns Koin now.' : 'They have stopped earning Koin.'),
-          onPay: (task, koin) => void send(task.id, () => sendPay(task.id, koin), koin ? `${task.name} pays ${koin} Koin from the next tick.` : `${task.name} pays nothing now.`),
+          onEarns: (girl, earns) => void send(girl, () => sendEarns(girl, earns), earns ? `Earns ${coin} now.` : `They have stopped earning ${coin}.`),
+          onPay: (task, koin) => void send(task.id, () => sendPay(task.id, koin), koin ? `${task.name} pays ${koin} ${coin} from the next tick.` : `${task.name} pays nothing now.`),
         }} />
       ) : <KoinWaiting problem={problem} message={message} opening="Opening what jobs pay…" />}
     </section>

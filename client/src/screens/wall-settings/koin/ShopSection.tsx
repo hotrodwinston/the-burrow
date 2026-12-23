@@ -11,6 +11,7 @@
  */
 import { useRef, useState } from 'react';
 import type { WallSettingsSectionProps } from '../sections.ts';
+import { useCoinName } from '../../../coin-name.ts';
 import { SHOP_PICTURES, shopPictureKey } from '../../../../../shared/koin-shop.ts';
 import { KitPicture } from '../../../wall/kit/KitPicture.tsx';
 import { KIT, type KitLists } from '../../../wall/kit/kit.ts';
@@ -29,6 +30,7 @@ const pictureWords = (key: string) => SHOP_PICTURES.find((p) => p.key === key)?.
 const PICTURE_PX = 64;
 
 export function ShopView({ shop, draft, saving, message, actions, kit = KIT }: { shop: KoinItem[]; draft: ShopDraft | null; saving: boolean; message: string; actions: ShopActions; kit?: KitLists }) {
+  const coin = useCoinName();
   if (draft) {
     const price = priceCheck(draft.price), named = draft.name.trim().length > 0 && draft.name.trim().length <= 60, pictured = SHOP_PICTURES.some((p) => p.key === draft.picture);
     const set = (change: Partial<ShopDraft>) => actions.onDraft({ ...draft, ...change });
@@ -45,7 +47,7 @@ export function ShopView({ shop, draft, saving, message, actions, kit = KIT }: {
             </button>
           ))}
         </div>
-        <label className="tasks-field">Price in Koin
+        <label className="tasks-field">Price in {coin}
           <input type="number" inputMode="numeric" min={1} max={10000} step={1} value={draft.price} disabled={saving} onChange={(e) => { const raw = e.currentTarget.value; set({ price: raw }); }} />
         </label>
         {!price.ok && draft.price !== '' ? <p className="koin-why">{price.why}</p> : null}
@@ -61,7 +63,7 @@ export function ShopView({ shop, draft, saving, message, actions, kit = KIT }: {
       <section className="card koin-card" aria-label="The price list">
         {shop.length ? shop.map((item) => (
           <button type="button" key={item.id} className="btn btn-quiet koin-shoprow" onClick={() => actions.onOpen({ id: item.id, name: item.name, picture: item.picture, price: String(item.price) })}>
-            <span className="koin-shoprow-who"><span className="koin-picture-box" data-picture={shopPictureKey(item.picture)} aria-hidden="true"><KitPicture place="shop" name={shopPictureKey(item.picture)} on="card" size={PICTURE_PX} kit={kit} /></span><b>{item.name}</b></span><span className="koin-shoprow-end"><span className="koin-shoprow-price">{item.price} Koin</span><span className="koin-shoprow-go">Change</span></span>
+            <span className="koin-shoprow-who"><span className="koin-picture-box" data-picture={shopPictureKey(item.picture)} aria-hidden="true"><KitPicture place="shop" name={shopPictureKey(item.picture)} on="card" size={PICTURE_PX} kit={kit} /></span><b>{item.name}</b></span><span className="koin-shoprow-end"><span className="koin-shoprow-price">{item.price} {coin}</span><span className="koin-shoprow-go">Change</span></span>
           </button>
         )) : <p className="koin-empty">The shop is empty. Add the first thing the kids can ask for.</p>}
         <button type="button" className="btn koin-send" onClick={() => actions.onOpen({ id: null, name: '', picture: '', price: '' })}>Add a thing</button>
@@ -72,6 +74,7 @@ export function ShopView({ shop, draft, saving, message, actions, kit = KIT }: {
 }
 
 export function ShopSection({ go }: WallSettingsSectionProps) {
+  const coin = useCoinName();
   const { family, problem, reload } = useKoinFamily();
   const [draft, setDraft] = useState<ShopDraft | null>(null), [saving, setSaving] = useState(false), [message, setMessage] = useState('');
   const sending = useRef(false);
@@ -97,7 +100,7 @@ export function ShopSection({ go }: WallSettingsSectionProps) {
       const price = priceCheck(draft.price);
       if (!price.ok) return;
       const fields = { name: draft.name.trim(), picture: draft.picture, price: price.price };
-      void run(() => (draft.id ? sendItem(draft.id, fields) : sendNewItem(fields)), `${fields.name} is in the shop at ${fields.price} Koin. The wall shows it now.`,
+      void run(() => (draft.id ? sendItem(draft.id, fields) : sendNewItem(fields)), `${fields.name} is in the shop at ${fields.price} ${coin}. The wall shows it now.`,
         draft.id ? 'Tap Save again: it sets the same name, picture and price.' : 'Look at the price list first: if it is there, it was saved.', !draft.id);
     },
     onTakeOut: () => { if (draft?.id) void run(() => sendTakeOut(draft.id!), `${draft.name} is out of the shop.`, 'Tap it again: taking it out twice is the same.'); },

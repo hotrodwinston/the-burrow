@@ -8,7 +8,7 @@
  * A parent picks from the eleven; `any` is never offered. Whatever key an item
  * holds, the wall and the phone draw `shopPictureKey(key)`, so an item never
  * shows an empty box or a glyph because of its key. Both draw it through the
- * kit's KitPicture (client/src/wall/kit), from `shop/<key>`.
+ * kit's KitPicture (client/src/wall/kit, inline art in art.ts), from `shop/<key>`.
  */
 export const SHOP_PICTURES = [
   { key: 'dice', words: 'Game' },

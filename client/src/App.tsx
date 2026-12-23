@@ -5,12 +5,12 @@ import {
   api,
   type HouseBranding,
   type NavItem,
-  type Perch as PerchState,
   type Person,
   type SessionPayload,
   type KeeperLoginState,
 } from './api.ts';
 import { Icon } from './icons.tsx';
+import { setCoinName } from './coin-name.ts';
 import { identify, currentVisit, onRefusedCopy } from './kept.ts';
 import { install, push, popped, ownReturn, back, restamp, showingAlready } from './navigation.ts';
 import { regionRef, PageMark, EarlierCopyLine } from './page-region.tsx';
@@ -303,14 +303,13 @@ export function App() {
   const [nav, setNav] = useState<NavItem[]>([]);
   const [branding, setBranding] = useState<HouseBranding | undefined>(undefined);
   const [impersonating, setImpersonating] = useState<SessionPayload['impersonating']>(undefined);
-  const [perch, setPerch] = useState<PerchState | null>(null);
-  const [perchOpen, setPerchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [season, setSeason] = useState<SeasonPayload>(() => seasonFromDocument());
   const [seasonHeard, setSeasonHeard] = useState(false);
   const [sessionReader] = useState(() => makeSessionReader(() => api.session(), s => {
     identify(s.user ? { person: s.impersonating?.real.id ?? s.user.id, viewedAs: s.impersonating?.as.id ?? null, role: s.user.role } : null);
     setMe(s.user); setNav(s.nav ?? []); setImpersonating(s.impersonating); setBranding(s.branding);
+    setCoinName(s.branding?.coinName);
     if (s.user) { setSeason(s.season ?? BASE_SEASON); setSeasonHeard(true); }
   }));
   const [screenGen, setScreenGen] = useState(0);
@@ -392,35 +391,9 @@ export function App() {
     setPath('/');
   }, [me, path]);
 
-  useEffect(() => {
-    if (!me) {
-      setPerch(null);
-      setPerchOpen(false);
-      return;
-    }
-    let mounted = true;
-    setPerchOpen(false);
-    const refresh = () => {
-      api
-        .perch()
-        .then((next) => { if (mounted) setPerch(next); })
-        .catch(() => undefined);
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 120_000);
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-    };
-  }, [me?.id, path]);
-
   useEffect(() => onRefusedCopy(() => flushSync(() => setScreenGen((n) => n + 1))), []);
 
   useEffect(() => install({ go }), []);
-
-  function togglePerch() {
-    setPerchOpen((current) => !current);
-  }
 
   async function exitImpersonation() {
     await api.endImpersonation();
@@ -444,7 +417,7 @@ export function App() {
     });
   }
 
-  if (path === '/panel') return <Panel />;
+  if (path === '/panel' || path === '/panel/ipad') return <Panel />;
   if (path === '/panel/tasks') return <TasksWall />;
 
   if (me === undefined) {
@@ -533,13 +506,6 @@ export function App() {
               <SideGroup key={group.id} group={group} active={active} go={go} />
             ))}
           </nav>
-          <PerchBell
-            data={perch}
-            open={perchOpen}
-            onToggle={togglePerch}
-            onLetters={() => { setPerchOpen(false); go('/mail'); }}
-            className="perch-desk desk-only"
-          />
           <div className="side-foot">
             {keeperNav ? (
               <nav aria-label="For the Keepers">
@@ -556,17 +522,9 @@ export function App() {
           </div>
         </aside>
 
-        <div className="main perch-clearance" ref={regionRef}><Fragment key={screenKey}>{screen}</Fragment></div>
+        <div className="main" ref={regionRef}><Fragment key={screenKey}>{screen}</Fragment></div>
         <PageMark visit={currentVisit()} />
       </div>
-
-      <PerchBell
-        data={perch}
-        open={perchOpen}
-        onToggle={togglePerch}
-        onLetters={() => { setPerchOpen(false); go('/mail'); }}
-        className="perch-touch touch-only"
-      />
 
       <MobileNavigation
         nav={visibleNav}
@@ -783,51 +741,6 @@ export function MobileNavigation({
         </div>
       ) : null}
     </>
-  );
-}
-
-function PerchBell({
-  data,
-  open,
-  onToggle,
-  onLetters,
-  className,
-}: {
-  data: PerchState | null;
-  open: boolean;
-  onToggle: () => void;
-  onLetters: () => void;
-  className: string;
-}) {
-  const letters = data?.letters ?? 0;
-  const waiting = letters > 0;
-  return (
-    <div className={`perch-shell ${className} ${waiting ? 'perch-waiting' : 'perch-quiet'}`}>
-      <button
-        className="perch-trigger"
-        type="button"
-        aria-label={waiting ? 'Open The Perch; something waits' : 'Open The Perch; all is well'}
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        <span className="perch-branch" aria-hidden="true">
-          {waiting ? <Icon name="owl" className="i perch-owl" /> : null}
-        </span>
-      </button>
-      {open ? (
-        <div className="perch-popover">
-          {letters > 0 ? (
-            <button className="perch-line perch-letter-line" type="button" onClick={onLetters}>
-              {letters === 1
-                ? '1 letter waits in Mail'
-                : `${letters} letters wait in Mail`}
-            </button>
-          ) : (
-            <p className="perch-line">Nothing waits. All is well.</p>
-          )}
-        </div>
-      ) : null}
-    </div>
   );
 }
 

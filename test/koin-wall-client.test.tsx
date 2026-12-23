@@ -1,4 +1,4 @@
-// Burrow Koin on the kitchen wall, what the wall draws (run ISA wall-kit
+// Coin on the kitchen wall, what the wall draws (run ISA wall-kit
 // F9, release G3: ISC-79, ISC-80, ISC-87, ISC-88, ISC-121, ISC-136, ISC-137). Names,
 // tasks, items and reasons are made up.
 import { describe, expect, test } from 'bun:test';
@@ -30,6 +30,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 const PIC = (place: KitPlace, key: string, size: number) => {
   const picture = kitPicture(place, key, 'card');
   expect(picture, `${place}/${key} is in the kit`).not.toBeNull();
+  if (picture!.art !== null) return `<svg class="wall-kit-picture kit-art" data-kit="${picture!.id}" viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${picture!.label}" focusable="false">${picture!.art}</svg>`;
   return `<img class="wall-kit-picture" src="${picture!.src}" alt="${picture!.label}" width="${size}" height="${size}" draggable="false"/>`;
 };
 /** A kit with no pictures at all: every box stays empty, never a glyph. */
@@ -40,14 +41,14 @@ describe('her balance by her ring on the home board (ISC-79, ISC-137)', () => {
     expect(READY).toBe(true);
     const html = render(createElement(TasksCard, { board: board((i) => ({ balance: AMOUNTS[i]!, waiting: 0, newest: null })), onRing: noop, places: ['koin'] }));
     const badges = [...html.matchAll(/<span class="wall-koin" role="img" aria-label="([^"]+)">/g)].map((m) => m[1]);
-    expect(badges).toEqual(NAMES.map((name, i) => `${name} has ${AMOUNTS[i]} Burrow Koin`));
+    expect(badges).toEqual(NAMES.map((name, i) => `${name} has ${AMOUNTS[i]} Coin`));
     // Restated for the picture kit (joined 2026-11-22): each mark draws the kit's painted coin in its 38 px box.
     const mark = `<span class="wall-koin-mark" data-picture="koin" aria-hidden="true">${PIC('root', 'koin', 38)}</span><b>`;
     expect(html.split(mark).slice(1).map((s) => Number(/^(\d+)<\/b>/.exec(s)![1]))).toEqual(AMOUNTS);
     expect(EMOJI.test(html.replace(/glyph/g, ''))).toBe(false);
     // A kit without the coin leaves the mark's box empty: never a glyph.
     expect(render(createElement(KoinBadgeView, { koin: { balance: 7, waiting: 0, newest: null }, name: 'Cora', kit: BARE })))
-      .toBe('<span class="wall-koin" role="img" aria-label="Cora has 7 Burrow Koin"><span class="wall-koin-mark" data-picture="koin" aria-hidden="true"></span><b>7</b></span>');
+      .toBe('<span class="wall-koin" role="img" aria-label="Cora has 7 Coin"><span class="wall-koin-mark" data-picture="koin" aria-hidden="true"></span><b>7</b></span>');
   });
 
   test('with nobody switched on to earn, the Tasks card keeps the live card: no Koin place and no Koin layout', () => {
@@ -77,10 +78,10 @@ describe('when she earns: coins by motion and "+N" in words (ISC-80)', () => {
 
   test('arriving, the badge draws three falling coins and "+N Koin", and says it to a reader', () => {
     const html = render(createElement(KoinBadgeView, { koin: { balance: 128, waiting: 0, newest: { seq: 9, kind: 'earn', amount: 10 } }, name: 'Etta', arriving: { seq: 9, amount: 10 } }));
-    expect(html).toContain('aria-label="Etta has 128 Burrow Koin, 10 just earned"');
+    expect(html).toContain('aria-label="Etta has 128 Coin, 10 just earned"');
     // Restated for the arrival over her ring (the lead's calls, 15:41 and 18:36): each falling coin is the kit's small coin at the mockup's 46 px.
     expect(html.split(`<span class="wall-koin-drop" data-picture="koin-small">${PIC('root', 'koin-small', 46)}</span>`)).toHaveLength(4);
-    expect(html).toContain('<span class="wall-koin-plus">+10<small>Koin</small></span>');
+    expect(html).toContain('<span class="wall-koin-plus">+10<small>Coin</small></span>');
     expect(render(createElement(KoinBadgeView, { koin: { balance: 128, waiting: 0, newest: null }, name: 'Etta', arriving: { seq: 9, amount: 10 }, kit: BARE })).match(/class="wall-koin-drop" data-picture="koin-small"><\/span>/g)).toHaveLength(3);
     const css = readFileSync(join(import.meta.dir, '../client/src/wall/koin/koin-wall.css'), 'utf8');
     expect(css).toMatch(/\.wall-koin-drop \{[^}]*animation: wall-koin-drop/);
@@ -110,16 +111,16 @@ describe('a debt is said in words, whole (ISC-88, ISC-136)', () => {
   test('below zero the badge says "owes N" with no coin mark, never hidden or rounded', () => {
     const html = render(createElement(KoinBadgeView, { koin: { balance: -1234, waiting: 0, newest: null }, name: 'Faye' }));
     expect(html).toContain('data-owes="true"');
-    expect(html).toContain('aria-label="Faye owes 1234 Burrow Koin"');
+    expect(html).toContain('aria-label="Faye owes 1234 Coin"');
     expect(html).toContain('<span class="wall-koin-owes"><small>owes</small><b>1234</b></span>');
     expect(html).not.toContain('wall-koin-mark');
   });
 
   test('the purse says what the newest take-back did: who sent what back, what it had paid, what came back first, what she owes', () => {
     expect(noticeWords({ task_name: 'Kitchen zone', amount: 10, by: 'Daddy', sent_back: true, owes: 5, released: [] }))
-      .toBe('Daddy sent back Kitchen zone. It had paid 10. You owe 5. The next 5 Koin you earn pay it back first.');
+      .toBe('Daddy sent back Kitchen zone. It had paid 10. You owe 5. The next 5 Coin you earn pay it back first.');
     expect(noticeWords({ task_name: 'Kitchen zone', amount: 10, by: null, sent_back: false, owes: 4, released: ['A board game'] }))
-      .toBe('Kitchen zone was unticked. It had paid 10. So your newest ask came back first: A board game. You owe 4. The next 4 Koin you earn pay it back first.');
+      .toBe('Kitchen zone was unticked. It had paid 10. So your newest ask came back first: A board game. You owe 4. The next 4 Coin you earn pay it back first.');
     expect(noticeWords(null)).toBeNull();
   });
 });
@@ -157,8 +158,8 @@ describe('her own story behind her PIN (ISC-87)', () => {
     expect(EMOJI.test(html)).toBe(false);
     // Restated for the picture kit: her purse's coin, and beside each row the task's own picture or the coin.
     expect(html).toContain(`<span class="koin-purse-coin" data-picture="koin" aria-hidden="true">${PIC('root', 'koin', 120)}</span>`);
-    expect([...html.matchAll(/<span class="koin-row-pic" data-picture="([a-z/-]+)" aria-hidden="true"><img class="wall-kit-picture" src="([^"]+)"[^>]*width="52" height="52"/g)].map((m) => [m[1], m[2]]))
-      .toEqual([['koin', '/wall/kit/koin.svg'], ['task/broom', '/wall/kit/task/broom.svg'], ['task/piano', '/wall/kit/task/piano.svg'], ['koin', '/wall/kit/koin.svg']]);
+    expect([...html.matchAll(/<span class="koin-row-pic" data-picture="([a-z/-]+)" aria-hidden="true"><svg class="wall-kit-picture kit-art" data-kit="([^"]+)"[^>]*width="52" height="52"/g)].map((m) => [m[1], m[2]]))
+      .toEqual([['koin', 'root/koin'], ['task/broom', 'task/broom'], ['task/piano', 'task/piano'], ['koin', 'root/koin']]);
     // A kit with no pictures leaves every box there and empty, never a glyph.
     const bare = render(createElement(KoinStoryView, { story: STORY, today: '2026-11-22', page: 0, onNewer: noop, onOlder: noop, kit: BARE }));
     expect(bare.match(/data-picture="[a-z/-]+" aria-hidden="true"><\/span>/g)!.length).toBe(1 + STORY.rows.length);
@@ -188,10 +189,10 @@ describe('her own story behind her PIN (ISC-87)', () => {
     expect(storyWords(ROW(1, 'refund', 20, { item_name: 'Stay up late', reason: 'refused', by: 'Daddy' }))).toEqual({ what: 'Stay up late', detail: 'Daddy said not this time', word: 'came back', number: '+20' });
   });
 
-  test('her open list has two word buttons, My list and My Koin, the one showing pressed', () => {
+  test('her open list has two word buttons, My list and My Coin, the one showing pressed', () => {
     const html = render(createElement(KoinTabs, { tab: 'koin', onTab: noop }));
     expect(html).toContain('aria-pressed="false">My list</button>');
-    expect(html).toContain('aria-pressed="true">My Koin</button>');
+    expect(html).toContain('aria-pressed="true">My Coin</button>');
   });
 });
 
@@ -200,7 +201,7 @@ test('what a task pays stands beside it on her list at the wall: pays on an open
   const actions = { onMark: noop, onHear: noop };
   const open = render(createElement(TaskRow, { item, readAloud: false, actions, links: false }));
   // Restated for the picture kit: the coin beside what it pays is the kit's, in its 40 px box.
-  expect(open).toContain(`<span class="tasks-pays" aria-label="pays 5 Burrow Koin"><small>pays</small><span class="tasks-pays-mark" data-picture="koin" aria-hidden="true">${PIC('root', 'koin', 40)}</span><b>5</b></span>`);
+  expect(open).toContain(`<span class="tasks-pays" aria-label="pays 5 Coin"><small>pays</small><span class="tasks-pays-mark" data-picture="koin" aria-hidden="true">${PIC('root', 'koin', 40)}</span><b>5</b></span>`);
   const done = render(createElement(TaskRow, { item: { ...(item as object), done: true, state: 'done' } as never, readAloud: false, actions, links: false }));
   expect(done).toContain('<small>earned</small>');
   expect(render(createElement(TaskRow, { item: { ...(item as object), pays: null } as never, readAloud: false, actions, links: false }))).not.toContain('tasks-pays');

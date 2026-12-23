@@ -400,7 +400,7 @@ describe('the kit keeps the wall\'s rules', () => {
 
   test('the kit\'s files: one picture file, every mark drawn as a hidden line picture, and words the privacy guard allows', () => {
     const files = readdirSync(join(ROOT, KIT)).filter((name) => /\.(ts|tsx|css)$/.test(name));
-    expect(files.sort()).toEqual(['DayPicker.tsx', 'KitIcon.tsx', 'KitPicture.tsx', 'Keyboard.tsx', 'NumberPad.tsx', 'TimePicker.tsx', 'keys.ts', 'kit.ts', 'pickers.ts', 'wall-kit.css'].sort());
+    expect(files.sort()).toEqual(['DayPicker.tsx', 'KitArt.tsx', 'KitIcon.tsx', 'KitPicture.tsx', 'Keyboard.tsx', 'NumberPad.tsx', 'TimePicker.tsx', 'art.ts', 'keys.ts', 'kit-art.css', 'kit.ts', 'pickers.ts', 'wall-kit.css'].sort());
     for (const name of files) {
       const text = source(`${KIT}/${name}`);
       // KitPicture.tsx is the one place a painted kit picture is drawn (test/wall-memories.test.tsx names it);

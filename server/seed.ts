@@ -93,7 +93,7 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
   return {
     houseName: typeof raw.houseName === 'string' && raw.houseName.trim() ? raw.houseName.trim() : 'The Burrow',
     dailyTitle: typeof raw.dailyTitle === 'string' && raw.dailyTitle.trim() ? raw.dailyTitle.trim() : 'The Daily Burrow',
-    coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Burrow Koin',
+    coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Coin',
     members: (raw.members ?? []).map((m, idx) => {
       const pronoun = normalizePronoun(m.pronoun);
       return {

@@ -1,0 +1,90 @@
+/* ============================================================
+   THE KITCHEN WALL — the iPad 7th gen edition.
+
+   A 7th gen iPad's screen is 4:3 (2160 by 1620 px, 1080 by 810
+   points). Its stage is the same 1920 width and 1440 tall (size.ts,
+   WALL_IPAD_W and WALL_IPAD_H), so at 1080 by 810 it fills the
+   screen at 0.5625 with no bands. Only the vertical numbers change:
+   the header and the dock stay where they are, and every card gets
+   the extra 360 px. The boxes are home/places.ts's WALL_IPAD_* and
+   test/wall-ipad.test.ts holds the two to each other.
+
+   Every rule is scoped to the stage's data-wall-size="ipad", so the
+   1920 by 1080 board is drawn exactly as before. Tokens only;
+   nothing transitions a colour; no text is under 20 px; every
+   button is still 64 px or more.
+   ============================================================ */
+
+/* ---------- the stage ---------- */
+.app.panel.wall[data-wall-size="ipad"] { width: 1920px; height: 1440px; }
+
+/* ---------- the home board: the cards ---------- */
+.app.panel.wall[data-wall-size="ipad"] .wall-today { top: 152px; height: 560px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-music { top: 740px; height: 460px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks { top: 152px; height: 1048px; padding-left: 22px; padding-right: 22px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-photo { top: 152px; height: 448px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-verse { top: 688px; height: 512px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-dock { top: 1228px; }
+
+/* ---------- the home board: the places on the stage ---------- */
+.app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="pinned"] { top: 612px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="dinner"] { top: 620px; }
+/* The note stays pinned at the photo's upper left; the photo beside it is as tall as the card. */
+.app.panel.wall[data-wall-size="ipad"][data-places~="note"] .wall-photo { height: 448px; }
+
+/* ---------- Today: the taller card takes the rows the wide card leaves for the pager ---------- */
+/* The budget is home/today.ts's TODAY_BUDGET_IPAD (560 - 2 x 26 - 26); its rows keep their heights. */
+
+/* ---------- Tasks: bigger rings in the taller card, the rows spread down it ---------- */
+.app.panel.wall[data-wall-size="ipad"] .wall-girls { flex: 1; min-height: 0; align-content: space-evenly; gap: 44px 4px; margin-top: 12px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-ring { width: 160px; height: 160px; margin-bottom: 12px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-ring::before { inset: 15px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-ring i { font-size: 74px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-girl b { font-size: 34px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-girl-count { font-size: 27px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks-foot { margin-top: 16px; padding-top: 20px; font-size: 29px; }
+
+/* With her balance under her name (Koin on): the same bigger ring, the count on its ribbon. */
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks[data-koin="true"] { padding: 24px 22px 20px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks[data-koin="true"] .wall-girls { gap: 40px 0; margin-top: 12px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks[data-koin="true"] .wall-ring { width: 160px; height: 160px; margin-bottom: 0; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks[data-koin="true"] .wall-ring::before { inset: 15px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks[data-koin="true"] .wall-girl-count { height: 38px; margin-top: -26px; padding: 0 16px; font-size: 24px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks[data-koin="true"] .wall-girl b { margin-top: 8px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks[data-koin="true"] .wall-girl > .wall-place[data-place="koin"] { margin-top: 8px; }
+
+/* Seven to twelve lists: three rows of smaller rings, a little larger than the wide card's 96 px. */
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-girls { gap: 30px 4px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring { width: 112px; height: 112px; margin-bottom: 8px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring::before { inset: 12px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring i { font-size: 54px; }
+
+/* ---------- Music: the same sizes as the wide card (its title has the same room either way); the chips are a little taller ---------- */
+.app.panel.wall[data-wall-size="ipad"] .wall-chip { height: 56px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-music-line { font-size: 24px; }
+
+/* ---------- the overlays ---------- */
+/* Memories: the years, the photo's view and the label card run down to the dock's old foot. */
+.app.panel.wall[data-wall-size="ipad"] .wall-mem-years,
+.app.panel.wall[data-wall-size="ipad"] .wall-mem-view,
+.app.panel.wall[data-wall-size="ipad"] .wall-card.wall-mem-side { height: 1248px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-mem-empty { top: 600px; }
+
+/* The Daily Burrow: the paper fills the taller stage (top 16, bottom 16). */
+.app.panel.wall[data-wall-size="ipad"] .wall-front-paper { height: 1408px; }
+
+/* Timers: the list and the done card centre themselves; the start sheet does too now (878 tall, centred: (1440 - 878) / 2). */
+.app.panel.wall[data-wall-size="ipad"] .wall-ts-sheet { top: 281px; }
+
+/* The day's sheet fills the taller day body: its top stays 20 px above the body, its foot 8 px above the body's. */
+.app.panel.wall[data-wall-size="ipad"] .wall-month-sheet { max-height: 1252px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-month-sheet.is-paged { height: 1252px; }
+
+/* The note sheet keeps its 1296 by 792 drawing sheet (the ink's own size), centred on the taller wall. */
+.app.panel.wall[data-wall-size="ipad"] .wall-note-body { margin-top: auto; margin-bottom: auto; }
+
+/* THE HOUSE's map is as wide as the day body, so on the taller body it sits a little lower than the top: centred, not top-aligned. */
+.app.panel.wall[data-wall-size="ipad"] .wall-map-fit { align-items: center; }
+
+/* Pat's turning glow reaches past the 4:3 stage's corners (its diagonal is 2400 px). */
+.app.panel.wall[data-wall-size="ipad"] .wall-pat-spin { width: 2560px; height: 2560px; margin: -1280px 0 0 -1280px; }

@@ -8,6 +8,7 @@ import type { TasksKoinBoard } from '../../api.ts';
 import { taskPicture } from '../../../../shared/tasks-pictures.ts';
 import { houseTimeZone } from '../home/header.ts';
 import { KIT, type KitLists, type KitPlace } from '../kit/kit.ts';
+import { DEFAULT_COIN_NAME } from '../../coin-name.ts';
 
 /**
  * The kit picture a task draws: what its stored picture draws on every list (shared/tasks-pictures.ts
@@ -50,8 +51,8 @@ export function koinArrival(lastSeen: number | undefined, koin: TasksKoinBoard |
 }
 
 /** Her balance in words for a reader (ISC-88): a debt is said whole, never hidden or rounded. */
-export function koinSaid(name: string, balance: number): string {
-  return balance < 0 ? `${name} owes ${-balance} Burrow Koin` : `${name} has ${balance} Burrow Koin`;
+export function koinSaid(name: string, balance: number, coin: string = DEFAULT_COIN_NAME): string {
+  return balance < 0 ? `${name} owes ${-balance} ${coin}` : `${name} has ${balance} ${coin}`;
 }
 
 /** A whole number with its sign, as the story writes an amount: "+5", "−3" (a true minus), "0". */
@@ -76,14 +77,14 @@ export function storyWords(row: KoinStoryRow): { what: string; detail: string | 
 }
 
 /** What the purse says about her newest take-back (ISC-88, ISC-136), or null when it left her owing nothing and gave nothing back. */
-export function noticeWords(notice: KoinNotice | null): string | null {
+export function noticeWords(notice: KoinNotice | null, coin: string = DEFAULT_COIN_NAME): string | null {
   if (!notice) return null;
   const task = notice.task_name ?? 'a task';
   const what = notice.sent_back ? `${notice.by ?? 'A parent'} sent back ${task}. It had paid ${notice.amount}.` : `${task} was unticked. It had paid ${notice.amount}.`;
   const released = notice.released.length
     ? ` So your newest ${notice.released.length === 1 ? 'ask' : 'asks'} came back first: ${notice.released.join(', ')}.`
     : '';
-  const owes = notice.owes > 0 ? ` You owe ${notice.owes}. The next ${notice.owes} Koin you earn pay it back first.` : '';
+  const owes = notice.owes > 0 ? ` You owe ${notice.owes}. The next ${notice.owes} ${coin} you earn pay it back first.` : '';
   return `${what}${released}${owes}`;
 }
 
@@ -143,23 +144,23 @@ export function randomKoinKey(prefix: string, cryptoApi: Partial<Pick<Crypto, 'r
 }
 
 /** The line at the top of the shop after she taps Ask for it. */
-export function askWords(answer: Pick<AskAnswer, 'state' | 'more' | 'price'>, item: string, most = 3): string {
+export function askWords(answer: Pick<AskAnswer, 'state' | 'more' | 'price'>, item: string, most = 3, coin: string = DEFAULT_COIN_NAME): string {
   switch (answer.state) {
     case 'asked': case 'already': return `You asked for ${item}. Mom and Dad can see it on their phones now.`;
-    case 'cannot_afford': return `${item} needs ${answer.more ?? 0} more Koin. Keep ticking your list.`;
+    case 'cannot_afford': return `${item} needs ${answer.more ?? 0} more ${coin}. Keep ticking your list.`;
     case 'three_waiting': return `${most} things are waiting already. When Mom or Dad answers one, you can ask again.`;
     case 'not_in_shop': return `${item} is not in the shop any more.`;
-    case 'price_changed': return `The price of ${item} changed to ${answer.price ?? 0} Koin. Nothing was set aside. Look again, and ask if you still want it.`;
+    case 'price_changed': return `The price of ${item} changed to ${answer.price ?? 0} ${coin}. Nothing was set aside. Look again, and ask if you still want it.`;
     case 'name_changed': return `${item} was changed in the shop. Nothing was set aside. Look again, and ask if you still want it.`;
   }
 }
 
 /** A request's answer, as the wall says it (ISC-83): who said yes, who said not this time, or given back by a take-back. */
-export function answerWords(a: WallShop['answered'][number]): { title: string; line: string } {
+export function answerWords(a: WallShop['answered'][number], coin: string = DEFAULT_COIN_NAME): { title: string; line: string } {
   const who = a.by ?? 'A parent';
   if (a.outcome === 'yes') return { title: `${who} said yes!`, line: `The ${a.item_name} is yours.` };
-  if (a.outcome === 'no') return { title: `${who} said not this time`, line: `Your ${a.price} Koin came back to you.` };
-  return { title: `${a.item_name} came back`, line: `A task was taken back, so your ${a.price} Koin came back first.` };
+  if (a.outcome === 'no') return { title: `${who} said not this time`, line: `Your ${a.price} ${coin} came back to you.` };
+  return { title: `${a.item_name} came back`, line: `A task was taken back, so your ${a.price} ${coin} came back first.` };
 }
 
 /**

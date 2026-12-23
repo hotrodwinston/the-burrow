@@ -1,5 +1,6 @@
 import type { TaskItem, TasksToday } from '../api.ts';
 import { TASK_PART_LABEL, taskPays, taskWeekday, taskKey, taskSections } from '../tasks-client.ts';
+import { useCoinName } from '../coin-name.ts';
 import { tapPoint, type TapPoint } from '../tick.ts';
 import { KitPicture } from '../wall/kit/KitPicture.tsx';
 import { TaskPictureMark } from './TaskMarks.tsx';
@@ -39,14 +40,15 @@ function KeptBox({item,links}:{item:TaskItem&{href:string};links:boolean}) {
 /** Named apart from kept.ts's `kept()`: the reader sweep (ISC-26, rule S4) treats every `kept(…)` call as a seed. */
 const ticksItself=(item:TaskItem):item is TaskItem&{href:string}=>typeof item.href==='string';
 export function TaskRow({item,readAloud,actions,links=true}:{item:TaskItem;readAloud:boolean;actions:TaskListActions;links?:boolean}) {
+  const coin=useCoinName();
   return <div className={`tasks-entry${item.done?' is-done':''}`}>
     <div className="tasks-row">
       {ticksItself(item)?<KeptBox item={item} links={links}/>:<button className="btn btn-quiet tasks-check" aria-label={`${item.done?'Untick':'Tick'} ${item.name} · ${TASK_PART_LABEL[item.part]}`} aria-pressed={item.done} data-saving={savingMark(actions,item)} onClick={event=>actions.onMark(item,undefined,tapPoint(event))}><span className="tasks-box" data-tick={item.done?'':undefined} aria-hidden="true"/></button>}
       <TaskPicture item={item} enabled={readAloud&&!ticksItself(item)} onHear={actions.onHear}/>
-      <div className="tasks-text"><span className="tasks-name">{item.name}</span><span className="tasks-meta">{item.done?'Done · ':''}{TASK_PART_LABEL[item.part]}{item.your_turn?' · your turn':''}{links&&taskPays(item)!==null?` · ${item.done?'earned':'pays'} ${taskPays(item)} Koin`:''}</span></div>
+      <div className="tasks-text"><span className="tasks-name">{item.name}</span><span className="tasks-meta">{item.done?'Done · ':''}{TASK_PART_LABEL[item.part]}{item.your_turn?' · your turn':''}{links&&taskPays(item)!==null?` · ${item.done?'earned':'pays'} ${taskPays(item)} ${coin}`:''}</span></div>
       <TaskStreak item={item} drawn={!links}/>
       {/* At the wall (no links) what it pays stands beside the box, large, as the approved mockup draws it (beats-6). */}
-      {!links&&taskPays(item)!==null?<span className="tasks-pays" aria-label={`${item.done?'earned':'pays'} ${taskPays(item)} Burrow Koin`}><small>{item.done?'earned':'pays'}</small><span className="tasks-pays-mark" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={40}/></span><b>{taskPays(item)}</b></span>:null}
+      {!links&&taskPays(item)!==null?<span className="tasks-pays" aria-label={`${item.done?'earned':'pays'} ${taskPays(item)} ${coin}`}><small>{item.done?'earned':'pays'}</small><span className="tasks-pays-mark" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={40}/></span><b>{taskPays(item)}</b></span>:null}
     </div>
     {item.state==='sent_back'?<p className="tasks-note">{links?'↩ ':''}Have another look{item.note?`: ${item.note}`:'.'}</p>:null}
     <TaskSteps item={item} actions={actions}/>

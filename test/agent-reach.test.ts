@@ -68,7 +68,7 @@ const isPatAlone = (row: ReachRow): boolean => PAT_ALONE.includes(`${row.method}
  * the wall keeps the powers it has today (ISC-134). The shop's price list
  * (adding, changing and taking out a prize) and a parent's yes or no to a
  * request are closed the same way, under the same words (ISC-89, ISC-135;
- * Burrow Koin's shop and requests, joined 2026-11-22). Exactly these nine routes.
+ * Coin's shop and requests, joined 2026-11-22). Exactly these nine routes.
  */
 const KOIN_PHONE_ONLY = [
   'POST /api/m/tasks/koin/hand', 'PUT /api/m/tasks/koin/pay/:task_id', 'PUT /api/m/tasks/koin/people/:id', 'POST /api/m/tasks/people/:id/pin',
@@ -189,7 +189,7 @@ describe('the agent-reach audit', () => {
     expect(result.grantedKeeperScopes.length).toBe(MODULES.length);
     expect(result.missingKeeperScopes).toEqual([]);
 
-    // Pat's voice doors (PAT_ALONE) and Burrow Koin's phone-only routes
+    // Pat's voice doors (PAT_ALONE) and Coin's phone-only routes
     // (KOIN_PHONE_ONLY), each with its reason above, are the only additional closed routes.
     const closed = result.keeperBlocked.map((row) => `${row.method} ${row.path}`).sort();
     const expected = result.rows

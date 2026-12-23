@@ -1,9 +1,10 @@
 /**
  * A task's picture (run ISA wall-kit F8: ISC-70, ISC-71, ISC-72, ISC-120).
  *
- * A task stores one key of the wall's painted task set (`client/public/wall/kit/task/<key>.svg`,
- * named in `client/src/wall/kit/kit.ts`), never a glyph: the Pi that draws the kitchen wall has no
- * emoji font. `any` is the painted fallback, "a list with ticks and a star".
+ * A task stores one key of the wall's task picture set (`task/<key>`, named in
+ * `client/src/wall/kit/kit.ts` and drawn inline by art.ts in the Material style), never a glyph:
+ * the Pi that draws the kitchen wall has no emoji font. `any` is the fallback, "a list with ticks
+ * and a star".
  *
  * Before the painted set a task stored a glyph from the list below (`was`). Those rows are not
  * rewritten: what a stored value draws is decided here, on every read, by `taskPicture`:
@@ -21,7 +22,7 @@
 /** Every key of the painted task set, in the kit's order; `any` is the fallback. */
 export const TASK_PICTURE_KEYS = [
   'bed', 'teeth', 'kitchen', 'dishes', 'bathroom', 'laundry', 'book', 'piano', 'plants', 'toys', 'shoes', 'broom',
-  'dogs', 'dressed', 'hair', 'school', 'table', 'fold', 'bath', 'wipe', 'trash', 'any',
+  'dogs', 'cat', 'dressed', 'hair', 'school', 'table', 'fold', 'bath', 'wipe', 'trash', 'any',
 ] as const;
 export type TaskPictureKey = (typeof TASK_PICTURE_KEYS)[number];
 export const TASK_PICTURE_FALLBACK: TaskPictureKey = 'any';
@@ -30,7 +31,8 @@ type TaskPictureWords = { key: Exclude<TaskPictureKey, 'any'>; words: RegExp; wa
 
 /** The keyword pick, in the order it is tried. `was`: the glyph this key stood for before the painted set. */
 export const TASK_PICTURES: readonly TaskPictureWords[] = [
-  { key: 'dogs', words: /\b(dogs?|pupp(y|ies)|pets?|cats?|kitten)\b/i },
+  { key: 'cat', words: /\bcats?\b|kittens?|\blitter\b/i },
+  { key: 'dogs', words: /\b(dogs?|pupp(y|ies)|pets?)\b/i },
   { key: 'teeth', words: /teeth|tooth|floss/i, was: '🪥' },
   { key: 'hair', words: /\bhair\b|\bcomb\b/i },
   { key: 'bathroom', words: /bathroom|toilet|restroom|potty/i, was: '🚽' },

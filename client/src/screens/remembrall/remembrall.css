@@ -13,10 +13,10 @@
    - Every control is at least 44 px (--tap-target).
    ============================================================ */
 
-/* the phone bar and the owl's row, which the study screen keeps clear of */
-.ak-decks-screen, .ak-study, .ak-stub { --ak-bar-h: 0px; --ak-perch-h: 0px; }
+/* the phone bar, which the study screen keeps clear of */
+.ak-decks-screen, .ak-study, .ak-stub { --ak-bar-h: 0px; }
 @media (max-width: 1099px) {
-  .ak-decks-screen, .ak-study, .ak-stub { --ak-bar-h: calc(71px + env(safe-area-inset-bottom)); --ak-perch-h: 44px; }
+  .ak-decks-screen, .ak-study, .ak-stub { --ak-bar-h: calc(71px + env(safe-area-inset-bottom)); }
 }
 
 /* -- the deck list (Anki's deck browser) -- */
@@ -92,7 +92,7 @@
 .card .ak-link:disabled { color: var(--ink-2); }
 
 /* -- the study screen (Anki's reviewer) -- */
-.ak-study { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; min-height: calc(100dvh - var(--ak-perch-h) - var(--ak-bar-h) - 44px); }
+.ak-study { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; min-height: calc(100dvh - var(--ak-bar-h) - 44px); }
 .ak-study-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-3); padding-top: var(--sp-2); }
 .ak-study-deck { margin: 0; min-width: 0; color: var(--on-bg); font: 400 15px/1.3 var(--display); letter-spacing: .14em; text-transform: uppercase; overflow-wrap: anywhere; }
 /* the three counts, each with its word; the current card's queue is underlined (Anki underlines it) */

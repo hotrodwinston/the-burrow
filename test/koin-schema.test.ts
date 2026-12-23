@@ -1,4 +1,4 @@
-// Burrow Koin's own tables refuse what the plan check reproduced, and the rest of
+// Coin's own tables refuse what the plan check reproduced, and the rest of
 // the ledger's rules, in the database itself (run ISA wall-kit
 // F9: ISC-78, ISC-86, ISC-88, ISC-89, ISC-148). Every row below is written by
 // hand SQL, past every route, so what refuses it is the table and nothing else,
@@ -66,7 +66,7 @@ describe('the three holes the plan check reproduced are closed by the table (ISC
     // round -0.5, which cannot exist); one below 1 that skips the order guard meets its own.
     refused(db, earn({ round: 0.5 }), 'an earn follows the take-back before it');
     refused(db, earn({ round: -0.5 }), 'koin_round_whole');
-    refused(db, give('Nora', '5' as never as number, { amount: '5 Koin' }), 'koin_amount_whole');
+    refused(db, give('Nora', '5' as never as number, { amount: '5 Coin' }), 'koin_amount_whole');
     expect(() => db.query("INSERT INTO tasks_koin_items(id,name,picture,price,archived_at,created_at,updated_at) VALUES ('i1','A made-up toy','toy',7.25,NULL,?,?)").run(AT, AT)).toThrow('koin_item_price_whole');
     expect(() => db.query('INSERT INTO tasks_koin_people(user_id,earns,set_by,set_at) VALUES (?,0.5,?,?)').run(userId('Nora'), userId('Sam'), AT)).toThrow('koin_earns_whole');
     insert(db, earn());

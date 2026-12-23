@@ -27,6 +27,8 @@ import { eventsFor, folded, taskParts, type Part, type Task } from './model.ts';
 import { occurrenceKoin, partsKoin } from './koin-pay.ts';
 
 export type KoinVia = 'wall' | 'phone' | 'agent';
+import { readBranding } from '../../seed.ts';
+
 export type KoinKind = 'earn' | 'take_back' | 'give' | 'take' | 'hold' | 'refund' | 'spend';
 export const KOIN_KINDS: readonly KoinKind[] = ['earn', 'take_back', 'give', 'take', 'hold', 'refund', 'spend'];
 
@@ -46,9 +48,9 @@ export function koinVia(ctx: Pick<Ctx, 'actor' | 'req'>): KoinVia {
  * other step is asked for.
  */
 export function phoneParent(ctx: Pick<Ctx, 'actor' | 'req' | 'db'>): string {
-  if (ctx.actor.kind !== 'user') throw forbidden('Burrow Koin is set by a parent signed in on a phone');
+  if (ctx.actor.kind !== 'user') throw forbidden(`${readBranding().coinName} is set by a parent signed in on a phone`);
   if (ctx.actor.via) throw forbidden('stop viewing as someone else first');
-  if (koinVia(ctx) !== 'phone') throw forbidden('Burrow Koin is set by a parent signed in on a phone');
+  if (koinVia(ctx) !== 'phone') throw forbidden(`${readBranding().coinName} is set by a parent signed in on a phone`);
   const live = getUser(ctx.db, ctx.actor.user.id);
   if (!live || live.disabled_at || live.role !== 'admin') throw forbidden('that one is for grown-ups');
   return live.id;
@@ -80,7 +82,7 @@ export function paidNet(db: DB, task: string, user: string, day: string, part: P
 /** Settle one tick, step or send-back: see the file's head. Must run inside the tick's transaction. */
 export function settleKoin(db: DB, s: Settle): void {
   // The earn and its tick commit or roll back together, so settling outside a transaction is a bug.
-  if (!db.inTransaction) throw new Error('Burrow Koin is settled only inside the tick\'s own transaction');
+  if (!db.inTransaction) throw new Error(`${readBranding().coinName} is settled only inside the tick\'s own transaction`);
   const events = eventsFor(db, s.task, s.user, s.day, s.part);
   const done = folded(s.task, events).done;
   // Only the tick that makes it done earns: a tick of something already done writes nothing, even

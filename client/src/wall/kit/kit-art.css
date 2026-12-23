@@ -1,0 +1,18 @@
+/* The Material-style picture kit: colour classes read the design tokens (design/tokens.css), so
+   every theme recolours the icons. Used by KitPicture, TaskMarks and the gallery. */
+.kit-art { display: block; overflow: visible; }
+.kit-art .t-indigo { fill: var(--accent-ink); }
+.kit-art .t-sky { fill: var(--accent); }
+.kit-art .t-teal { fill: var(--accent-2); }
+.kit-art .t-amber { fill: var(--candle); }
+.kit-art .t-green { fill: var(--on-ok); }
+.kit-art .t-white { fill: var(--surface); }
+.kit-art .t-ink { fill: var(--ink); }
+.kit-art .t-slate { fill: var(--gold-ink); }
+.kit-art .t-mist { fill: var(--gold); }
+.kit-art .t-peach { fill: color-mix(in srgb, var(--candle) 35%, var(--surface)); }
+.kit-art .l-white { fill: none; stroke: var(--surface); stroke-linecap: round; stroke-linejoin: round; }
+.kit-art .l-amber { fill: none; stroke: var(--candle); stroke-linecap: round; stroke-linejoin: round; }
+.kit-art .l-ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.kit-art .l-indigo { fill: none; stroke: var(--accent-ink); stroke-linecap: round; stroke-linejoin: round; }
+.kit-art .l-teal { fill: none; stroke: var(--accent-2); stroke-linecap: round; stroke-linejoin: round; }

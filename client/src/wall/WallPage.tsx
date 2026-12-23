@@ -5,6 +5,7 @@ import { wallSlides } from '../screens/PensieveWall.tsx';
 import { WallMemories } from './memories/Memories.tsx';
 import { BASE_SEASON, isSeasonTheme, type SeasonPayload } from '../../../shared/christmas.ts';
 import { createAnswerOrder } from '../answer-order.ts';
+import { setCoinName } from '../coin-name.ts';
 
 function seasonFromDocument(): SeasonPayload {
   if (typeof document === 'undefined') return BASE_SEASON;
@@ -27,7 +28,9 @@ import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
+import { WALL_IPAD_H, WALL_IPAD_W, wallSizeFor, WallSizeShown, type WallSize } from './size.ts';
 import './wall.css';
+import './wall-ipad.css';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
 type WallBaseView = Exclude<WallView, 'memories'>;
@@ -52,8 +55,9 @@ function writeReloadedFor(attempt: string): void {
   try { window.sessionStorage.setItem(RELOADED_FOR, JSON.stringify(note)); } catch { /* storage refused: the reload still goes */ }
 }
 
-/** The stage's scale: the 1920 by 1080 board fitted to the window from its centre, as the mockup's #stage is. */
-function stageScale(): number {
+/** The stage's scale: the 1920 by 1080 board (or the iPad edition's 1920 by 1440 one) fitted to the window from its centre, as the mockup's #stage is. */
+function stageScale(ipad: boolean): number {
+  if (ipad) return Math.min(window.innerWidth / WALL_IPAD_W, window.innerHeight / WALL_IPAD_H) || 1;
   return Math.min(window.innerWidth / WALL_W, window.innerHeight / WALL_H) || 1;
 }
 
@@ -179,6 +183,8 @@ function WallStage() {
   const [houseAnswer, setHouseAnswer] = useState<WallViewHostProps['houseAnswer']>(null);
   const [moments] = useState(createAnswerOrder);
   const [scale, setScale] = useState(1);
+  // The stage this window gets: the iPad edition's 1920 by 1440 one on a 4:3 screen (or /panel/ipad, ?size=ipad), else the wide one.
+  const [size, setSize] = useState<WallSize>(() => wallSizeFor(window.innerWidth, window.innerHeight, window.location.pathname, window.location.search));
   const lastTouch = useRef(Date.now());
   // What the stage shows as last set, written by setView and by the viewer's
   // open and close themselves, so a check made before React's next render (the
@@ -195,6 +201,7 @@ function WallStage() {
     apply: (next, asked) => {
       setBoard({ panel: next, asked });
       setSeason(next.season ?? BASE_SEASON);
+      setCoinName(next.branding?.coinName);
     },
     now: Date.now,
     onHeard: setHeardAt,
@@ -258,7 +265,11 @@ function WallStage() {
 
   useWallDocument();
   useLayoutEffect(() => {
-    const fit = () => setScale(stageScale());
+    const fit = () => {
+      const next = wallSizeFor(window.innerWidth, window.innerHeight, window.location.pathname, window.location.search);
+      setSize(next);
+      setScale(stageScale(next === 'ipad'));
+    };
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
@@ -329,9 +340,11 @@ function WallStage() {
   return (
       <WallHoldContext.Provider value={hold}>
       <WallFacesProvider people={panel?.blocks.pensieve?.people}>
+      <WallSizeShown.Provider value={size}>
       <div
         className="app panel wall"
         data-wall="stage"
+        data-wall-size={size === 'ipad' ? 'ipad' : undefined}
         data-wall-view={view}
         data-wall-memories={memories ? 'open' : undefined}
         data-wall-pat={pat.phase}
@@ -375,6 +388,7 @@ function WallStage() {
         <PatLayer />
         <TimersLayer home={view === 'home'} />
       </div>
+      </WallSizeShown.Provider>
       </WallFacesProvider>
       </WallHoldContext.Provider>
   );

@@ -24,7 +24,7 @@ import { READY as COUNTDOWN } from '../countdowns/CountdownLine.tsx';
 import { READY as KOIN } from '../koin/KoinBadge.tsx';
 import { READY as PEOPLE } from '../people/EventPeople.tsx';
 import { facesChosen } from '../people/faces.tsx';
-import { TODAY_BUDGET, TODAY_ROW_PX, type TodayRowKind } from './today.ts';
+import { TODAY_BUDGET, TODAY_BUDGET_IPAD, TODAY_ROW_PX, type TodayRowKind } from './today.ts';
 import { createContext } from 'react';
 import type { CalendarCountdown, GroceryDinner, MapWeather, WallPerson } from '../../api.ts';
 import { comingCountdowns } from '../countdowns/countdowns.ts';
@@ -134,8 +134,27 @@ export const WALL_CARDS = {
   dock: { left: 44, top: 868, width: 1832, height: 172 },
 } as const satisfies Record<string, WallBox>;
 
+/**
+ * The iPad 7th gen edition's board: a 4:3 stage of the same 1920 width and
+ * 1440 height (size.ts). The header and the dock stay where they are and
+ * every other card takes the extra 360 px of height; wall-ipad.css draws
+ * these boxes and test/wall-ipad.test.ts holds the two to each other.
+ */
+export const WALL_IPAD_CARDS = {
+  header: { left: 44, top: 26, width: 1832, height: 104 },
+  today: { left: 44, top: 152, width: 700, height: 560 },
+  music: { left: 44, top: 740, width: 700, height: 460 },
+  tasks: { left: 772, top: 152, width: 540, height: 1048 },
+  photo: { left: 1340, top: 152, width: 536, height: 448, rotate: 1.1 },
+  verse: { left: 1340, top: 688, width: 536, height: 512 },
+  dock: { left: 44, top: 1228, width: 1832, height: 172 },
+} as const satisfies Record<string, WallBox>;
+
 /** The photo card while the note is pinned beside it (the mockup's narrow, taller tilt). */
 export const PHOTO_BESIDE_NOTE: WallBox = { left: 1584, top: 156, width: 292, height: 296, rotate: 1.6 };
+
+/** The iPad edition's narrow photo beside the pinned note: as tall as the wide photo card there. */
+export const PHOTO_BESIDE_NOTE_IPAD: WallBox = { left: 1584, top: 156, width: 292, height: 448, rotate: 1.6 };
 
 /**
  * The pinned quick actions: the household's first few scenes, scripts and
@@ -145,8 +164,17 @@ export const PHOTO_BESIDE_NOTE: WallBox = { left: 1584, top: 156, width: 292, he
  */
 export const PINNED_ACTIONS: WallBox = { left: 1340, top: 460, width: 536, height: 64 };
 
+/** The pinned quick actions on the iPad edition: between the photo and This week, as on the wide board. */
+export const PINNED_ACTIONS_IPAD: WallBox = { left: 1340, top: 612, width: 536, height: 64 };
+
+/** The dinner line on the iPad edition, inside Today's foot: the card's bottom 712 less its 26 px padding and the place's 66. */
+export const DINNER_IPAD: WallBox = { left: 76, top: 620, width: 636, height: 66 };
+
 /** The Today card's room for rows with the dinner at its foot (TODAY_BUDGET less the dinner place). */
 export const TODAY_BUDGET_WITH_DINNER = TODAY_BUDGET - WALL_PLACES.dinner.height;
+
+/** The iPad edition's Today card with the dinner at its foot: TODAY_BUDGET_IPAD less the dinner place. */
+export const TODAY_BUDGET_WITH_DINNER_IPAD = TODAY_BUDGET_IPAD - WALL_PLACES.dinner.height;
 
 /**
  * A Today row's height with faces on it: the faces' box and 15 px above and

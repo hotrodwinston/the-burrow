@@ -232,7 +232,7 @@ describe('earlier copy line (ISC-36)', () => {
 describe('App wiring (§1.8)', () => {
   test('the region, the mark, the line and the remount key are where the contract puts them', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
-    expect(app).toContain('<div className="main perch-clearance" ref={regionRef}><Fragment key={screenKey}>{screen}</Fragment></div>\n        <PageMark visit={currentVisit()} />');
+    expect(app).toContain('<div className="main" ref={regionRef}><Fragment key={screenKey}>{screen}</Fragment></div>\n        <PageMark visit={currentVisit()} />');
     expect(app.indexOf('<EarlierCopyLine />')).toBeGreaterThan(app.indexOf('<MobileNavigation'));
     expect(app).toContain("const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;");
     expect(app).toContain('useEffect(() => onRefusedCopy(() => flushSync(() => setScreenGen((n) => n + 1))), []);');
@@ -241,7 +241,7 @@ describe('App wiring (§1.8)', () => {
     // useState by order): the base's eleven exactly, then the shell's screenGen, then the merge's signOutFailed.
     const inApp = app.slice(app.indexOf('export function App()'));
     const order = [...inApp.matchAll(/const \[(\w+)(?:, \w+)?\] = useState[<(]/g)].map((m) => m[1]);
-    expect(order).toEqual(['path', 'me', 'nav', 'branding', 'impersonating', 'perch', 'perchOpen', 'moreOpen',
+    expect(order).toEqual(['path', 'me', 'nav', 'branding', 'impersonating', 'moreOpen',
       'season', 'seasonHeard', 'sessionReader', 'screenGen', 'signOutFailed']);
     expect([...inApp.matchAll(/useState[<(]/g)].length).toBe(order.length);
     // The session apply names the person before setMe. Sign-out (merge, ISA S9): a successful one in an open document

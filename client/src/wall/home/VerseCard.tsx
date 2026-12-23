@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useContext, useRef } from 'react';
 import type { DevotionsPanelBlock } from '../../api.ts';
-import { useFitText, VERSE_SIZES } from './fit.ts';
+import { useFitText, VERSE_SIZES, VERSE_SIZES_IPAD } from './fit.ts';
+import { WallSizeShown } from '../size.ts';
 
 /** The read tick, drawn: the Pi's P052 face has no check-mark glyph. */
 const TICK = <svg className="wall-tick" data-tick="" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
@@ -29,7 +30,8 @@ export function VerseCard({
   bread: DevotionsPanelBlock | null | undefined;
 }) {
   const text = useRef<HTMLParagraphElement>(null);
-  useFitText(text, VERSE_SIZES, verse?.text ?? '', breadLayoutKey(bread));
+  const ipad = useContext(WallSizeShown) === 'ipad';
+  useFitText(text, ipad ? VERSE_SIZES_IPAD : VERSE_SIZES, verse?.text ?? '', breadLayoutKey(bread));
   return (
     <section className="wall-card wall-verse" data-wall-card="verse" data-bread={bread ? 'true' : 'false'} aria-label="This week">
       <h2 className="wall-label">This week {verse?.reference ? <em>{verse.reference}</em> : null}</h2>

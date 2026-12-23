@@ -1,4 +1,4 @@
-// The restore drill compares every Burrow Koin row's content (run ISA
+// The restore drill compares every Coin row's content (run ISA
 // wall-kit F9: ISC-86, ISC-151). The drill is an independent
 // reader of both databases, not the Tasks module's own export or restore, so a
 // restore that changed a row's content is named by it.

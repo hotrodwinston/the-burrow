@@ -1,4 +1,4 @@
-// Burrow Koin on the kitchen wall, the server's half (run ISA wall-kit
+// Coin on the kitchen wall, the server's half (run ISA wall-kit
 // F9, release G3: ISC-79, ISC-87, ISC-88, ISC-136, ISC-137, ISC-152). Every task, item
 // and reason here is made up.
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -129,10 +129,10 @@ describe('her own Koin story behind her PIN (ISC-87)', () => {
     const h = koinHouse();
     h.switchOn('Nora');
     expect((await give(h, 'Nora', 20, 'Starting balance')).status).toBe(200);
-    // Last week (Sunday 2026-10-18, before Monday 2026-10-19): ask for a 10 Koin treat.
+    // Last week (Sunday 2026-10-18, before Monday 2026-10-19): ask for a 10 Coin treat.
     h.at('2026-10-18T16:00:00Z');
     const lastWeekHold = ask(h, 'Nora', 10, 'Last week prize');
-    // This week (Saturday 2026-10-24): Sam refuses last week's hold; Nora also asks for a 4 Koin treat today.
+    // This week (Saturday 2026-10-24): Sam refuses last week's hold; Nora also asks for a 4 Coin treat today.
     h.at('2026-10-24T16:00:00Z');
     h.db.query("INSERT INTO tasks_koin(user_id,kind,amount,decides,reason,by_person,actor,via,at) VALUES (?,'refund',10,?,'refused',?,?,'phone',?)")
       .run(userId('Nora'), lastWeekHold, userId('Sam'), `user:${userId('Sam')}`, new Date().toISOString());

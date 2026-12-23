@@ -161,7 +161,7 @@ function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undef
   if (!widget) return {};
   if (widget.mode === 'study') return studyLine(widget);
   if (widget.mode === 'anki') return { pending: {
-    key: 'verses', icon: 'orb', title: 'Your verses in Anki',
+    key: 'verses', icon: 'book', title: 'Your verses in Anki',
     meta: widget.due === null ? ('state' in widget.status && widget.status.state === 'switching' ? 'Moving to Anki' : 'Anki is not connected') : `${widget.due} waiting in Anki`,
     href: '/memory', slot: 'any', cta: 'Open Memory',
   } };
@@ -177,7 +177,7 @@ function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undef
     return {
       pending: {
         key: 'verses',
-        icon: 'orb',
+        icon: 'book',
         title: 'Your verses',
         meta: decks.length > 0 ? `${waiting} waiting · ${joinWords(decks)}` : `${waiting} waiting`,
         href: choose ? '/memory' : '/review',
@@ -191,7 +191,7 @@ function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undef
   return {
     done: {
       key: 'verses',
-      icon: 'orb',
+      icon: 'book',
       title: 'Your verses',
       meta: `${widget.studied_today.reviews} reviewed`,
       href: '/memory',
@@ -210,7 +210,7 @@ function studyLine(widget: StudyWidget): Line {
   if (widget.decks === 0) return {};
   const line: HomeItem = {
     key: 'verses',
-    icon: 'orb',
+    icon: 'book',
     title: 'Memory',
     meta: `${widget.waiting} waiting`,
     href: widget.href,

@@ -147,7 +147,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
       );
       expect(timerLanRefused.status).toBe(404);
 
-      // 3. Burrow Koin request write behind kid PIN 1111 (Maya)
+      // 3. Coin request write behind kid PIN 1111 (Maya)
       const openRes = await app.fetch(
         new Request('http://burrow.local/api/panel/m/tasks/open', {
           method: 'POST',

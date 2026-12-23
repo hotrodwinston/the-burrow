@@ -902,7 +902,7 @@ describe('impersonation client', () => {
     expect(quiet).toMatch(/color:\s*var\(--[^)]+\)/);
   });
 
-  test('the touch banner reserves the fixed Perch footprint and can wrap at phone width', () => {
+  test('the touch banner can wrap at phone width and leaves no room for a removed control', () => {
     const css = clientSource('app.css');
     expect(css.length, 'responsive CSS source corpus is non-empty').toBeGreaterThan(0);
     const banner = sourceBetween(
@@ -911,33 +911,8 @@ describe('impersonation client', () => {
       '/* Chrome-free screens only',
       'responsive banner CSS',
     );
-    const perch = sourceBetween(css, '.perch-touch {', '}', 'touch Perch CSS');
     expect(banner.length, 'responsive banner corpus is non-empty').toBeGreaterThan(0);
-    expect(perch.length, 'touch Perch corpus is non-empty').toBeGreaterThan(0);
-
-    const perchWidth = Number(perch.match(/width:\s*(\d+)px/)?.[1]);
-    const perchInset = Number(perch.match(/right:\s*(\d+)px/)?.[1]);
-    const separationGap = 10;
-    expect([perchWidth, perchInset, separationGap].every(Number.isFinite), 'reservation inputs are non-empty').toBe(true);
-    expect(perchWidth).toBe(70);
-    expect(perchInset).toBe(16);
-
-    const responsive = banner.match(
-      /@media\s*\(max-width:\s*1099px\)\s*\{([\s\S]*?)\}/,
-    )?.[1] ?? '';
-    expect(responsive.length, 'touch reservation is non-empty').toBeGreaterThan(0);
-    const reservation = responsive.match(
-      /padding-right:\s*calc\(\s*(\d+)px\s*\+\s*(\d+)px\s*\+\s*(\d+)px\s*\)/,
-    );
-    expect(reservation, 'touch reservation names Perch width, inset, and gap').not.toBeNull();
-    const parts = reservation?.slice(1).map(Number) ?? [];
-    expect(parts.length, 'reservation parts are non-empty').toBe(3);
-    expect(parts[0]).toBeGreaterThanOrEqual(perchWidth);
-    expect(parts[1]).toBeGreaterThanOrEqual(perchInset);
-    expect(parts[2]).toBeGreaterThanOrEqual(separationGap);
-    expect(parts.reduce((sum, part) => sum + part, 0)).toBeGreaterThanOrEqual(
-      perchWidth + perchInset + separationGap,
-    );
     expect(banner).toMatch(/flex-wrap:\s*wrap/);
+    expect(banner).not.toMatch(/padding-right/);
   });
 });

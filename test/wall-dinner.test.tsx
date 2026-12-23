@@ -26,10 +26,11 @@ import { DINNER_HUB, DISH_LETTERS, dayName, dayTile, typedDish, type DinnerPage 
 import { WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
 import { DISH_MAX } from '../server/modules/grocery/dinner.ts';
 import { KIT } from '../client/src/wall/kit/kit.ts';
+import { KIT_ART } from '../client/src/wall/kit/art.ts';
 
 /** The kit's dinner mark as KitPicture draws it, and a kit that holds no dinner mark. */
-const MARK = (src: string, size: number) =>
-  `<img class="wall-kit-picture" src="${src}" alt="Dinner: a plate between a fork and a knife" width="${size}" height="${size}" draggable="false"/>`;
+const MARK = (place: string, key: string, size: number) =>
+  `<svg class="wall-kit-picture kit-art" data-kit="${place}/${key}" viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="Dinner: a plate between a fork and a knife" focusable="false">${KIT_ART[`${place}/${key}`]}</svg>`;
 const NO_MARK = { ...KIT, mark: KIT.mark.filter(({ key }) => key !== 'dinner') };
 /** React's static render hoists a preload of a root-level image ahead of it; the line itself follows. */
 const unhoisted = (markup: string) => markup.replace(/^(?:<link rel="preload" as="image" href="[^"]*"\/>)+/, '');
@@ -50,7 +51,7 @@ const MADE_UP_NOTE = {
   updated_at: '2026-11-22T22:00:00.000Z',
   rev: 3,
 };
-/** Made-up task boards for Burrow Koin on the wall (lane G): none, nobody switched on to earn, and four kids earning, one owing. */
+/** Made-up task boards for Coin on the wall (lane G): none, nobody switched on to earn, and four kids earning, one owing. */
 const KOIN_GIRLS = ['Cora', 'Dell', 'Etta', 'Faye', 'Gwen', 'Hope'];
 const koinBoard = (koin: (index: number) => TasksBoard['lists'][number]['koin']): TasksBoard => ({
   day: DAY, current_part: 'afternoon',
@@ -90,7 +91,7 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
   test('shows: the Today card\'s foot carries the kit\'s dinner mark, DINNER in words and tonight\'s dish', () => {
     const line = unhoisted(html(createElement(DinnerLine, { dinner: DINNERS, day: DAY })));
     expect(line).toBe(
-      `<p class="wall-dinner" data-dinner="${DAY}"><span class="wall-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 50)}</span>`
+      `<p class="wall-dinner" data-dinner="${DAY}"><span class="wall-dinner-mark" aria-hidden="true">${MARK('mark', 'dinner', 50)}</span>`
       + '<span class="wall-dinner-word">Dinner</span><b class="wall-dinner-dish">Chicken tacos</b></p>',
     );
     // A kit without the dinner mark keeps the box and leaves it empty: never a glyph.
@@ -108,13 +109,13 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
   test('shows: any day draws its own line, on a card or on the ground, for the Week page and the front page', () => {
     const card = unhoisted(html(createElement(DayDinner, { dinner: DINNERS, day: TOMORROW, on: 'card' })));
     expect(card).toBe(
-      `<span class="wall-day-dinner" data-on="card" data-dinner="${TOMORROW}"><span class="wall-day-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 28)}</span>`
+      `<span class="wall-day-dinner" data-on="card" data-dinner="${TOMORROW}"><span class="wall-day-dinner-mark" aria-hidden="true">${MARK('mark', 'dinner', 28)}</span>`
       + '<span class="wall-day-dinner-word">Dinner</span><span class="wall-day-dinner-dish">Potato soup</span></span>',
     );
     const ground = html(createElement(DayDinner, { dinner: DINNERS, day: DAY, on: 'ground' }));
     expect(ground).toContain('data-on="ground"');
-    // The jewel ground has its own file.
-    expect(ground).toContain(MARK('/wall/kit/mark/dinner.ground.svg', 28));
+    // One drawing serves both grounds.
+    expect(ground).toContain(MARK('mark', 'dinner', 28));
     expect(html(createElement(DayDinner, { dinner: DINNERS, day: TOMORROW, on: 'card', kit: NO_MARK }))).toContain('<span class="wall-day-dinner-mark" aria-hidden="true"></span>');
     // The front page lays the dish out as its own headline from the same rule.
     expect(dinnerOn(DINNERS, DAY)).toBe('Chicken tacos');
@@ -178,7 +179,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
               // the wall's key set, `adds` on the block and every other event one the wall added (`added_by`);
               // its place is THE DAY's bar, never the Today card, so the Today card is the live card's.
               for (const wall of [false, true]) {
-              // Burrow Koin on the wall is joined too: no Tasks block, a board where nobody is switched on to earn,
+              // Coin on the wall is joined too: no Tasks block, a board where nobody is switched on to earn,
               // and one where every girl earns, one of them owing; its places are the Tasks card's, under each
               // girl's name, never the Today card's, so the Today card is the live card's.
               for (const tasks of KOIN_BOARDS) {

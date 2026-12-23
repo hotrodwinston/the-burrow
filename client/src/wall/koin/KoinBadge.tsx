@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import type { TasksKoinBoard } from '../../api.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import { KIT, type KitLists } from '../kit/kit.ts';
+import { useCoinName } from '../../coin-name.ts';
 import { koinArrival, koinSaid } from './koin-wall.ts';
 import './koin-wall.css';
 
@@ -34,17 +35,18 @@ const MARK_PX = 38, DROP_PX = 46;
 /** The badge as drawn: pure, so a test renders every state. `arriving` is the earn arriving now, if any; `kit` is a test's own lists. */
 export function KoinBadgeView({ koin, name, arriving = null, kit = KIT }: KoinBadgeProps & { arriving?: { seq: number; amount: number } | null; kit?: KitLists }) {
   if (!koin) return null;
+  const coin = useCoinName();
   const owes = koin.balance < 0;
   const drop = <span className="wall-koin-drop" data-picture="koin-small"><KitPicture place="root" name="koin-small" on="card" size={DROP_PX} kit={kit} /></span>;
   return (
-    <span className="wall-koin" data-owes={owes ? 'true' : undefined} role="img" aria-label={`${koinSaid(name, koin.balance)}${arriving ? `, ${arriving.amount} just earned` : ''}`}>
+    <span className="wall-koin" data-owes={owes ? 'true' : undefined} role="img" aria-label={`${koinSaid(name, koin.balance, coin)}${arriving ? `, ${arriving.amount} just earned` : ''}`}>
       {owes
         ? <span className="wall-koin-owes"><small>owes</small><b>{-koin.balance}</b></span>
         : <><span className="wall-koin-mark" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={MARK_PX} kit={kit} /></span><b>{koin.balance}</b></>}
       {arriving ? (
         <span className="wall-koin-arrive" key={arriving.seq} aria-hidden="true">
           {drop}{drop}{drop}
-          <span className="wall-koin-plus">+{arriving.amount}<small>Koin</small></span>
+          <span className="wall-koin-plus">+{arriving.amount}<small>{coin}</small></span>
         </span>
       ) : null}
     </span>

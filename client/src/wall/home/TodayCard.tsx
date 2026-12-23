@@ -1,8 +1,9 @@
 import { useContext, useLayoutEffect, useRef } from 'react';
 import type { CalendarDayView, IntegrationHealth } from '../../api.ts';
 import { WallHealthChip } from './health.tsx';
-import { todayCard, TODAY_BUDGET, TODAY_ROW_PX } from './today.ts';
-import { TODAY_BUDGET_WITH_DINNER, TODAY_ROW_PX_WITH_PEOPLE, WallPlacesShown, type WallPlaceId } from './places.ts';
+import { todayCard, TODAY_BUDGET, TODAY_BUDGET_IPAD, TODAY_ROW_PX } from './today.ts';
+import { TODAY_BUDGET_WITH_DINNER, TODAY_BUDGET_WITH_DINNER_IPAD, TODAY_ROW_PX_WITH_PEOPLE, WallPlacesShown, type WallPlaceId } from './places.ts';
+import { WallSizeShown } from '../size.ts';
 import { EventPeople } from '../people/EventPeople.tsx';
 import { workOf } from '../people/match.ts';
 
@@ -72,8 +73,13 @@ export function TodayCard({ calendar, now, places: named, health }: {
   const places = named ?? shown;
   const people = places.includes('people');
   const dinnerOn = places.includes('dinner');
+  const ipad = useContext(WallSizeShown) === 'ipad';
+  // The iPad edition's card is taller (560 against 400): its rows keep their heights and more of them fit.
+  const budget = ipad
+    ? (dinnerOn ? TODAY_BUDGET_WITH_DINNER_IPAD : TODAY_BUDGET_IPAD)
+    : (dinnerOn ? TODAY_BUDGET_WITH_DINNER : TODAY_BUDGET);
   const card = calendar
-    ? todayCard(calendar, now, dinnerOn ? TODAY_BUDGET_WITH_DINNER : TODAY_BUDGET, people ? TODAY_ROW_PX_WITH_PEOPLE : TODAY_ROW_PX)
+    ? todayCard(calendar, now, budget, people ? TODAY_ROW_PX_WITH_PEOPLE : TODAY_ROW_PX)
     : null;
   useTitleFit(ref, card ? card.rows.map((row) => `${row.id}:${row.kind}:${row.flag ?? ''}:${row.title}`).join('|') : '');
   return (

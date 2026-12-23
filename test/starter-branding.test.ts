@@ -24,7 +24,7 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
     expect(readBranding()).toEqual({
       houseName: 'The Burrow',
       dailyTitle: 'The Daily Burrow',
-      coinName: 'Burrow Koin',
+      coinName: 'Coin',
     });
 
     const tmp = mkdtempSync(join(tmpdir(), 'burrow-branding-test-'));

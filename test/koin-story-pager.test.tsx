@@ -1,4 +1,4 @@
-// My Koin's pager at the wall, mounted and driven (run ISA wall-kit F9, ISC-88; pre-read #6).
+// My Coin's pager at the wall, mounted and driven (run ISA wall-kit F9, ISC-88; pre-read #6).
 // Two fast Older taps must not reuse the shown page's last row, and an answer for a page she has left must not be
 // drawn over the page she is on. Names and rows are made up.
 import { describe, expect, test } from 'bun:test';
@@ -43,7 +43,7 @@ async function mount() {
   return { asked, answer, fail, press, label, rows, problem, done };
 }
 
-describe('My Koin\'s pager: one page per Older, and only the page she is on is drawn (#6)', () => {
+describe('My Coin\'s pager: one page per Older, and only the page she is on is drawn (#6)', () => {
   test('two fast Older taps ask for the next page once, and the next Older waits for that page', async () => {
     const page = await mount();
     try {

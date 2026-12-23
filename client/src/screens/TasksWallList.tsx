@@ -28,6 +28,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import type { TaskItem, TaskPart, TasksKoinBoard, TasksToday } from '../api.ts';
 import { TASK_PART_LABEL, taskKey, taskPays, wallListPages, type TaskPerson, type WallListPage } from '../tasks-client.ts';
 import { tapPoint, type TapPoint } from '../tick.ts';
+import { useCoinName } from '../coin-name.ts';
 import { fitPageWords, useFitRows, type FitSelectors } from '../wall/views/fit-rows.ts';
 import { KitPicture } from '../wall/kit/KitPicture.tsx';
 import { TaskPersonMark, TaskPictureMark } from './TaskMarks.tsx';
@@ -150,6 +151,7 @@ function Hooray({ name }: { name: string }) {
  * to the balance); `celebrate` draws the all-done day (the gold ring and the crown), held while a tick's coins still fly.
  */
 function HerCard({ person, today, koin, canGet, onShop, shown, purse, celebrate }: Pick<TasksWallListProps, 'person' | 'today' | 'koin' | 'canGet' | 'onShop'> & { shown: number | null; purse: RefObject<HTMLSpanElement | null>; celebrate: boolean }) {
+  const coin = useCoinName();
   const total = today.items.length, done = today.items.filter((item) => item.done).length, all = allDone(today);
   const door = shopDoorWords(canGet);
   // The ring: a circle of radius 141 (300 px across, an 18 px stroke), its fill as long as the share done.
@@ -171,13 +173,13 @@ function HerCard({ person, today, koin, canGet, onShop, shown, purse, celebrate 
       <p className="twl-count" role="status">{all ? 'All done!' : <>{done} of {total} <small>done</small></>}</p>
       {koin ? <>
         <div className="twl-rule" />
-        <p className="label twl-label">My Burrow Koin <em>only mine</em></p>
-        <div className="twl-purse" role="img" aria-label={koin.balance < 0 ? `${person.name} owes ${-koin.balance} Burrow Koin` : `${person.name} has ${koin.balance} Burrow Koin to spend`}>
+        <p className="label twl-label">My {coin} <em>only mine</em></p>
+        <div className="twl-purse" role="img" aria-label={koin.balance < 0 ? `${person.name} owes ${-koin.balance} ${coin}` : `${person.name} has ${koin.balance} ${coin} to spend`}>
           <span className="twl-purse-coin" data-picture="koin" ref={purse}><KitPicture place="root" name="koin" on="card" size={118} /></span>
           {koin.balance < 0
             ? <span className="twl-owes"><small>owes</small><b>{-koin.balance}</b></span>
             : <b className="twl-balance" data-counting={shown !== null && shown !== koin.balance ? '' : undefined}>{shown ?? koin.balance}</b>}
-          <span className="twl-purse-word"><b>Koin</b>{koin.balance < 0 ? 'to earn back' : 'to spend'}</span>
+          <span className="twl-purse-word"><b>{coin}</b>{koin.balance < 0 ? 'to earn back' : 'to spend'}</span>
         </div>
         <p className="twl-earned">earned today <b>{earned}</b></p>
         {onShop ? (
@@ -218,10 +220,11 @@ function RowPicture({ item, size, readAloud, onHear }: { item: TaskItem; size: n
 
 /** What a task pays her, or earned: the coin and the number, with the word. */
 function Pays({ item, size }: { item: TaskItem; size: number }) {
+  const coin = useCoinName();
   const pays = taskPays(item);
   if (pays === null) return null;
   return (
-    <span className="twl-pays" aria-label={`${item.done ? 'earned' : 'pays'} ${pays} Burrow Koin`}>
+    <span className="twl-pays" aria-label={`${item.done ? 'earned' : 'pays'} ${pays} ${coin}`}>
       <small>{item.done ? 'earned' : 'pays'}</small>
       <span className="twl-pays-coin" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={size} /></span>
       <b>{pays}</b>
@@ -245,6 +248,7 @@ function Steps({ item, saving, onMark }: { item: TaskItem; saving: TasksWallList
 }
 
 function Row({ item, saving, onMark, onHear, readAloud, just }: { item: TaskItem; saving: TasksWallListProps['saving']; onMark: TasksWallListProps['onMark']; onHear: TasksWallListProps['onHear']; readAloud: boolean; just: boolean }) {
+  const coin = useCoinName();
   const words = rowWords(item), pays = taskPays(item);
   return (
     <div className={`twl-row${item.done ? ' is-done' : ''}`} data-task={taskKey(item)} data-sent-back={item.state === 'sent_back' ? '' : undefined}>
@@ -256,12 +260,13 @@ function Row({ item, saving, onMark, onHear, readAloud, just }: { item: TaskItem
       </div>
       <Pays item={item} size={40} />
       <TickBox item={item} saving={saving(item)} onMark={onMark} size="row" />
-      {just && pays !== null ? <span className="twl-earnword" aria-hidden="true">+{pays}<small>Koin</small></span> : null}
+      {just && pays !== null ? <span className="twl-earnword" aria-hidden="true">+{pays}<small>{coin}</small></span> : null}
     </div>
   );
 }
 
 function Tile({ item, saving, onMark, onHear, readAloud, picture, just }: { item: TaskItem; saving: TasksWallListProps['saving']; onMark: TasksWallListProps['onMark']; onHear: TasksWallListProps['onHear']; readAloud: boolean; picture: number; just: boolean }) {
+  const coin = useCoinName();
   const pays = taskPays(item);
   return (
     <div className={`twl-tile${item.done ? ' is-done' : ''}`} data-task={taskKey(item)} data-picture-size={picture}>
@@ -271,7 +276,7 @@ function Tile({ item, saving, onMark, onHear, readAloud, picture, just }: { item
       <Steps item={item} saving={saving} onMark={onMark} />
       <span className="twl-tile-foot">
         {pays !== null ? (
-          <span className="twl-coins" aria-label={`${item.done ? 'earned' : 'pays'} ${pays} Burrow Koin`}>
+          <span className="twl-coins" aria-label={`${item.done ? 'earned' : 'pays'} ${pays} ${coin}`}>
             {Array.from({ length: Math.min(pays, 5) }, (_, i) => <span key={i} className="twl-coin" aria-hidden="true"><KitPicture place="root" name="koin-small" on="card" size={44} /></span>)}
             <b>{pays}</b>
           </span>
@@ -279,7 +284,7 @@ function Tile({ item, saving, onMark, onHear, readAloud, picture, just }: { item
         <TickBox item={item} saving={saving(item)} onMark={onMark} size="tile" />
       </span>
       {item.state === 'sent_back' ? <span className="twl-sub">{rowWords(item)}</span> : null}
-      {just && pays !== null ? <span className="twl-earnword" aria-hidden="true">+{pays}<small>Koin</small></span> : null}
+      {just && pays !== null ? <span className="twl-earnword" aria-hidden="true">+{pays}<small>{coin}</small></span> : null}
     </div>
   );
 }

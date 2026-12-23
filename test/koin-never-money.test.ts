@@ -1,4 +1,4 @@
-// Burrow Koin never touches a wallet, a key, a token or money (run ISA
+// Coin never touches a wallet, a key, a token or money (run ISA
 // wall-kit F9: ISC-90, and the lane's outcome): no Koin file
 // reaches the network, names a chain or a payment service, or imports anything
 // but the Burrow's own code.

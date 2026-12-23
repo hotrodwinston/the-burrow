@@ -1,4 +1,4 @@
-// Burrow Koin's parents' phone pages, mounted and driven (fix round before the beats release,
+// Coin's parents' phone pages, mounted and driven (fix round before the beats release,
 // digest #4, #5, #54; run ISA wall-kit F9). The pages run in a tiny DOM against
 // a `fetch` stub that answers, holds or fails each request the test names. Every name, task and
 // reason here is made up.
@@ -98,7 +98,7 @@ describe('a re-read that fails after the page has loaded stops the page (digest 
       expect(page.button('Pay more for Water the made-up fern')).toBeNull();
       expect(page.text()).toContain('The house is busy.');
       expect(page.text()).toContain('Go back and open it again');
-      expect(page.text()).toContain('Water the made-up fern pays 3 Koin from the next tick.');
+      expect(page.text()).toContain('Water the made-up fern pays 3 Coin from the next tick.');
     } finally {
       await page.done();
     }

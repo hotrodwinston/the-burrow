@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
@@ -408,37 +408,5 @@ describe('the Perch letter half and schema', () => {
     const counted = countOf(db);
     expect(NOT_IN_THE_EXPORT.music_recents).toBeTruthy();
     expect(counted).not.toHaveProperty('music_recents');
-  });
-});
-
-describe('the Perch client contract', () => {
-  test('the shell pins placement, disclosure behavior, copy, and polling cadence', () => {
-    const app = readFileSync(join(import.meta.dir, '../client/src/App.tsx'), 'utf8');
-    const api = readFileSync(join(import.meta.dir, '../client/src/api.ts'), 'utf8');
-    const css = readFileSync(join(import.meta.dir, '../client/src/app.css'), 'utf8');
-    expect(app.length).toBeGreaterThan(0);
-    expect(api.length).toBeGreaterThan(0);
-    expect(css.length).toBeGreaterThan(0);
-
-    expect(app.match(/<PerchBell/g)).toHaveLength(2);
-    expect(app).toContain('className="perch-desk desk-only"');
-    expect(app).toContain('className="perch-touch touch-only"');
-    expect(app.indexOf("if (path === '/panel')")).toBeLessThan(app.indexOf('<PerchBell'));
-    expect(app.indexOf("if (path === '/review')")).toBeLessThan(app.indexOf('<PerchBell'));
-    expect(app).toContain('window.setInterval(refresh, 120_000)');
-    expect(app.match(/window\.setInterval/g)).toHaveLength(1);
-    expect(app).toContain("go('/mail')");
-    expect(app).toContain('const waiting = letters > 0;');
-    expect(app).toContain('1 letter waits in Mail');
-    expect(app).toContain('${letters} letters wait in Mail');
-    expect(app).toContain('Nothing waits. All is well.');
-
-    expect(api).toContain("call<Perch>('/api/perch')");
-    expect(api).toContain("call<{ ok: true }>('/api/perch/seen'");
-    expect(css).toMatch(/\.perch-touch\s*\{[^}]*position:\s*absolute/s);
-    expect(css).toMatch(/\.perch-popover\s*\{[^}]*background-color:\s*var\(--surface\)/s);
-    const addedSelectors = [...css.matchAll(/(^|\n)(\.perch-[^{\s,]+)/g)].map((m) => m[2]);
-    expect(addedSelectors.length).toBeGreaterThan(0);
-    expect(addedSelectors.every((selector) => selector!.startsWith('.perch-'))).toBe(true);
   });
 });

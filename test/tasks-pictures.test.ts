@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { TaskItem, TasksBoard, TasksToday } from '../client/src/api.ts';
 import { KIT } from '../client/src/wall/kit/kit.ts';
+import { KIT_ART } from '../client/src/wall/kit/art.ts';
 import { TaskPictureMark } from '../client/src/screens/TaskMarks.tsx';
 import { TasksBoardView } from '../client/src/screens/TasksBoard.tsx';
 import { TasksWallList, WALL_TILE_PICTURE, WALL_ROW_PICTURE } from '../client/src/screens/TasksWallList.tsx';
@@ -50,16 +51,17 @@ describe('the painted set and what a stored picture draws (ISC-70, ISC-120)', ()
     expect(taskPicture('dog', 'Feed the dogs')).toBe('any');
     expect(taskPicture('<b>', 'Make your bed')).toBe('any');
     const html = renderToStaticMarkup(createElement(TaskPictureMark, { picture: '🦄', name: 'Feed the dogs', size: 112 }));
-    expect(html).toBe('<span class="tasks-kit-picture" data-task-picture="any" aria-hidden="true"><img class="tasks-kit-img" src="/wall/kit/task/any.svg" alt="Any other task: a list with ticks and a star" width="112" height="112" draggable="false" fetchPriority="low"/></span>');
+    expect(html).toBe(`<span class="tasks-kit-picture" data-task-picture="any" aria-hidden="true"><svg class="tasks-kit-img kit-art" data-kit="task/any" viewBox="0 0 24 24" width="112" height="112" role="img" aria-label="Any other task: a list with ticks and a star" focusable="false">${KIT_ART['task/any']}</svg></span>`);
     expect(textOf(html)).not.toMatch(NOT_ON_THE_PI);
     expect(html).not.toContain('🦄');
   });
 
-  test('every key draws a kit file on the card and on the ground, and the markup holds no glyph', () => {
+  test('every key draws its inline picture on the card and on the ground, and the markup holds no glyph', () => {
     for (const key of TASK_PICTURE_KEYS) {
       for (const on of ['card', 'ground'] as const) {
         const html = renderToStaticMarkup(createElement(TaskPictureMark, { picture: key, name: '', size: 40, on }));
-        expect(html).toContain(`src="/wall/kit/task/${key}${on === 'ground' ? '.ground' : ''}.svg"`);
+        expect(html).toContain(`<svg class="tasks-kit-img kit-art" data-kit="task/${key}" viewBox="0 0 24 24" width="40" height="40"`);
+        expect(html).toContain(KIT_ART[`task/${key}`]!);
         expect(html).not.toMatch(NOT_ON_THE_PI);
       }
     }
@@ -69,7 +71,7 @@ describe('the painted set and what a stored picture draws (ISC-70, ISC-120)', ()
 describe('the keyword pick (ISC-71, ISC-72)', () => {
   test('generic house words find a fitting picture; a name with none of them gets the fallback', () => {
     const fits: [string, string][] = [
-      ['Make your bed', 'bed'], ['Brush your teeth', 'teeth'], ['Brush hair', 'hair'], ['Feed the dogs', 'dogs'], ['Bath time', 'bath'],
+      ['Make your bed', 'bed'], ['Brush your teeth', 'teeth'], ['Brush hair', 'hair'], ['Feed the dogs', 'dogs'], ['Feed the cat', 'cat'], ['Clean the cat litter', 'cat'], ['Bath time', 'bath'],
       ['Clean the bathroom', 'bathroom'], ['Get dressed', 'dressed'], ['Fold your clothes', 'fold'], ['Laundry to the hamper', 'laundry'],
       ['Practice piano', 'piano'], ['Schoolwork', 'school'], ['Read a chapter', 'book'], ['Set the table', 'table'], ['Unload the dishes', 'dishes'],
       ['Kitchen counters', 'kitchen'], ['Wipe the windows', 'wipe'], ['Take out the trash', 'trash'], ['Water the plants', 'plants'],
@@ -109,7 +111,7 @@ describe('the keyword pick (ISC-71, ISC-72)', () => {
     }));
     const html = draw('', 'Feed the dogs');
     expect(html.match(/class="btn btn-quiet tasks-picture-pick"/g)).toHaveLength(TASK_PICTURE_KEYS.length);
-    expect(html.match(/<img class="tasks-kit-img" src="\/wall\/kit\/task\/[a-z-]+\.svg"/g)).toHaveLength(TASK_PICTURE_KEYS.length);
+    expect(html.match(/<svg class="tasks-kit-img kit-art" data-kit="task\/[a-z-]+"/g)).toHaveLength(TASK_PICTURE_KEYS.length);
     expect(html).toMatch(/aria-label="Feed the dogs" aria-pressed="true"/);
     expect(html).toContain('picked from the name');
     expect(html).not.toContain('Custom task picture');
@@ -154,7 +156,7 @@ describe('her open list at the wall (ISC-73, ISC-74, ISC-70)', () => {
 
   test('ISC-70, ISC-120: every row draws its painted picture beside its words, the unknown one the fallback, and no glyph', () => {
     const html = list(today(older));
-    const keys = [...html.matchAll(/data-task-picture="([a-z-]+)"[^>]*><img class="tasks-kit-img" src="\/wall\/kit\/task\/([a-z-]+)\.svg"[^>]*width="(\d+)"/g)].map((m) => [m[1], m[2], Number(m[3])]);
+    const keys = [...html.matchAll(/data-task-picture="([a-z-]+)"[^>]*><svg class="tasks-kit-img kit-art" data-kit="task\/([a-z-]+)"[^>]*width="(\d+)"/g)].map((m) => [m[1], m[2], Number(m[3])]);
     expect(keys).toEqual([['dogs', 'dogs', WALL_ROW_PICTURE], ['piano', 'piano', WALL_ROW_PICTURE], ['any', 'any', WALL_ROW_PICTURE], ['book', 'book', WALL_ROW_PICTURE]]);
     expect(textOf(html)).not.toMatch(NOT_ON_THE_PI);
     expect(html).toContain('Have another look: once more');
@@ -164,7 +166,7 @@ describe('her open list at the wall (ISC-73, ISC-74, ISC-70)', () => {
   test('ISC-74: on the youngest girls\' lists (read to her) every picture is 96 px or more: 250 on one row of tiles, 128 on two', () => {
     expect(WALL_TILE_PICTURE.one).toBeGreaterThanOrEqual(96);
     expect(WALL_TILE_PICTURE.two).toBeGreaterThanOrEqual(96);
-    const sizes = (html: string) => [...html.matchAll(/<img class="tasks-kit-img"[^>]*width="(\d+)"/g)].map((m) => Number(m[1]));
+    const sizes = (html: string) => [...html.matchAll(/<svg class="tasks-kit-img kit-art"[^>]*width="(\d+)"/g)].map((m) => Number(m[1]));
     const three = [item('y1', 'Shoes away', 'shoes', 'afternoon', true), item('y2', 'Tidy toys', 'toys', 'afternoon'), item('y3', 'Feed the dogs', 'dogs', 'afternoon')];
     const one = list(today(three, true));
     expect(one).toContain('data-young="true"');

@@ -24,10 +24,10 @@ afterEach(cleanupTasks);
 
 // Rewritten openly under Alex's decision of 2026-11-22 (run ISA wall-kit, Decisions Q8
 // and Q19; ISC-150). The 2026-10-24 rule was "no points on any kid screen" and no cross-girl totals.
-// Now Burrow Koin is a girl's own balance, which may be shown, and what a task pays, on her own list.
+// Now Coin is a girl's own balance, which may be shown, and what a task pays, on her own list.
 // Still refused: ranking, a leaderboard, sorting the girls by amount, a family total, and the private
 // `worth` column by its own name.
-test('Burrow Koin under Alex\'s 2026-11-22 decision: a balance per girl is allowed; no payload ranks, sorts or totals the girls',async()=>{
+test('Coin under Alex\'s 2026-11-22 decision: a balance per girl is allowed; no payload ranks, sorts or totals the girls',async()=>{
   const {app,call}=house();
   // Balances out of order in both directions, so a payload sorted by amount, most first or least
   // first, differs from family order (the Koin review's note that rising amounts let an ascending sort pass).
@@ -84,7 +84,7 @@ test('kid-screen successor: real populated personal, rest and PIN screens have n
   expect(personal.indexOf('Up next')).toBeLessThan(personal.indexOf('Still to do'));
   expect(personal).toContain('Untick Make your bed');expect(personal).toContain('is-done');expect(personal).toContain('aria-pressed="true"');
   expect(rest).not.toContain('tasks-streak');expect(rest).not.toMatch(/\d+ days/);expect(rest).toContain('habit, streak alive');
-  // Restated for Burrow Koin's release G4 (2026-11-22): the PIN is the foundation's number pad, its twelve keys
+  // Restated for Coin's release G4 (2026-11-22): the PIN is the foundation's number pad, its twelve keys
   // (1 to 9, Clear, 0, Back) plus the one way back to the board, where it was twelve quiet keys and that button.
   expect(pin.match(/class="wall-kit-pad-key[ "]/g)?.length).toBe(12);expect(pin.match(/class="btn btn-quiet"/g)?.length).toBe(1);expect(pin).toContain('aria-modal="true"');
 });

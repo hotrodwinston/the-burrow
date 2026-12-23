@@ -161,7 +161,7 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     'POST /api/m/tasks/koin/requests/:seq/no → 403',
   ];
 
-  test('a Keeper-bound token reaches every admin route except Burrow Koin\'s nine phone-only routes', async () => {
+  test('a Keeper-bound token reaches every admin route except Coin\'s nine phone-only routes', async () => {
     const app = freshApp();
     const routes = adminRoutes();
     expect(routes.length).toBeGreaterThanOrEqual(20);

@@ -24,8 +24,8 @@ const MEMBER_NAV: NavItem[] = navigation(MODULES, { admin: false, family: true }
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 describe('ISC-18 the desk sidebar, grouped', () => {
-  test('Memories has its own basin icon and hangs in Together', () => {
-    expect(navIcon('/memories')).toBe('basin');
+  test('Memories has its own photo icon and hangs in Together', () => {
+    expect(navIcon('/memories')).toBe('photo');
     expect(NAV_GROUPS.find((group) => group.id === 'together')!.hrefs).toEqual(['/mail', '/memories', '/family']);
     const door: NavItem = { label: 'Memories', glyph: '', href: '/memories', order: 0 };
     const together = groupNavigation([...ADMIN_NAV.filter(({ href }) => href !== '/memories'), door]).groups.find((group) => group.title === 'Together')!;

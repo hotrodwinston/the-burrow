@@ -95,7 +95,7 @@ function stop(visit: Visit): void {
   for (const undo of visit.undo.splice(0)) undo();
 }
 
-/** App: <div className="main perch-clearance" ref={regionRef}>. The hold and the entry live on this node. */
+/** App: <div className="main" ref={regionRef}>. The hold and the entry live on this node. */
 export function regionRef(node: HTMLElement | null): void {
   if (node === region) return;
   if (region) {

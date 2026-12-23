@@ -53,6 +53,8 @@ export const TODAY_NOTICE_PX = 34;
 export const TODAY_NOTICES_PAD_PX = 8;
 /** The card's height less its padding and its label: 400 - 2 x 26 - 26. */
 export const TODAY_BUDGET = 322;
+/** The iPad edition's taller card, the same sum: 560 - 2 x 26 - 26. */
+export const TODAY_BUDGET_IPAD = 482;
 
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, hour: 'numeric', minute: '2-digit' });
 

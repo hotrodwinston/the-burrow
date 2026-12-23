@@ -19,13 +19,6 @@ const PATHS = {
       <path d="M12 6v13.5" />
     </>
   ),
-  orb: (
-    <>
-      <circle cx="12" cy="11" r="7" />
-      <path d="M8.6 9.6a3.8 3.8 0 0 1 2.9-2.5" />
-      <path d="M8 20.5h8" />
-    </>
-  ),
   candle: (
     <>
       <path d="M8.5 21h7" />
@@ -145,6 +138,17 @@ const PATHS = {
       <path d="M6 13h8l2 8H4z" />
     </>
   ),
+  /** Tasks: a list with a tick on every line. */
+  list: (
+    <>
+      <path d="M4 6.5l1.6 1.6L8.5 5" />
+      <path d="M11.5 6.5h8.5" />
+      <path d="M4 12l1.6 1.6L8.5 10.5" />
+      <path d="M11.5 12h8.5" />
+      <path d="M4 17.5l1.6 1.6L8.5 16" />
+      <path d="M11.5 17.5h8.5" />
+    </>
+  ),
   chev: <path d="M9 6l6 6-6 6" />,
   chevLeft: <path d="M15 6l-6 6 6 6" />,
   /** Gringotts: a columned bank vault. */
@@ -155,13 +159,12 @@ const PATHS = {
       <path d="M3 20h18" />
     </>
   ),
-  /** Memories: a stone basin on two feet, memory rising out of it. */
-  basin: (
+  /** Memories: a framed photo, a sun over two hills. */
+  photo: (
     <>
-      <path d="M4 10h16c0 4.5-3.2 8-8 8s-8-3.5-8-8z" />
-      <path d="M8 18l-1.5 2.5M16 18l1.5 2.5" />
-      <path d="M6.5 10c1.5-2.2 3.4-3.3 5.5-3.3s4 1.1 5.5 3.3" />
-      <path d="M9.5 7.5l1-2M14.5 7.5l-1-2" />
+      <rect x="3" y="5" width="18" height="14" rx="1.5" />
+      <circle cx="8" cy="9.5" r="1.5" />
+      <path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 17.5" />
     </>
   ),
   search: (
@@ -184,15 +187,6 @@ const PATHS = {
   pause: <path d="M9 6v12M15 6v12" />,
   /** Up and down: a drag handle that moves a thing on the page. */
   updown: <path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" />,
-  owl: (
-    <>
-      <path d="M6 9c0-3 2.7-5 6-5s6 2 6 5v5c0 3.6-2.7 6-6 6s-6-2.4-6-6z" />
-      <circle cx="9.6" cy="10.5" r="1.7" />
-      <circle cx="14.4" cy="10.5" r="1.7" />
-      <path d="M11 13.6l1 1.2 1-1.2" />
-      <path d="M6.5 5l1.8 1.8M17.5 5l-1.8 1.8" />
-    </>
-  ),
   /** The quiet fallback for a place the menu has not been taught a drawing for. */
   // The Christmas door (2026-11-10): a small fir, in the same line weight as every other door.
   tree: (

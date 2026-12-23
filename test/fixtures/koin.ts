@@ -1,4 +1,4 @@
-// A house for the Burrow Koin tests (run ISA wall-kit F9): the
+// A house for the Coin tests (run ISA wall-kit F9): the
 // tasks fixture's signed-in calls plus agent tokens, the wall's PIN sessions and
 // a few reads of the ledger. Task names and reasons in these tests are made up.
 import { setSystemTime } from 'bun:test';

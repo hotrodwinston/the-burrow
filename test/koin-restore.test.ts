@@ -1,4 +1,4 @@
-// Burrow Koin is exported as tasks/koin.json and restored through the Tasks module's
+// Coin is exported as tasks/koin.json and restored through the Tasks module's
 // own restore (run ISA wall-kit F9: ISC-86, ISC-151). Task names
 // and reasons are made up.
 import { afterEach, describe, expect, test } from 'bun:test';
@@ -40,7 +40,7 @@ describe('export and restore', () => {
     expect(exportTasks(target)).toEqual(files);
   });
 
-  test('a house that never used Burrow Koin exports no Koin file, as before', () => {
+  test('a house that never used Coin exports no Koin file, as before', () => {
     const { app } = house();
     expect(exportTasks(app.db).map((f) => f.path)).not.toContain(KOIN_EXPORT_PATH);
   });

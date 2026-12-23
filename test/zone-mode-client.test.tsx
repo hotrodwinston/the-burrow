@@ -276,7 +276,7 @@ describe('C28 a girl sees the countdown and her own open zones, ticked through t
     const html = renderToStaticMarkup(createElement(ZoneGirlView, { me: LEO, session: v.session!, serverNow: Date.parse(v.session!.now), today: LEO_TODAY, onMark: NOOP }));
     expect(pictureFor('Front Porch zone')).toBe('broom');
     expect(html).toContain('data-task-picture="broom"');
-    expect(html).toContain('<img class="tasks-kit-img" src="/wall/kit/task/broom.svg"');
+    expect(html).toContain('<svg class="tasks-kit-img kit-art" data-kit="task/broom"');
     expect(html).not.toMatch(/>\s*broom\s*</);
     expect(html).not.toMatch(/>\s*kitchen\s*</);
   });
@@ -358,7 +358,7 @@ describe('C27 the wall scoreboard', () => {
     expect(order).toEqual(['Maya', 'Leo', 'Nora', 'Eli', 'Maya', 'Eli']);
     expect(html).toContain('<span class="nm">Living Room</span>');
     expect(html).not.toMatch(/class="nm">[^<]* zone</);
-    expect(html).toContain(`<span class="pic" aria-hidden="true"><span class="tasks-kit-picture" data-task-picture="${pictureFor('Girls Bathroom zone')}" aria-hidden="true"><img class="tasks-kit-img" src="/wall/kit/task/bathroom.svg"`);
+    expect(html).toContain(`<span class="pic" aria-hidden="true"><span class="tasks-kit-picture" data-task-picture="${pictureFor('Girls Bathroom zone')}" aria-hidden="true"><svg class="tasks-kit-img kit-art" data-kit="task/bathroom"`);
     expect(html.match(/All zones done/g)).toHaveLength(2);
     expect(html.match(/zw-card is-done/g)).toHaveLength(2);
     expect(html).toContain('2 of 6 kids done');

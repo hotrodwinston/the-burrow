@@ -1,4 +1,4 @@
-// Burrow Koin's shop and requests, the server's half (run ISA wall-kit
+// Coin's shop and requests, the server's half (run ISA wall-kit
 // F9, release G4: ISC-81, ISC-82, ISC-83, ISC-84, ISC-89, ISC-122, ISC-126, ISC-135,
 // ISC-140). Every item, price and reason here is made up.
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';

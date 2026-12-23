@@ -1,4 +1,4 @@
-// Burrow Koin's ledger under random sequences of family actions (run ISA
+// Coin's ledger under random sequences of family actions (run ISA
 // wall-kit F9: ISC-77, ISC-78, ISC-86, ISC-121, ISC-138, ISC-149).
 // fast-check is not a dependency and adding one is not this lane's call, so this
 // is a seeded generator: every failure names its seed and its action list, and

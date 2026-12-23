@@ -177,7 +177,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     fields: [
       { key: 'BURROW_HOUSE_NAME', label: 'House name', kind: 'text', help: 'Shown in the header, default The Burrow.' },
       { key: 'BURROW_DAILY_TITLE', label: 'Daily page title', kind: 'text', help: 'Default The Daily Burrow.' },
-      { key: 'BURROW_COIN_NAME', label: 'Coin name', kind: 'text', help: 'Default Burrow Koin.' },
+      { key: 'BURROW_COIN_NAME', label: 'Coin name', kind: 'text', help: 'Default Coin.' },
       { key: 'BURROW_TZ', label: 'Timezone', kind: 'text', help: 'An IANA name, e.g. America/Chicago. Used by the calendar and date arithmetic.' },
       { key: 'BURROW_DEMO_MODE', label: 'Demo mode', kind: 'text', help: 'Set to off to stop the sample data. Blank leaves the default on when an integration is unconfigured.' },
       { key: 'BURROW_WALL_NETS', label: 'Wall networks', kind: 'text', help: 'Which addresses may write from the wall: loopback, private, or a list of CIDRs. Default 127.0.0.1,::1,private.' },

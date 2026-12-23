@@ -13,6 +13,7 @@ import { ZoneWall } from './ZoneWall.tsx';
 import { fitPageWords, useFitRows, type FitSelectors } from '../wall/views/fit-rows.ts';
 import { WallFit } from '../wall/views/WallFit.tsx';
 import { createAnswerOrder } from '../answer-order.ts';
+import { useCoinName } from '../coin-name.ts';
 import { KoinStoryPage } from '../wall/koin/KoinStory.tsx';
 import { KoinShopPage } from '../wall/koin/KoinShop.tsx';
 import { TasksWallList } from './TasksWallList.tsx';
@@ -64,11 +65,11 @@ export function wallAtZoneStart(s:WallState&{parent:boolean}):'board'|'footer'|'
 export type WallListRead = TasksToday & { shop_can_get?: number };
 /** The shop's count her list's read carried, or null when it carried none (a tick's answer, a child who does not earn). */
 export function shopCanGet(list:TasksToday|null):number|null{const count=(list as WallListRead|null)?.shop_can_get;return typeof count==='number'&&Number.isInteger(count)&&count>=0?count:null;}
-/** Her open list's two pages, as word buttons: My list and My Koin, the one showing pressed. */
+/** Her open list's two pages, as word buttons: My list and My {coin}, the one showing pressed. */
 export type OpenListTab='list'|'shop'|'koin';
-const OPEN_LIST_TABS:[OpenListTab,string][]=[['list','My list'],['shop','The shop'],['koin','My Koin']];
 export function KoinTabs({tab,onTab}:{tab:OpenListTab;onTab:(tab:OpenListTab)=>void}) {
-  return <div className="koin-tabs" role="group" aria-label="My pages">{OPEN_LIST_TABS.map(([id,words])=><button type="button" key={id} className="btn tasks-ground-button" aria-pressed={tab===id} onClick={()=>onTab(id)}>{words}</button>)}</div>;
+  const coin=useCoinName(), tabs:[OpenListTab,string][]=[['list','My list'],['shop','The shop'],['koin',`My ${coin}`]];
+  return <div className="koin-tabs" role="group" aria-label="My pages">{tabs.map(([id,words])=><button type="button" key={id} className="btn tasks-ground-button" aria-pressed={tab===id} onClick={()=>onTab(id)}>{words}</button>)}</div>;
 }
 /** On the wall her open list never scrolls: whole rows a page, and a word button to the next page (ISC-2).
  *  A task whose open steps make it taller than her sheet is paged by its steps, its own row on every page of it. */
@@ -108,7 +109,7 @@ export function OpenWallList({session,person,request,left,onClose,onEdit,onMarke
     setTab(next);
   };
   const parentButtons=<>{session.parent?<button className="btn tasks-ground-button" onClick={onEdit}>Change family lists</button>:null}{session.parent&&onZoneStart?<button className="btn tasks-ground-button" onClick={onZoneStart}>Start zone mode</button>:null}</>;
-  const koinBody=tab==='koin'?<KoinStoryPage request={request} user={session.user} today={today?.day??''}/>:tab==='shop'?<KoinShopPage request={request} user={session.user} parent={session.parent}/>:null;
+  const koinBody=tab==='koin'?<KoinStoryPage request={request} user={session.user} today={today?.day??''}/>:tab==='shop'?<KoinShopPage request={request} user={session.user} parent={session.parent} onAsked={onMarked}/>:null;
   if(paged)return <section className="tasks-open twl-open"><header className="twl-bar">
     <button type="button" className="btn tasks-ground-button twl-close" onClick={onClose}><b>I’m done for now</b><small>and lock my list</small></button>
     <div className="twl-who"><TaskPersonMark id={person.id} name={person.name} size={84}/><div><h1 className="twl-title">{person.name}’s list</h1><p className="twl-when">{today?taskDayLabel(today.day):''}{today?' · ':''}locks by itself in <b>{left}s</b></p></div></div>

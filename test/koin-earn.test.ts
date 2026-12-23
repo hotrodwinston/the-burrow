@@ -1,4 +1,4 @@
-// Burrow Koin rides the tick (run ISA wall-kit F9: ISC-77, ISC-78,
+// Coin rides the tick (run ISA wall-kit F9: ISC-77, ISC-78,
 // ISC-88, ISC-121, ISC-136, ISC-138, ISC-139, ISC-149). Every task here is made up.
 import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanupTasks } from './fixtures/tasks.ts';

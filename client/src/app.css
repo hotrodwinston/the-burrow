@@ -76,11 +76,6 @@ body {
   background-color: var(--accent);
   color: var(--surface);
   text-align: center;
-
-  @media (max-width: 1099px) {
-    /* The owl's width, its 16 px inset (the page gutter) and a 10 px gap. */
-    padding-right: calc(70px + 16px + 10px);
-  }
 }
 
 /* Says the Keeper is still on the shipped or stack-set password. It is not a
@@ -100,10 +95,6 @@ body {
   text-align: center;
   font-size: 14px;
 
-  @media (max-width: 1099px) {
-    /* The owl's width, its 16 px inset (the page gutter) and a 10 px gap. */
-    padding-right: calc(70px + 16px + 10px);
-  }
 }
 
 /* Chrome-free screens only (Review, SignIn, the panel) — everything else
@@ -439,10 +430,6 @@ svg.i {
 .done-mark.empty .big { color: var(--ink); }
 .done-mark.empty .sub { color: var(--ink-2); }
 /* The Map keeps parchment chrome around its unchanged floor paintings. */
-.app:has(.map-screen) .perch-touch .perch-trigger { background-color: var(--surface-2); color: var(--ink); border-color: var(--line-soft); }
-.app:has(.map-screen) .perch-touch svg.perch-owl { color: var(--gold-ink); }
-.app:has(.map-screen) .perch-touch .perch-branch, .app:has(.map-screen) .perch-touch .perch-branch::after { border-color: var(--ink-2); }
-.app:has(.map-screen) .perch-touch .perch-trigger:focus-visible { outline-color: var(--gold-ink); }
 
 .ring { width: 96px; height: 96px; margin: 0 auto; position: relative; display: grid; place-items: center; }
 .ring svg { position: absolute; inset: 0; }
@@ -983,8 +970,7 @@ svg.i {
    Two regions, both on the jewel ground: .side paints the deeper --bg-2 and
    .main paints nothing, so BOTH take the --on-* scale. (The menu used to be
    cream; the 2026-09-26 redesign moved it onto the ground. Anything cream
-   inside it — the Perch's popover — paints its own surface and switches back
-   to --ink*.) */
+   inside it paints its own surface and switches back to --ink*.) */
 
 /* 100dvh directly, never min-height:100% — a percentage cannot resolve
    against a min-height ancestor and silently stops at content height. */
@@ -994,7 +980,7 @@ svg.i {
    the page beside it grows.
    The menu is one column in three parts: the wordmark, the doors (which
    scroll on their own when the window is shorter than the menu), and the
-   foot (the Perch, the Keeper's door, who you are, Sign out), pinned to the
+   foot (the Keeper's door, who you are, Sign out), pinned to the
    bottom so it is always on screen. The whole aside still scrolls as a last
    resort in a window under ~420 px. .side is .desk-only, so none of this
    reaches the phone. */
@@ -1060,116 +1046,7 @@ svg.i {
 .side nav a.on svg.ico { color: var(--on-accent); }
 .side nav a:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 1px; }
 
-/* ---------------- the Perch ----------------
-   The closed perch is a little piece of the jewel ground, so it uses --on-*.
-   Its popover paints cream and changes back to the --ink* scale. */
-.perch-shell { position: relative; color: var(--on-bg); }
-/* On the rows' edges: the bell box takes the same width as every door. */
-.perch-desk { flex: none; margin: 18px 0 0; }
-.perch-trigger {
-  display: block;
-  width: 100%;
-  min-height: 50px;
-  padding: 5px 8px;
-  cursor: pointer;
-  background-color: var(--bg-2);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--on-bg);
-  font-family: var(--body);
-}
-.perch-trigger:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 2px; }
-.perch-branch {
-  position: relative;
-  display: block;
-  width: 82%;
-  height: 34px;
-  margin: 0 auto;
-  border-bottom: 2px solid var(--on-bg-2);
-  transform: rotate(-2deg);
-}
-.perch-branch::after {
-  content: '';
-  position: absolute;
-  right: 14%;
-  bottom: -2px;
-  width: 16px;
-  border-bottom: 2px solid var(--on-bg-2);
-  transform: rotate(-30deg);
-  transform-origin: right;
-}
-.perch-owl {
-  position: absolute;
-  left: 50%;
-  bottom: -1px;
-  transform: translateX(-50%) rotate(2deg);
-}
-svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
-.perch-popover {
-  position: absolute;
-  z-index: 16;
-  top: calc(100% + 8px);
-  left: 0;
-  width: 220px;
-  padding: 10px 12px;
-  background-color: var(--surface);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.perch-desk .perch-popover {
-  right: 0;
-  left: 0;
-  width: auto;
-}
-.perch-line {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 7px 2px;
-  color: var(--ink-2);
-  font-family: var(--body);
-  font-size: 12.5px;
-  line-height: 1.35;
-  text-align: left;
-}
-.perch-line + .perch-line { border-top: 1px dotted var(--line-soft); }
-.perch-letter-line {
-  cursor: pointer;
-  background: none;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 0;
-  color: var(--accent-ink);
-}
-/* The phone owl (2026-11-01 phone pass, D-owl): it sits in the page's top row,
-   the row .perch-clearance reserves under the status-bar inset, and scrolls
-   away with the page, so nothing ever passes under it. Absolute against .app
-   (the document scrolls; .app is the positioned ground). Its right edge is the
-   cards' right edge, and it is exactly the row's 44 px at the inset's foot, so
-   the 44px + env(safe-area-inset-top) every module already reads still holds.
-   The 16 px inset is the page gutter written as a literal: the impersonation
-   banner above reserves this footprint by its numbers. */
-.perch-touch {
-  position: absolute;
-  z-index: 16;
-  top: env(safe-area-inset-top);
-  right: 16px;
-  width: 70px;
-}
-.perch-touch .perch-trigger { min-height: 44px; padding: 2px 5px; }
-.perch-touch .perch-branch { height: 31px; }
-.perch-touch .perch-popover {
-  right: 0;
-  left: auto;
-  width: min(300px, calc(100vw - 2 * var(--page-gutter)));
-}
 @media (max-width: 1099px) {
-  /* The owl's row: the inset plus the owl's 44 px. Every page's head begins
-     directly under it. */
-  .perch-clearance { padding-top: calc(44px + env(safe-area-inset-top)); }
-
   /* B-17 (lane 2b, handed to the merge): the family bar sits in flow after the
      shell, 71 px plus the bottom inset tall, so a shell of 100dvh made every
      short page scroll by exactly that much. The shell leaves the bar its room. */
