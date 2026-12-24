@@ -215,6 +215,10 @@ describe('the auth door', () => {
       const allowed = await app.fetch(req('/api/session', { host: 'burrow.local:7780' }));
       expect(allowed.status).toBe(200);
 
+      process.env.BURROW_ALLOWED_HOSTS = '';
+      const blank = await app.fetch(req('/api/session', { host: 'blank.example' }));
+      expect(blank.status).toBe(200);
+
       delete process.env.BURROW_ALLOWED_HOSTS;
       const passthrough = await app.fetch(req('/api/session', { host: 'anything.example' }));
       expect(passthrough.status).toBe(200);

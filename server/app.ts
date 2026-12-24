@@ -239,11 +239,12 @@ async function handle(
   ip: string,
   secure: boolean,
 ): Promise<Response> {
-  const allowedHosts = process.env.BURROW_ALLOWED_HOSTS;
-  if (allowedHosts !== undefined) {
+  const allowedHosts = (process.env.BURROW_ALLOWED_HOSTS ?? '').trim();
+  if (allowedHosts !== '') {
     const allowed = allowedHosts
       .split(',')
-      .map((host) => host.trim().toLowerCase());
+      .map((host) => host.trim().toLowerCase())
+      .filter(Boolean);
     const host = req.headers.get('host');
     if (!host || !allowed.includes(host.toLowerCase())) {
       return json(
