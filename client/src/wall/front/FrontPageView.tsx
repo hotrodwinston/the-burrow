@@ -9,8 +9,8 @@
  * number, the date, the edition. The lead story: its headline (or STOP PRESS
  * while a timer runs, ISC-108), the lead photograph (LeadPhoto.tsx) and its
  * caption. The news (ISC-43): the day ahead with each event's faces, tonight's
- * supper, the nearest countdown, the family's note, and the chore report of
- * the girls' rings, each as a short item in words. The foot says what a touch
+ * supper, the nearest countdown, and the chore report of the girls' rings, each
+ * as a short item in words. The foot says what a touch
  * does.
  *
  * A story the wall cannot vouch for is not printed stale (ISC-110): when the
@@ -18,7 +18,7 @@
  * item says so in words in a ruled box, and the dateline counts what is held.
  *
  * The paper is the same in every look (its own --news tokens); a look changes
- * only the ground round it and the red or teal of the kickers. Every word is
+ * only the ground round it and the accent of the kickers. Every word is
  * 20 px or more; no state is told by colour alone (a finished girl's ring has
  * a tick and "All done!", the next event is set in bold and marked "next").
  */
@@ -34,14 +34,11 @@ import { workOf } from '../people/match.ts';
 import { dinnerOn } from '../dinner/dinner.ts';
 import { comingCountdowns } from '../countdowns/countdowns.ts';
 import { currentWeather, forecastFor } from '../weather/sky.ts';
-import { readNote } from '../note/ink.ts';
-import { NoteSheet } from '../note/NoteSheet.tsx';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import type { KitLists } from '../kit/kit.ts';
 import type { TimerFront } from '../timers/Timers.tsx';
 import { useFrontTimersRunning } from './timers-read.ts';
 import { LeadPhoto, type LeadEntry } from './LeadPhoto.tsx';
-import { Masthead } from './Masthead.tsx';
 import {
   aheadHeadline, calendarHeard, captionPeople, countWords, dayAhead, frontClock, frontDate, frontEdition, frontIssue,
   heardAt, leadCaption, leadHeadline,
@@ -210,6 +207,7 @@ function LiveStopOrHeadline({ headline, kit }: { headline: ReactNode; kit?: KitL
 
 export function FrontPageView({ panel, now, lost, lead, timers, leaving = false, motionHeld = false, onOpen, onClipFailed, kit }: FrontPageViewProps) {
   const blocks = panel?.blocks;
+  const dailyTitle = panel?.branding?.dailyTitle?.trim() || 'The Daily Burrow';
   const people = useWallPeople();
   const day = houseDay(now);
   const clock = frontClock(now);
@@ -229,7 +227,6 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const held = (weatherHeld && lost !== null ? 1 : 0) + (calendarHeld ? 1 : 0);
   const dish = dinnerOn(blocks?.grocery?.dinner, day);
   const countdown = comingCountdowns(blocks?.calendar?.countdowns, day)[0] ?? null;
-  const strokes = readNote(blocks?.owlery?.note)?.strokes ?? [];
   const board = blocks?.tasks;
   const rings = board ? taskRings(board) : [];
   const headline = (
@@ -247,7 +244,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const faces = lead ? captionPeople(lead.shown.slide, people) : [];
 
   return (
-    <div className="wall-front" data-front="layer" data-front-leaving={leaving ? 'true' : undefined} role="region" aria-label="The Daily Burrow">
+    <div className="wall-front" data-front="layer" data-front-leaving={leaving ? 'true' : undefined} role="region" aria-label={dailyTitle}>
       <div className="wall-front-paper">
         <div className="wall-front-head">
           {weatherHeld ? (
@@ -267,7 +264,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
               {today?.high || today?.low ? <div className="wall-front-s">{[today.high ? `High ${today.high}` : null, today.low ? `Low ${today.low}` : null].filter(Boolean).join(' · ')}</div> : null}
             </div>
           )}
-          <Masthead kit={kit} />
+          <h1 className="wall-front-title">{dailyTitle}</h1>
           <div className="wall-front-ear" data-front-ear="clock">
             <div className="wall-front-k">{edition}</div>
             <div className="wall-front-tm">{clock.time}</div>
@@ -355,16 +352,10 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   <Countdown countdown={countdown} />
                 </div>
               ) : null}
-              {strokes.length ? (
-                <div className="wall-front-item" data-front-item="note">
-                  <div className="wall-front-kick"><KitPicture place="mark" name="note" on="card" size={34} kit={kit} />Notice</div>
-                  <div className="wall-front-notice" role="img" aria-label="The family’s note"><i className="wall-front-pin" /><NoteSheet strokes={strokes} className="wall-front-ink" /></div>
-                </div>
-              ) : null}
-              {!dish && !countdown && !strokes.length ? (
+              {!dish && !countdown ? (
                 <div className="wall-front-item" data-front-item="quiet">
                   <div className="wall-front-kick">At home</div>
-                  <div className="wall-front-sub">No supper, countdown or note on the board yet</div>
+                  <div className="wall-front-sub">No supper or countdown on the board yet</div>
                 </div>
               ) : null}
             </div>
@@ -391,7 +382,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
 
         <div className="wall-front-foot">
           <span>{lead ? 'Touch the photograph to open the album at this picture' : 'The family album has no Live Photos for today'}</span>
-          <span className="wall-front-mid">The Daily Burrow · Page one</span>
+          <span className="wall-front-mid">{`${dailyTitle} · Page one`}</span>
           <span>Touch anywhere else for the board</span>
         </div>
       </div>

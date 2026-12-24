@@ -12,11 +12,11 @@ export const DAY = '2026-10-24';
 export function koinHouse() {
   const { app, call } = house();
   const db = app.db;
-  const send = (path: string, method: string, headers: Record<string, string>, body?: unknown) =>
-    app.fetch(new Request(`http://burrow.local${path}`, { method, headers: { host: 'burrow.local', 'content-type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
+  const send = (path: string, method: string, headers: Record<string, string>, body?: unknown, ip?: string) =>
+    app.fetch(new Request(`http://burrow.local${path}`, { method, headers: { host: 'burrow.local', 'content-type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), ip);
   const bearer = (token: string, path: string, method = 'GET', body?: unknown) => send(path, method, { authorization: `Bearer ${token}` }, body);
   const token = (name: string, scopes: string[], person: string) => mintToken(db, name, scopes, userId(person)).token;
-  const panel = (path: string, method = 'GET', body?: unknown, session?: string) => send(`/api/panel/m/tasks${path}`, method, session ? { 'x-burrow-wall-session': session } : {}, body);
+  const panel = (path: string, method = 'GET', body?: unknown, session?: string, ip?: string) => send(`/api/panel/m/tasks${path}`, method, session ? { 'x-burrow-wall-session': session } : {}, body, ip);
   const pins = new Map<string, string>();
   /** A wall session opened with `pinOf`'s PIN for `list`'s list (a parent's PIN opens any list as that parent). */
   const wall = async (list: string, pinOf = list): Promise<string> => {
@@ -26,7 +26,8 @@ export function koinHouse() {
       if (set.status !== 200) throw new Error(`pin ${set.status} ${await set.text()}`);
       pins.set(pinOf, pin);
     }
-    const opened = await (await panel('/open', 'POST', { user_id: userId(list), pin: pins.get(pinOf) })).json() as { state: string; wall_session: string };
+    // When wall networks are set, opening the wall session comes from a house address inside them.
+    const opened = await (await panel('/open', 'POST', { user_id: userId(list), pin: pins.get(pinOf) }, undefined, process.env.BURROW_WALL_NETS ? '192.0.2.150' : undefined)).json() as { state: string; wall_session: string };
     if (opened.state !== 'open') throw new Error(`wall ${opened.state}`);
     return opened.wall_session;
   };

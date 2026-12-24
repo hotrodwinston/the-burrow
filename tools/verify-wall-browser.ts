@@ -306,10 +306,13 @@ async function main() {
         throw new Error(`Missing home board card [data-wall-card="${requiredCard}"]. Found: ${homeCheck.cards.join(', ')}`);
       }
     }
-    for (const requiredPlace of ['dinner', 'note', 'koin', 'countdown', 'weather', 'timer']) {
+    for (const requiredPlace of ['dinner', 'koin', 'countdown', 'weather', 'timer']) {
       if (!homeCheck.places.includes(requiredPlace)) {
         throw new Error(`Missing home board place [data-place="${requiredPlace}"]. Found: ${homeCheck.places.join(', ')}`);
       }
+    }
+    if (homeCheck.places.includes('note')) {
+      throw new Error(`The home board must not carry a note place. Found: ${homeCheck.places.join(', ')}`);
     }
     if (!homeCheck.hasWeather || !homeCheck.hasTimerBtn) {
       throw new Error(`Missing header weather (${homeCheck.hasWeather}) or timer control (${homeCheck.hasTimerBtn})`);
@@ -410,17 +413,7 @@ async function main() {
       }
       console.log('✓ THE HOUSE (2-floor Marauder’s Map) verified at 1920×1080');
 
-      // 5. Return Home -> Note drawing pad + Timer start sheet -> running timer pill/card
-      await cdp.navigate(`${baseUrl}/panel`, 900);
-      await cdp.eval(`(() => {
-        const noteEl = document.querySelector('[data-place="note"] button, [data-place="note"]');
-        if (!noteEl || typeof noteEl.click !== 'function') throw new Error('Note pad button not found');
-        noteEl.click();
-      })()`);
-      await Bun.sleep(500);
-      cdp.assertClean('note-drawing-pad');
-      console.log('✓ Full-screen Note drawing pad verified at 1920×1080');
-
+      // 5. Return Home -> Timer start sheet -> running timer pill/card
       await cdp.navigate(`${baseUrl}/panel`, 900);
       await cdp.eval(`(() => {
         const timerBtn = document.querySelector('[data-timer-start="button"]') || Array.from(document.querySelectorAll('button')).find(b => /timer/i.test(b.textContent || '') || /timer/i.test(b.getAttribute('aria-label') || ''));

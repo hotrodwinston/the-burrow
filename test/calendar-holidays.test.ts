@@ -6,6 +6,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CalendarDayView, CalendarEvent, CalendarFeed, CalendarRange } from '../client/src/api.ts';
 import { CalendarDayBody } from '../client/src/screens/CalendarToday.tsx';
+import { CalendarKeeperView, HolidaysSection } from '../client/src/screens/CalendarKeeper.tsx';
 import { buildMonth, type WallCalendarMonth } from '../client/src/wall/views/month.ts';
 import { buildWeek, type WallCalendarWeek } from '../client/src/wall/views/week/week.ts';
 import { WallMonth } from '../client/src/wall/views/WallMonth.tsx';
@@ -14,8 +15,16 @@ import { COOKIE } from '../server/auth.ts';
 import { openDb } from '../server/db.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { allMigrations } from '../server/modules/index.ts';
+import { calendar } from '../server/modules/calendar/index.ts';
 import { holidaysForYear, holidayEvents, overlayHolidays } from '../server/modules/calendar/holidays.ts';
+import {
+  enabledHolidays,
+  holidaySettingsView,
+  saveHolidaySettings,
+} from '../server/modules/calendar/holiday-settings.ts';
 import { dayView, rangeView } from '../server/modules/calendar/view.ts';
+import { TextNormalization } from '../server/lib/text.ts';
+import { peopleInDb } from '../server/lib/restore.ts';
 import { wallMonth } from '../server/modules/calendar/wall.ts';
 import { wallWeek } from '../server/modules/calendar/week.ts';
 import { seedUsers, userId } from '../server/seed.ts';
@@ -168,6 +177,131 @@ describe('US federal holidays', () => {
     } finally {
       app.db.close();
     }
+  });
+
+  test('only the enabled holidays are overlaid, and none is overlaid when all are off', () => {
+    const onlyChristmas = new Set(['christmas' as const]);
+    expect(holidayEvents('2026-01-01', '2026-12-31', onlyChristmas).map((e) => e.title))
+      .toEqual(['Christmas Day']);
+    expect(overlayHolidays([], '2026-11-01', '2026-11-30', onlyChristmas)).toEqual([]);
+    expect(overlayHolidays([], '2026-11-01', '2026-11-30', new Set())).toEqual([]);
+    expect(holidayEvents('2026-11-01', '2026-11-30', new Set())).toEqual([]);
+  });
+
+  test('the Keeper chooses the holidays and every view follows the choice', async () => {
+    const app = createApp(join(tmp, 'holiday-route.sqlite'));
+    seedUsers(app.db);
+    try {
+      const alex = sessionCookie(app, 'Alex');
+      const nora = sessionCookie(app, 'Nora');
+      const post = (cookie: string, body: unknown) => app.fetch(
+        new Request('http://burrow.local/api/m/calendar/holidays', {
+          method: 'POST',
+          headers: { host: 'burrow.local', origin: 'http://burrow.local', cookie, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+      const initial = await app.fetch(
+        new Request('http://burrow.local/api/m/calendar/holidays', { headers: { host: 'burrow.local', cookie: alex } }),
+      ).then((res) => res.json());
+      expect(initial.holidays).toHaveLength(11);
+      expect(initial.holidays.every((holiday: { enabled: boolean }) => holiday.enabled)).toBe(true);
+
+      expect((await app.fetch(new Request('http://burrow.local/api/m/calendar/holidays', { headers: { host: 'burrow.local', cookie: nora } }))).status).toBe(403);
+      expect((await post(nora, { enabled: [] })).status).toBe(403);
+      expect((await post(alex, { enabled: ['not-a-holiday'] })).status).toBe(400);
+      expect((await post(alex, { enabled: ['christmas', 'christmas'] })).status).toBe(400);
+
+      const saved = await post(alex, { enabled: ['christmas'] });
+      expect(saved.status).toBe(200);
+      expect((await saved.json()).holidays.filter((holiday: { enabled: boolean }) => holiday.enabled).map((holiday: { slug: string }) => holiday.slug)).toEqual(['christmas']);
+      const audit = app.db.query<{ action: string }, []>("SELECT action FROM audit_log WHERE action = 'calendar.holidays.save'").all();
+      expect(audit).toHaveLength(1);
+
+      const range = await app.fetch(
+        new Request('http://burrow.local/api/m/calendar/events?from=2026-11-20&to=2026-12-31', { headers: { host: 'burrow.local', cookie: alex } }),
+      ).then((res) => res.json()) as CalendarRange;
+      expect(range.events.map((event) => event.title)).toEqual(['Christmas Day']);
+
+      const at = Date.parse('2026-12-24T18:00:00Z');
+      expect(wallMonth(app.db, '2026-12', at).events.map((event) => event.title)).toEqual(['Christmas Day']);
+      expect(dayView(app.db, '2026-11-26', at, null).events).toEqual([]);
+
+      expect((await post(alex, { enabled: [] })).status).toBe(200);
+      expect(wallMonth(app.db, '2026-12', at).events).toEqual([]);
+      expect(dayView(app.db, '2026-12-25', at, null).events).toEqual([]);
+    } finally {
+      app.db.close();
+    }
+  });
+
+  test('the Keeper desk renders the holiday checkboxes; the master is off when none are on', () => {
+    const enabled = saveHolidaySettings(openDb(join(tmp, 'holiday-ui.sqlite'), allMigrations()), { enabled: ['christmas'] });
+    const html = renderToStaticMarkup(createElement(HolidaysSection, {
+      settings: enabled,
+      busy: false,
+      notice: 'Holiday choices saved.',
+      onSave: () => undefined,
+    }));
+    expect(html).toContain('data-cal-holidays="true"');
+    expect(html).toContain('data-cal-holiday="all"');
+    expect(html.match(/data-cal-holiday="/g) ?? []).toHaveLength(12);
+    expect(html).toContain('Martin Luther King Jr. Day');
+    expect(html).toContain('data-cal-holiday="christmas"');
+    expect(html).toContain('Holiday choices saved.');
+    const none = renderToStaticMarkup(createElement(HolidaysSection, {
+      settings: { holidays: enabled.holidays.map((holiday) => ({ ...holiday, enabled: false })) },
+      busy: false,
+      notice: null,
+      onSave: () => undefined,
+    }));
+    expect(none).not.toContain('checked=""');
+    expect(none).toMatch(/disabled=""[^>]*data-cal-holiday="christmas"|data-cal-holiday="christmas"[^>]*disabled=""/);
+    const keeper = renderToStaticMarkup(createElement(CalendarKeeperView, {
+      state: {
+        feeds: [
+          { id: 'family', label: 'Family', person: null, state: 'not_connected', account_email: null, last_synced_at: null, last_error: null, stale: true },
+          { id: 'work', label: 'Work', person: null, state: 'not_connected', account_email: null, last_synced_at: null, last_error: null, stale: true },
+        ],
+        now: '2026-11-05T15:00:00.000Z',
+        tz: 'America/Chicago',
+        synced_at: null,
+        stale: true,
+        stale_after_ms: 7_200_000,
+      },
+      now: new Date('2026-11-05T15:00:00.000Z'),
+      pending: null,
+      notice: null,
+      onAction: () => undefined,
+      holidays: holidaySettingsView(openDb(join(tmp, 'holiday-ui-2.sqlite'), allMigrations())),
+      onHolidays: () => undefined,
+    }));
+    expect(keeper).toContain('data-cal-holidays="true"');
+  });
+
+  test('a changed holiday choice exports to calendar/holidays.json and restores; the default writes no file', () => {
+    const live = openDb(join(tmp, 'holiday-export-live.sqlite'), allMigrations());
+    seedUsers(live);
+    expect(calendar.exportContent(live)!.filter(({ path }) => path === 'calendar/holidays.json')).toEqual([]);
+    saveHolidaySettings(live, { enabled: ['christmas', 'thanksgiving'] });
+    const files = calendar.exportContent(live)!.filter(({ path }) => path.startsWith('calendar/holidays'));
+    expect(files.map(({ path }) => path)).toEqual(['calendar/holidays.json']);
+    expect(JSON.parse(files[0]!.content!)).toEqual({ version: 1, enabled: ['thanksgiving', 'christmas'] });
+
+    const restored = openDb(join(tmp, 'holiday-export-restored.sqlite'), allMigrations());
+    seedUsers(restored);
+    calendar.restore!(restored, files, peopleInDb(restored), new TextNormalization());
+    expect(enabledHolidays(restored)).toEqual(['thanksgiving', 'christmas']);
+    const before = holidaySettingsView(restored);
+    expect(before.holidays.filter((holiday) => holiday.enabled).map((holiday) => holiday.slug))
+      .toEqual(['thanksgiving', 'christmas']);
+
+    expect(() => calendar.restore!(restored, [{ path: 'calendar/holidays.json', content: JSON.stringify({ version: 1, enabled: ['bad'] }) }], peopleInDb(restored), new TextNormalization()))
+      .toThrow(/unknown holiday/);
+    expect(() => calendar.restore!(restored, [{ path: 'calendar/holidays.json', content: JSON.stringify({ version: 1, enabled: [], extra: true }) }], peopleInDb(restored), new TextNormalization()))
+      .toThrow(/exactly version, enabled/);
+    live.close();
+    restored.close();
   });
 
   test('the Today body shows a holiday under the quiet not-connected line', () => {

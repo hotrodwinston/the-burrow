@@ -16,8 +16,6 @@ import { createWallAutoView, type WallAutoView } from './auto-view.ts';
 import { WallDayDoor } from './WallDayDoor.tsx';
 import { shareWallZone, WallFamily } from './WallFamily.tsx';
 import { WallHouse } from './WallHouse.tsx';
-import { WallNote } from '../note/WallNote.tsx';
-import { wallNoteUse } from '../note/use.ts';
 import '../wall-views.css';
 
 /** The /api/panel blocks each door hosts, from the contract. */
@@ -36,11 +34,8 @@ const NO_PANEL: WallPanel = { today: '', blocks: {} };
 export function WallViewHost({ view, panel: given, panelAsked = 0, reload, onHome, focusPerson, onMemories, under = false }: WallViewHostProps) {
   const panel = given ?? NO_PANEL;
   return (
-    <div className={`wall-view wall-view-${view}`} data-wall-view-root={view} data-wall-blocks={view === 'note' ? '' : wallDoorBlocks(view).join(' ')} inert={under}>
-      {view === 'note' ? (
-        // The family's note board (lane E): a view with no door, opened from the note on the home board.
-        <WallNote panel={panel} reload={reload} onHome={onHome} />
-      ) : view === 'day' ? (
+    <div className={`wall-view wall-view-${view}`} data-wall-view-root={view} data-wall-blocks={wallDoorBlocks(view).join(' ')} inert={under}>
+      {view === 'day' ? (
         <WallDayDoor panel={panel} onHome={onHome} onMemories={onMemories} />
       ) : view === 'family' ? (
         <WallFamily panel={panel} panelAsked={panelAsked} reload={reload} onHome={onHome} focusPerson={focusPerson} />
@@ -54,8 +49,7 @@ export function WallViewHost({ view, panel: given, panelAsked = 0, reload, onHom
 
 /**
  * The idle return and Zone Mode's hold, called by the shell on every render.
- * A finger anywhere on the wall restarts the untouched count, and the note
- * board is left only once its own note-in-use says it is free (note/use.ts).
+ * A finger anywhere on the wall restarts the untouched count.
  */
 export function useWallAutoView({ view, setView, patActive }: WallAutoViewArgs): void {
   const go = useRef(setView);
@@ -68,8 +62,6 @@ export function useWallAutoView({ view, setView, patActive }: WallAutoViewArgs):
       cancel: (timer) => window.clearTimeout(timer),
       loadZone: api.panelZoneMode,
       go: (next) => go.current(next, null),
-      // The note board stays while it is written on and for 90 s after its last line (ISC-116).
-      stay: (shown) => (shown === 'note' ? wallNoteUse().stayFor() : 0),
     });
     auto.current = controller;
     shareWallZone(controller);

@@ -30,8 +30,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
 const PIC = (place: KitPlace, key: string, size: number) => {
   const picture = kitPicture(place, key, 'card');
   expect(picture, `${place}/${key} is in the kit`).not.toBeNull();
-  if (picture!.art !== null) return `<svg class="wall-kit-picture kit-art" data-kit="${picture!.id}" viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${picture!.label}" focusable="false">${picture!.art}</svg>`;
-  return `<img class="wall-kit-picture" src="${picture!.src}" alt="${picture!.label}" width="${size}" height="${size}" draggable="false"/>`;
+  return `<svg class="wall-kit-picture kit-art" data-kit="${picture!.id}" viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${picture!.label}" focusable="false">${picture!.art}</svg>`;
 };
 /** A kit with no pictures at all: every box stays empty, never a glyph. */
 const BARE = { root: [], task: [], shop: [], wx: [], mark: [] } as unknown as typeof KIT;

@@ -136,6 +136,16 @@ export type CalendarRange = {
   feeds: CalendarFeed[];
 };
 
+export type CalendarHoliday = {
+  slug: string;
+  title: string;
+  enabled: boolean;
+};
+
+export type CalendarHolidaySettings = {
+  holidays: CalendarHoliday[];
+};
+
 /** The two feeds, in the order every surface lists them. */
 export const FEED_IDS = ['family', 'work'] as const satisfies readonly CalendarFeedId[];
 

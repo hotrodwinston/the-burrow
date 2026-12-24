@@ -131,7 +131,7 @@ export type ApkgNote = {
  * A card's identity and its new-card position (`due`, which for a new card is
  * its place in Anki's order). `readApkg` reads nothing of a card's schedule or
  * history: at the switch every card is new for everyone (ISC-53, Alex's fresh
- * start). `readApkgProgress` is the one reader of them, for Alex's own import.
+ * start).
  */
 export type ApkgCard = { id: string; nid: string; ord: number; did: string; due: number };
 
@@ -207,125 +207,6 @@ export function readApkg(file: Uint8Array): Apkg {
   } finally {
     db.close();
   }
-}
-
-// ── one person's progress (run ISA F12) ──────────────────────────
-
-/**
- * One card's schedule as the deck file holds it, in the deck file's own terms. `ankiType` is Anki's
- * card type (0 new, 1 learning, 2 review, 3 relearning) and `queue` its queue (-1 suspended, -2 and
- * -3 buried); `due` is, for a review card, a day number counted from `collectionStart`'s day.
- * `memory` is the FSRS state Anki keeps on the card, or null when it keeps none.
- */
-export type ApkgCardSchedule = {
-  id: string;
-  nid: string;
-  ord: number;
-  ankiType: number;
-  queue: number;
-  due: number;
-  intervalDays: number;
-  repCount: number;
-  lapseCount: number;
-  /** In a filtered deck its home deck's schedule is parked elsewhere; the importer refuses it. */
-  inFilteredDeck: boolean;
-  memory: { stability: number; difficulty: number } | null;
-};
-
-/**
- * One line of the deck file's review history. `button` is Anki's 1 to 4, or 0 for a line no button
- * made (a reset, a set due date, a reschedule); `kind` is Anki's 0 learning, 1 review, 2
- * relearning, 3 filtered, 4 manual, 5 rescheduled. The intervals are Anki's: positive days, or
- * negative seconds for a learning step.
- */
-export type ApkgReview = {
-  id: string;
-  at: number;
-  cardId: string;
-  button: number;
-  intervalAfter: number;
-  intervalBefore: number;
-  durationMs: number;
-  kind: number;
-};
-
-/** A collection's schedules and review history, plus the instant (seconds) its day numbers count from. */
-export type ApkgProgress = { collectionStart: number; cards: ApkgCardSchedule[]; reviews: ApkgReview[] };
-
-/**
- * The scheduling and review history of a deck file, read for one purpose only: bringing one
- * person's own Anki progress into the Burrow (its one caller is the progress-file read in `study/import.ts`; run ISA
- * remembrall-study F12, Alex 2026-11-15). The switch never calls this: `readApkg`
- * above stays the switch's reader and reads no history. The ISC-78 and ISC-30 successors in
- * `test/burrow.test.ts` hold Anki's history column names to this one function.
- */
-export function readApkgProgress(file: Uint8Array): ApkgProgress {
-  const { db } = openDeckFile(file);
-  try {
-    const col = db.query<{ crt: number }, []>('SELECT crt FROM col').get();
-    if (!col || !Number.isInteger(col.crt) || col.crt <= 0) throw new DeckFileError('the collection has no creation day');
-    type Row = { id: string; nid: string; ord: number; type: number; queue: number; due: number; ivl: number; reps: number; lapses: number; odid: string; data: string };
-    const cards = db
-      .query<Row, []>(
-        `SELECT CAST(id AS TEXT) AS id, CAST(nid AS TEXT) AS nid, ord, type, queue, due, ivl, reps, lapses,
-                CAST(odid AS TEXT) AS odid, data
-           FROM cards ORDER BY nid, ord`,
-      )
-      .all()
-      .map((c): ApkgCardSchedule => {
-        for (const v of [c.ord, c.type, c.queue, c.due, c.ivl, c.reps, c.lapses]) {
-          if (!Number.isInteger(v)) throw new DeckFileError(`card ${c.id} holds a schedule number that is not a whole number`);
-        }
-        return {
-          id: c.id,
-          nid: c.nid,
-          ord: c.ord,
-          ankiType: c.type,
-          queue: c.queue,
-          due: c.due,
-          intervalDays: c.ivl,
-          repCount: c.reps,
-          lapseCount: c.lapses,
-          inFilteredDeck: c.odid !== '0',
-          memory: cardMemory(c.id, c.data),
-        };
-      });
-    type Line = { id: string; cid: string; ease: number; ivl: number; lastIvl: number; time: number; type: number };
-    const reviews = db
-      .query<Line, []>('SELECT CAST(id AS TEXT) AS id, CAST(cid AS TEXT) AS cid, ease, ivl, lastIvl, time, type FROM revlog ORDER BY id')
-      .all()
-      .map((r): ApkgReview => {
-        const at = Number(r.id);
-        if (!Number.isSafeInteger(at) || at <= 0) throw new DeckFileError(`review ${r.id} has no instant`);
-        if (![0, 1, 2, 3, 4].includes(r.ease)) throw new DeckFileError(`review ${r.id} has button ${r.ease}`);
-        if (![0, 1, 2, 3, 4, 5].includes(r.type)) throw new DeckFileError(`review ${r.id} is of kind ${r.type}`);
-        if (!Number.isInteger(r.ivl) || !Number.isInteger(r.lastIvl) || !Number.isInteger(r.time) || r.time < 0) {
-          throw new DeckFileError(`review ${r.id} has an interval or a time that is not a whole number`);
-        }
-        return { id: r.id, at, cardId: r.cid, button: r.ease, intervalAfter: r.ivl, intervalBefore: r.lastIvl, durationMs: r.time, kind: r.type };
-      });
-    return { collectionStart: col.crt, cards, reviews };
-  } finally {
-    db.close();
-  }
-}
-
-/** The FSRS state in a card's `data` JSON (`{"s":…,"d":…}`), or null when it holds none. */
-function cardMemory(cardId: string, data: string): { stability: number; difficulty: number } | null {
-  if (!data) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(data);
-  } catch {
-    throw new DeckFileError(`card ${cardId} carries data that is not JSON`);
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new DeckFileError(`card ${cardId} carries data that is not an object`);
-  const { s, d } = parsed as { s?: unknown; d?: unknown };
-  if (s === undefined && d === undefined) return null;
-  if (typeof s !== 'number' || typeof d !== 'number' || !Number.isFinite(s) || !Number.isFinite(d) || s <= 0 || d < 1 || d > 10) {
-    throw new DeckFileError(`card ${cardId} carries a memory state that is not FSRS's (stability ${String(s)}, difficulty ${String(d)})`);
-  }
-  return { stability: s, difficulty: d };
 }
 
 /**

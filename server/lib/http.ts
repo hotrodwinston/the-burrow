@@ -15,6 +15,7 @@ export const unauthorized = (m = 'who are you?') => new HttpError(401, m, 'unaut
 export const forbidden = (m = 'not allowed') => new HttpError(403, m, 'forbidden');
 export const notFound = (m = 'no such thing') => new HttpError(404, m, 'not_found');
 export const tooMany = (m: string) => new HttpError(429, m, 'too_many');
+export const payloadTooLarge = (m = 'that request is too large') => new HttpError(413, m, 'too_large');
 
 export function json(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), {

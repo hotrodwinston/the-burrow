@@ -12,7 +12,7 @@ import './integrations.css';
 
 const SOURCE: Record<IntegrationFieldStatus['source'], string> = {
   ui: 'saved here',
-  env: 'from .env',
+  env: 'from environment',
   unset: 'not set',
 };
 
@@ -116,7 +116,7 @@ export function IntegrationsArea() {
       setStatus(next);
       setDrafts({});
       setClearing([]);
-      setMessage('Saved. The house uses this from its next request.');
+      setMessage('Saved. Settings marked “restart to apply” take effect after the next container restart; the rest apply on the next request.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Those settings could not be saved.');
     } finally {
@@ -135,23 +135,49 @@ export function IntegrationsArea() {
       <h2>Integrations</h2>
       <p className="ig-intro">
         Every setting a household can change lives here: the house, the assistant and its voice, the
-        fridge (photos), the calendar, rooms, AI keys, branding and the network gates. A value
-        saved here wins; leave a field blank and whatever <code>.env</code> holds still applies, so an
-        existing install keeps working. Secrets are stored in this house's own database and are never
-        shown again. A field marked <em>restart to apply</em> is read as the server starts, so it waits
-        for the next container restart; everything else applies on the next request. Only the process's own
-        keys — listening port, bind address, database path — belong to the container and cannot be set
-        from any page.
+        fridge (photos), rooms, AI keys, announcements, branding and the network gates. A value saved
+        here wins; leave a field blank and whatever <code>.env</code> or the compose file holds still
+        applies, so an existing install keeps working. Secrets are stored in this house's own database
+        and are never shown again. A field marked <em>restart to apply</em> is read as the server
+        starts; everything else applies on the next request. Google Calendar shows only its iCal links
+        here: its OAuth, feed and poll settings belong in the compose file environment variables. The
+        process's own keys — listening port, bind address, database path — also belong to the container.
       </p>
 
       <p role="status" className="ig-status">{message}</p>
 
       {status ? (
         <>
+          <nav className="ig-jump" aria-label="Jump to an integration group">
+            {status.groups.map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                className="ig-jump-link"
+                onClick={() => document.getElementById(`ig-${group.id}`)?.scrollIntoView({ block: 'start' })}
+              >
+                {group.title}
+              </button>
+            ))}
+          </nav>
           {status.groups.map((group) => (
-            <fieldset key={group.id} className="ig-group">
+            <fieldset key={group.id} id={`ig-${group.id}`} className="ig-group">
               <legend>{group.title}</legend>
               <p className="ig-note">{group.note}</p>
+              {group.envOnly ? (
+                <details className="ig-env-only" data-ig-env-only={group.id}>
+                  <summary>{group.envOnly.title}</summary>
+                  <p>{group.envOnly.note}</p>
+                  <ul>
+                    {group.envOnly.fields.map((field) => (
+                      <li key={field.key}>
+                        <code>{field.key}</code>
+                        <span>{field.help}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
               {group.fields.map((field) => (
                 <Field
                   key={field.key}

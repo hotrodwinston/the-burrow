@@ -73,52 +73,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
     try {
       expect(process.env.BURROW_WALL_NETS).toBeUndefined();
 
-      // 1. Owlery Note pad write
-      const noteLoopback = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/owlery/note', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            id: 'stroke_loopback_01',
-            ink: 'ink',
-            width: 'medium',
-            points: [
-              [20, 20],
-              [140, 80],
-            ],
-          }),
-        }),
-        '127.0.0.1',
-      );
-      expect(noteLoopback.status).toBe(200);
-
-      const noteLanRefused = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/owlery/note', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            id: 'stroke_lan_refused_01',
-            ink: 'ink',
-            width: 'medium',
-            points: [
-              [20, 20],
-              [140, 80],
-            ],
-          }),
-        }),
-        '192.168.1.1',
-      );
-      expect(noteLanRefused.status).toBe(403);
-
-      // 2. Map Timer start write
+      // 1. Map Timer start write
       const timerLoopback = await app.fetch(
         new Request('http://burrow.local/api/panel/m/map/timers/start', {
           method: 'POST',
@@ -147,7 +102,7 @@ describe('ISC-8 & ISC-42 LAN-only /api/panel* proxy guard and loopback default f
       );
       expect(timerLanRefused.status).toBe(404);
 
-      // 3. Coin request write behind kid PIN 1111 (Maya)
+      // 2. Coin request write behind kid PIN 1111 (Maya)
       const openRes = await app.fetch(
         new Request('http://burrow.local/api/panel/m/tasks/open', {
           method: 'POST',

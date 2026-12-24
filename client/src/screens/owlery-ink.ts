@@ -2,7 +2,7 @@
  * The Owlery's ink pad, its pure rules (D7): where a finger is on a sheet, in
  * whole numbers from 0 to 1000 across and down, and how a stroke grows point
  * by point. A letter's drawing (Owlery.tsx) and the family's note on the
- * kitchen wall (wall/note/) are both written with these, so a point means the
+ * kitchen wall are both written with these, so a point means the
  * same on either sheet and the server reads both through one check
  * (server/modules/owlery/ink.ts).
  *

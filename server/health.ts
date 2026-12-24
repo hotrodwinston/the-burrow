@@ -44,6 +44,8 @@ function houseConfigured(): boolean {
 function calendarConfigured(db: DB): boolean {
   if (
     has(
+      'BURROW_CAL_FAMILY_ICAL_URL',
+      'BURROW_CAL_WORK_ICAL_URL',
       'BURROW_CAL_CLIENT_ID',
       'BURROW_CAL_CLIENT_SECRET',
       'BURROW_CAL_FAMILY_REFRESH_TOKEN',

@@ -33,10 +33,18 @@ export type SettingField = {
   restart?: boolean;
 };
 
+export type EnvOnlySettings = {
+  title: string;
+  note: string;
+  fields: readonly { key: string; help: string }[];
+};
+
 export type SettingGroup = {
   id: string;
   title: string;
   note: string;
+  /** Settings kept out of the form and read only from the compose/env file, with a short note of what each does. */
+  envOnly?: EnvOnlySettings;
   fields: SettingField[];
 };
 
@@ -77,32 +85,40 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_IMMICH_KEY', label: 'Immich API key', kind: 'text', help: 'Immich → Account settings → API keys.' },
       { key: 'BURROW_PENSIEVE_CACHE_MB', label: 'Photo cache size (MB)', kind: 'text', help: 'How much of the photo library is kept on disk. Default 2048.' },
       { key: 'BURROW_PENSIEVE_POLL_MS', label: 'Photo refresh interval (ms)', kind: 'text', help: 'Milliseconds between library refreshes. Default 900000 (15 minutes), floored at 300000.', restart: true },
-      { key: 'BURROW_FFMPEG', label: 'ffmpeg path', kind: 'text', help: 'Only needed for Live Photo motion when you mount your own ffmpeg, e.g. /usr/bin/ffmpeg. The shipped image already has one.' },
+      { key: 'BURROW_FFMPEG', label: 'ffmpeg path', kind: 'text', help: 'Path to ffmpeg for Live Photo motion, e.g. /usr/bin/ffmpeg. The Docker image has ffmpeg and sets this automatically; set it when running outside Docker.' },
     ],
   },
   {
     id: 'calendar',
     title: 'Google Calendar',
-    note: 'The easy way to read a Google calendar is its Secret address in iCal format: paste one link per feed on The Calendar keeper page and no Google Cloud project, OAuth client or refresh token is needed. OAuth tokens below are optional — use them only for a feed with no iCal link, or for the wall\'s own adds. Saving starts the mirroring lane at once, and the first mirror is one poll away.',
+    note: 'The only Google Calendar settings on this page are the two iCal links. Paste each calendar\'s Secret address in iCal format here, or use the Calendar keeper page for the same setup with a Test link button. A link is read-only and stored like a token. Saving starts the mirroring lane at once, and the first mirror is one poll away.',
     fields: [
       { key: 'BURROW_CAL_FAMILY_ICAL_URL', label: 'Family calendar iCal link', kind: 'url', help: 'Google Calendar → Settings → your calendar → Integrate calendar → Secret address in iCal format. Read-only; the link is kept like a token and never shown again.' },
       { key: 'BURROW_CAL_WORK_ICAL_URL', label: 'Work calendar iCal link', kind: 'url', help: 'Optional. Same as above, for the work calendar.' },
-      { key: 'BURROW_CAL_CLIENT_ID', label: 'OAuth client id', kind: 'text', help: 'Optional. Google Cloud → APIs & Services → Credentials. Needed only when a feed has no iCal link, or for the wall\'s own adds.' },
-      { key: 'BURROW_CAL_CLIENT_SECRET', label: 'OAuth client secret', kind: 'text', help: '' },
-      { key: 'BURROW_CAL_FAMILY_REFRESH_TOKEN', label: 'Family feed refresh token', kind: 'text', help: '' },
-      { key: 'BURROW_CAL_FAMILY_CALENDAR_ID', label: 'Family calendar id', kind: 'text', help: 'Usually an email-shaped calendar address.' },
-      { key: 'BURROW_CAL_WORK_REFRESH_TOKEN', label: 'Work feed refresh token', kind: 'text', help: 'Optional second feed.' },
-      { key: 'BURROW_CAL_WORK_CALENDAR_ID', label: 'Work calendar id', kind: 'text', help: 'Defaults to primary.' },
-      { key: 'BURROW_CAL_WORK_PERSON', label: 'Work feed person', kind: 'text', help: 'Whose events these are, e.g. alex.' },
-      { key: 'BURROW_CAL_WORK_LABEL', label: 'Work feed label', kind: 'text', help: 'What the wall calls it, e.g. Dad.' },
-      { key: 'BURROW_CAL_POLL_MS', label: 'Poll interval (ms)', kind: 'text', help: 'Milliseconds between calendar polls, floored at the module minimum. Saving restarts the mirroring lane, so this takes effect now.' },
-      { key: 'BURROW_CAL_WALL_ACCOUNT', label: 'Wall sign-in account', kind: 'text', help: 'Optional. The wall account\'s Google address; the wall compares it with the event creator to catch a key from another account.' },
-      { key: 'BURROW_CAL_WALL_CLIENT_ID', label: 'Wall OAuth client id', kind: 'text', help: 'Only for a separate wall account.' },
-      { key: 'BURROW_CAL_WALL_CLIENT_SECRET', label: 'Wall OAuth client secret', kind: 'text', help: 'Only for a separate wall account.' },
-      { key: 'BURROW_CAL_WALL_REFRESH_TOKEN', label: 'Wall feed refresh token', kind: 'text', help: 'Only for a separate wall account.' },
-      { key: 'BURROW_CAL_FAMILY_CLIENT_ID', label: 'Family feed OAuth client id', kind: 'text', help: 'Optional per-feed client; falls back to the shared one above.' },
-      { key: 'BURROW_CAL_FAMILY_CLIENT_SECRET', label: 'Family feed OAuth client secret', kind: 'text', help: 'Optional per-feed client; falls back to the shared one above.' },
     ],
+    envOnly: {
+      title: 'Compose file only: OAuth, feeds and mirror settings',
+      note: 'These values are read only from the compose file environment variables (or .env). They are not editable on this page. Use them only when a feed has no iCal link, or for the wall\'s own adds.',
+      fields: [
+        { key: 'BURROW_CAL_CLIENT_ID', help: 'Shared Google OAuth client id; used by a feed with no iCal link and for the wall\'s own adds.' },
+        { key: 'BURROW_CAL_CLIENT_SECRET', help: 'Secret for the shared Google OAuth client.' },
+        { key: 'BURROW_CAL_FAMILY_CLIENT_ID', help: 'Optional OAuth client id just for the family feed; also a fallback for the wall.' },
+        { key: 'BURROW_CAL_FAMILY_CLIENT_SECRET', help: 'Secret for the family feed\'s own OAuth client.' },
+        { key: 'BURROW_CAL_FAMILY_REFRESH_TOKEN', help: 'OAuth refresh token for the family feed; needs the family calendar id.' },
+        { key: 'BURROW_CAL_FAMILY_CALENDAR_ID', help: 'Google calendar id for the family feed, usually an email-shaped calendar address.' },
+        { key: 'BURROW_CAL_WORK_CLIENT_ID', help: 'Optional OAuth client id just for the work feed.' },
+        { key: 'BURROW_CAL_WORK_CLIENT_SECRET', help: 'Secret for the work feed\'s own OAuth client.' },
+        { key: 'BURROW_CAL_WORK_REFRESH_TOKEN', help: 'OAuth refresh token for the work feed; needs the work calendar id.' },
+        { key: 'BURROW_CAL_WORK_CALENDAR_ID', help: 'Google calendar id for the work feed; defaults to primary.' },
+        { key: 'BURROW_CAL_WORK_PERSON', help: 'Family username the work feed is bound to, e.g. alex.' },
+        { key: 'BURROW_CAL_WORK_LABEL', help: 'Name the wall and desk show for the work feed, e.g. Dad.' },
+        { key: 'BURROW_CAL_WALL_ACCOUNT', help: 'Google address of the wall\'s own account; the wall checks it against the event creator.' },
+        { key: 'BURROW_CAL_WALL_CLIENT_ID', help: 'OAuth client id for the wall\'s own Google account.' },
+        { key: 'BURROW_CAL_WALL_CLIENT_SECRET', help: 'Secret for the wall\'s own OAuth client.' },
+        { key: 'BURROW_CAL_WALL_REFRESH_TOKEN', help: 'Refresh token for the wall\'s own account; used for events added at the wall.' },
+        { key: 'BURROW_CAL_POLL_MS', help: 'Milliseconds between calendar polls; default 300000 (5 minutes).' },
+      ],
+    },
   },
   {
     id: 'ask',
@@ -180,7 +196,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_COIN_NAME', label: 'Coin name', kind: 'text', help: 'Default Coin.' },
       { key: 'BURROW_TZ', label: 'Timezone', kind: 'text', help: 'An IANA name, e.g. America/Chicago. Used by the calendar and date arithmetic.' },
       { key: 'BURROW_DEMO_MODE', label: 'Demo mode', kind: 'text', help: 'Set to off to stop the sample data. Blank leaves the default on when an integration is unconfigured.' },
-      { key: 'BURROW_WALL_NETS', label: 'Wall networks', kind: 'text', help: 'Which addresses may write from the wall: loopback, private, or a list of CIDRs. Default 127.0.0.1,::1,private.' },
+      { key: 'BURROW_WALL_NETS', label: 'Wall networks', kind: 'text', help: 'Which addresses may write from the wall: loopback, private, or a list of CIDRs. Default 127.0.0.1,::1.' },
       { key: 'BURROW_ALLOWED_HOSTS', label: 'Allowed host names', kind: 'text', help: 'Optional comma-separated Host allowlist for the whole app. Blank accepts any host.' },
       { key: 'BURROW_TRUST_PROXY', label: 'Trust reverse-proxy headers', kind: 'text', help: 'Set to 1 only behind a proxy you control: it makes forwarded client addresses and secure cookies trusted. Read at startup.', restart: true },
     ],
@@ -190,6 +206,10 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
 const FIELDS: readonly SettingField[] = INTEGRATION_GROUPS.flatMap((group) => group.fields);
 const FIELD_BY_KEY: ReadonlyMap<string, SettingField> = new Map(FIELDS.map((field) => [field.key, field]));
 export const INTEGRATION_KEYS: ReadonlySet<string> = new Set(FIELD_BY_KEY.keys());
+/** Keys shown as environment-only; an old saved row for one of these is ignored. */
+const ENV_ONLY_KEYS: ReadonlySet<string> = new Set(
+  INTEGRATION_GROUPS.flatMap((group) => group.envOnly?.fields.map((field) => field.key) ?? []),
+);
 
 /** Names that must never be echoed back, or written to an audit row. */
 export function isSecretKey(key: string): boolean {
@@ -220,6 +240,22 @@ function readStored(db: DB): Map<string, string> {
  * saved value behind in the process environment.
  */
 const baselines = new WeakMap<Env, Map<string, string | undefined>>();
+const warnedIgnoredRows = new WeakSet<DB>();
+
+/** Say once which old saved rows are now environment-only and ignored. Key names only, never values. */
+function warnIgnoredRows(db: DB): void {
+  if (warnedIgnoredRows.has(db)) return;
+  warnedIgnoredRows.add(db);
+  try {
+    const rows = db.query<{ key: string }, []>('SELECT key FROM integration_settings ORDER BY key').all();
+    const ignored = rows.map((row) => row.key).filter((key) => ENV_ONLY_KEYS.has(key));
+    if (ignored.length) {
+      console.warn(`[integrations] ignoring saved values that are now environment-only: ${ignored.join(', ')}`);
+    }
+  } catch {
+    // The settings table is not migrated yet.
+  }
+}
 
 function baselineFor(env: Env): Map<string, string | undefined> {
   let map = baselines.get(env);
@@ -235,6 +271,7 @@ function baselineFor(env: Env): Map<string, string | undefined> {
  * hand every other offered key back to whatever it was.
  */
 export function applyStoredSettings(db: DB, env: Env = process.env): void {
+  warnIgnoredRows(db);
   const stored = readStored(db);
   const baseline = baselineFor(env);
   for (const key of INTEGRATION_KEYS) {
@@ -277,6 +314,7 @@ export function integrationStatus(db: DB, env: Env = process.env): IntegrationsS
       id: group.id,
       title: group.title,
       note: group.note,
+      ...(group.envOnly ? { envOnly: group.envOnly } : {}),
       fields: group.fields.map((field) => {
         const saved = stored.get(field.key);
         const fromEnv = env[field.key] ?? '';

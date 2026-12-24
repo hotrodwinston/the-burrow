@@ -31,7 +31,7 @@ A card that asks what a verse means, in a parent's words. The Burrow may draft o
 _Avoid_: question note, quiz, comprehension check
 
 **Mail** (`owlery`):
-The family mail and kitchen wall Note Board module (`owlery_letters`, `owlery_note_sheets`). Delivery is known; reading is private.
+The family mail module (`owlery_letters`). Delivery is known; reading is private.
 
 **Groceries & Dinner** (`grocery`):
 The shared household shopping list (`grocery_items`) and daily dinner line (`grocery_dinners`).

@@ -75,17 +75,16 @@ const board: TasksBoard = {
     items: Array.from({ length: 4 }, (_, n) => ({ id: `t${index}${n}`, name: 'Sweep', done: index === 2 || n < index % 3 } as never)),
   })),
 };
-const NOTE = { ink: { strokes: [{ id: 'lineAAAA1', p: [[10, 10], [200, 120]], c: 'blue', w: 2 }] }, updated_at: at(-30).toISOString(), rev: 2 };
-
-function panel(extra: { blocks?: Record<string, unknown>; today?: string } = {}): WallPanel {
+function panel(extra: { blocks?: Record<string, unknown>; today?: string; branding?: WallPanel['branding'] } = {}): WallPanel {
   return {
     today: extra.today ?? NOW.toISOString(),
+    ...(extra.branding ? { branding: extra.branding } : {}),
     blocks: {
       calendar: calendar([event('a', 'Lunch out', -150), event('b', "Cora's piano lesson", 60), event('c', 'Delia and Mama swim', 120), event('d', 'Board game evening', 240), event('e', 'Evening walk', 300)],
         { countdowns: [{ id: 'c1', label: 'Lake trip', date: '2026-11-26', days_left: 4, words: '4 days', auto: false }] }),
       grocery: { items: [], dinner: [{ day: DAY, dish: 'Potato soup' }] },
       map: { weather: { now: { condition: 'partlycloudy', temperature: 61.4, unit: '°F', observed_at: at(-20).toISOString(), stale: false }, forecast: [{ day: DAY, condition: 'partlycloudy', high: 64, low: 45 }], forecast_at: at(-25).toISOString() } },
-      owlery: { flights: [], broadcasts: [], note: NOTE },
+      owlery: { flights: [], broadcasts: [] },
       tasks: board,
       pensieve: { status: 'ok', asOf: at(-60).toISOString(), slides: SLIDES, people: PEOPLE, front: { rest: { ...REST_DEFAULT }, live: [] } },
       ...(extra.blocks ?? {}),
@@ -121,7 +120,8 @@ describe('when it is up', () => {
     expect(shell).toContain('<FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />');
     // Up, it carries its masthead, the date and a lead photograph from this day in an earlier year.
     const html = draw();
-    expect(html).toContain('alt="The Daily Burrow"');
+    expect(html).toContain('<h1 class="wall-front-title">The Daily Burrow</h1>');
+    expect(html).not.toContain('wall-front-masthead');
     expect(text(html)).toContain('Sunday, November 22, 2026');
     expect(html).toContain(`src="${SLIDES[0]!.src}"`);
     expect(text(html)).toContain('Eight Years Ago Today');
@@ -176,6 +176,8 @@ describe('when it is up', () => {
     expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'night')?.ready).toBe(true);
     expect(wallSettingsPage('/wall-settings/night', 'admin')).toBe('night');
     expect(wallSettingsPage('/wall-settings/night', 'member')).toBeNull();
+    expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'note')).toBeUndefined();
+    expect(wallSettingsPage('/wall-settings/note', 'admin')).toBeNull();
     const page = renderToStaticMarkup(createElement(night.NightHoursView, { page: { rest: { from: '21:00', to: '06:00' }, set: false }, problem: '', busy: false, onStep: () => {}, onBack: () => {} }));
     for (const words of ['Night hours', 'Rests from', '9:00 PM', 'Wakes at', '6:00 AM', 'The newspaper never opens at night.', 'Timers, Pat and the board still work.', '9 hours']) expect(text(page)).toContain(words);
     expect(page.match(/<button/g)?.length).toBe(5);
@@ -457,7 +459,7 @@ describe('the page and a running timer', () => {
         shown.push(wall.left()[0]!);
       }
       const ticked = wall.counts();
-      for (const quiet of ['FrontPage', 'FrontPageLayer', 'FrontPageView', 'LeadPhoto', 'Masthead']) expect(ticked[quiet], quiet).toBe(risen[quiet]);
+      for (const quiet of ['FrontPage', 'FrontPageLayer', 'FrontPageView', 'LeadPhoto']) expect(ticked[quiet], quiet).toBe(risen[quiet]);
       expect(ticked.FrontTimerHoldsGate).toBe(risen.FrontTimerHoldsGate! + 10);
       expect(ticked.StopOrHeadline).toBe(risen.StopOrHeadline! + 10);
       expect(shown).toEqual(['14:58left', '14:57left', '14:56left', '14:55left', '14:54left', '14:53left', '14:52left', '14:51left', '14:50left', '14:49left']);
@@ -529,7 +531,7 @@ describe('the page and a running timer', () => {
 });
 
 describe('what it says', () => {
-  test('items: the next events with their faces, the weather, the nearest countdown, tonight\'s dinner, the note and the four kids\' rings, each in words', () => {
+  test('items: the next events with their faces, the weather, the nearest countdown, tonight\'s dinner and the four kids\' rings, each in words', () => {
     const html = draw();
     const words = text(html);
     // The day ahead: only events still to come, next first, at most three, the count in the headline.
@@ -544,22 +546,22 @@ describe('what it says', () => {
     expect(words).toContain('next');
     expect(html).toContain('data-event-faces="u-cora"');
     expect(html).toContain('data-event-faces="u-delia u-mama"');
-    // The weather, the supper, the countdown, the note.
+    // The weather, the supper, the countdown.
     expect(words).toContain('61°');
     expect(words).toContain('Partly cloudy');
     expect(words).toContain('High 64° · Low 45°');
     expect(words).toContain('Potato soup');
     expect(html).toContain('data-front-countdown="c1"');
     expect(words).toMatch(/4 days until Lake trip/);
-    expect(html).toContain('data-front-item="note"');
+    expect(html).not.toContain('data-front-item="note"');
     // Six rings, each with a name and a count in words; a finished one says so and wears a tick.
     expect(html.match(/class="wall-front-girl"/g)?.length).toBe(6);
     expect(words).toContain('All done!');
     expect(html).toContain('data-done="true"');
     expect(html).toContain('wall-front-tick');
-    // Nothing missing is drawn as an empty item: no dinner, no countdown, no note says so once, in words.
-    const bare = text(draw({ panel: panel({ blocks: { grocery: { items: [] }, owlery: { flights: [], broadcasts: [], note: null }, calendar: calendar([]) } }) }));
-    expect(bare).toContain('No supper, countdown or note on the board yet');
+    // Nothing missing is drawn as an empty item: no dinner and no countdown says so once, in words.
+    const bare = text(draw({ panel: panel({ blocks: { grocery: { items: [] }, owlery: { flights: [], broadcasts: [] }, calendar: calendar([]) } }) }));
+    expect(bare).toContain('No supper or countdown on the board yet');
     expect(bare).toContain('Nothing More on the Calendar Today');
   });
 
@@ -691,7 +693,7 @@ describe('what it says', () => {
       expect(nophoto).toHaveLength(1);
       expect(nophoto[0]!.textContent).toContain('No Live Photos from this day in earlier years');
       expect(dom.container.findAll('data-front-lead')).toHaveLength(0);
-      // Zero photo <img> elements (only the masthead / kit marks may exist, never a pensieve asset img).
+      // Zero photo <img> elements (only kit marks may exist, never a pensieve asset img).
       const photoImgs = dom.container.findAll('src').filter((el) => el.tagName.toLowerCase() === 'img' && (el.getAttribute('src') ?? '').includes('/pensieve/asset/'));
       expect(photoImgs).toHaveLength(0);
       // The day's news is still printed.
@@ -1110,6 +1112,19 @@ describe('what it says', () => {
     expect(turning).toBe(`<link rel="preload" as="image" href="${two}"/><link rel="preload" as="image" href="${one}"/><button type="button" class="wall-front-lead" data-front-lead="" data-photo-open="" data-turning="true" aria-label="2020. Open this photograph in the photo viewer"><span class="wall-front-page wall-front-page-under"><span class="wall-front-face">${plate(two)}<i class="wall-front-screen"></i><i class="wall-front-vign"></i><i class="wall-front-shade"></i></span></span><span class="wall-front-page wall-front-page-top"><span class="wall-front-face wall-front-face-front">${plate(one)}<i class="wall-front-screen"></i><i class="wall-front-vign"></i><i class="wall-front-shade"></i><i class="wall-front-curl"></i></span><span class="wall-front-face wall-front-face-back"></span></span></button>`);
   });
 
+  test('daily title branding names the masthead, footer and screen-reader label', () => {
+    const branded = panel({ branding: { houseName: 'The Oak House', dailyTitle: 'The Daily Oak', coinName: 'Oak Koin' } });
+    const html = draw({ panel: branded });
+    expect(html).toContain('aria-label="The Daily Oak"');
+    expect(html).toContain('<h1 class="wall-front-title">The Daily Oak</h1>');
+    expect(text(html)).toContain('The Daily Oak · Page one');
+    expect(html).not.toContain('aria-label="The Daily Burrow"');
+    expect(text(html)).not.toContain('The Daily Burrow · Page one');
+    const blank = draw({ panel: panel({ branding: { houseName: 'The Oak House', dailyTitle: '   ', coinName: 'Oak Koin' } }) });
+    expect(blank).toContain('aria-label="The Daily Burrow"');
+    expect(blank).toContain('<h1 class="wall-front-title">The Daily Burrow</h1>');
+  });
+
   test('timer shows: a running timer takes the headline\'s place with its name and time left', () => {
     const timer: TimerFront = { id: 't1', label: 'Cookies timer', short: 'Cookies', secondsLeft: 462, clock: '7:42', totalSeconds: 720, share: 36, soon: false };
     const words = text(draw({ timers: [timer, { ...timer, id: 't2', label: 'Pasta timer', short: 'Pasta', clock: '15:00' }] }));
@@ -1156,10 +1171,13 @@ describe('the wall\'s rules on the page', () => {
     }
   });
 
-  test('the photograph is the one memory the front page draws, and the masthead is no photograph', () => {
+  test('the photograph is the one memory the front page draws, and the title is plain text', () => {
     const drawing = frontFiles().filter((file) => /<img\b/.test(source(file))).sort();
-    expect(drawing).toEqual([`${FRONT_DIR}/LeadPhoto.tsx`, `${FRONT_DIR}/Masthead.tsx`]);
-    expect(source(`${FRONT_DIR}/Masthead.tsx`)).not.toMatch(/pensieve\/asset|memories\/model|PensieveSlide/);
+    expect(drawing).toEqual([`${FRONT_DIR}/LeadPhoto.tsx`]);
+    expect(source(`${FRONT_DIR}/FrontPageView.tsx`)).not.toMatch(/masthead\.svg|pensieve\/asset|memories\/model|PensieveSlide/);
+    expect(source(`${FRONT_DIR}/wall-front.css`)).not.toMatch(/(?:^|[;{])\s*color:\s*var\(--bg\)/);
+    expect(source(`${FRONT_DIR}/wall-front.css`)).toMatch(/\.wall-front-left\s*\{[^}]*color:\s*var\(--news-paper\)/);
+    expect(source(`${FRONT_DIR}/wall-front.css`)).toMatch(/\.wall-front-bar i\s*\{[^}]*background:\s*var\(--news-paper\)/);
     expect(source('test/wall-memories.test.tsx')).toContain("'wall/front/LeadPhoto.tsx'");
   });
 });

@@ -6,7 +6,7 @@
  * Approved mockup beats-9-parents.html, screens 5 and 6: the price list the
  * girls see at the wall, each thing with its picture, name and price; tap one to
  * change it, or add one. A picture is chosen from the painted set by its word;
- * its box draws the kit's `shop/<key>` (KitPicture, the file the wall draws too),
+ * its box draws the kit's `shop/<key>` (KitPicture, the picture the wall draws too),
  * and stays empty when the kit holds no such picture. Nothing is preset. Taking a thing out keeps it, because a request names it.
  */
 import { useRef, useState } from 'react';

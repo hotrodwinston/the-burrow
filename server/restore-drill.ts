@@ -355,6 +355,11 @@ const CALENDAR_WALL_CARRIED: Record<string, readonly string[]> = {
   calendar_wall_setting: ['id', 'allow_adds'],
 };
 
+/** Which built-in holidays show: the enabled slugs travel in calendar/holidays.json only when changed. */
+const CALENDAR_HOLIDAY_CARRIED: Record<string, readonly string[]> = {
+  calendar_holiday_settings: ['id', 'enabled'],
+};
+
 /** Columns that hold a person's id, compared by her name, since a restore gives everyone a new id. */
 const STUDY_PERSON_COLUMNS = new Set(['user_id', 'by_user', 'added_by', 'set_by', 'created_by', 'updated_by', 'edited_by', 'approved_by', 'switched_by']);
 
@@ -387,12 +392,6 @@ function studyRowsOf(db: DB, table: string, columns: string[]): Map<string, Fiel
     (row) => String(row['@key']),
   );
 }
-
-/** The family's note board (owlery/note.json, run ISA wall-kit F6): every column is carried, and no column names a person. */
-const NOTE_CARRIED: Record<string, readonly string[]> = {
-  owlery_note_sheets: ['id', 'state', 'rev', 'started_at', 'updated_at', 'cleared_at', 'clear_op'],
-  owlery_note_strokes: ['id', 'sheet', 'seq', 'stroke', 'drawn_at'],
-};
 
 /**
  * Exported columns of the content-compared tables. Row identities can travel
@@ -434,8 +433,9 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   calendar_countdown_hidden: ['kind', 'person_id', 'day', 'hidden_by'],
   // The wall's own events and the adding switch (wall beats F7): every column is in calendar/wall-events.json.
   ...CALENDAR_WALL_CARRIED,
+  // Holiday choices: every column is in calendar/holidays.json when they differ from all on.
+  ...CALENDAR_HOLIDAY_CARRIED,
   ...STUDY_CARRIED,
-  ...NOTE_CARRIED,
 };
 
 /** How the two databases a comparison reads are named in what it reports. */
@@ -775,12 +775,6 @@ function cardlessDifferences(a: Fields[], b: Fields[], sides: Sides): string[] {
   ];
 }
 
-/** Card-less reviews of two databases, as a multiset of their exported answer fields. */
-export function cardlessReviewDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORED): string[] {
-  const columns = comparedColumns(a, 'reviews');
-  return cardlessDifferences(reviewsOf(a, columns).cardless, reviewsOf(b, columns).cardless, sides);
-}
-
 /** Independent database comparison, not the module's export or restore reader. */
 function taskRowsOf(db:DB,table:string,columns:string[]):Map<string,Fields> {
   const people=new Map(db.query<{id:string;name:string},[]>('SELECT id,name FROM users').all().map(p=>[p.id,p.name]));
@@ -802,7 +796,7 @@ function taskRowsOf(db:DB,table:string,columns:string[]):Map<string,Fields> {
 export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORED): string[] {
   for (const db of [a, b]) {
     for (const table of new Set([...Object.keys(RESTORE_TIME_COLUMNS), ...Object.keys(NOT_COMPARED_COLUMNS), ...Object.keys(CARRIED_COLUMNS)])) {
-      if ((table in STUDY_CARRIED || table in NOTE_CARRIED || table in CALENDAR_WALL_CARRIED) && !hasTable(db, table)) continue;
+      if ((table in STUDY_CARRIED || table in CALENDAR_WALL_CARRIED || table in CALENDAR_HOLIDAY_CARRIED) && !hasTable(db, table)) continue;
       comparedColumns(db, table);
     }
   }
@@ -839,12 +833,12 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
     ...Object.keys(STUDY_CARRIED)
       .filter((table) => hasTable(a, table) && hasTable(b, table))
       .flatMap((table) => both(table, (db, columns) => studyRowsOf(db, table, columns))),
-    // The family's note board, every column, rows named by their own id (run ISA wall-kit F6).
-    ...Object.keys(NOTE_CARRIED)
-      .filter((table) => hasTable(a, table) && hasTable(b, table))
-      .flatMap((table) => both(table, (db, columns) => studyRowsOf(db, table, columns))),
     // The wall's own events and the adding switch (wall beats F7), by primary key, people by name.
     ...Object.keys(CALENDAR_WALL_CARRIED)
+      .filter((table) => hasTable(a, table) && hasTable(b, table))
+      .flatMap((table) => both(table, (db, columns) => studyRowsOf(db, table, columns))),
+    // Which built-in holidays show, by its one row.
+    ...Object.keys(CALENDAR_HOLIDAY_CARRIED)
       .filter((table) => hasTable(a, table) && hasTable(b, table))
       .flatMap((table) => both(table, (db, columns) => studyRowsOf(db, table, columns))),
   ];

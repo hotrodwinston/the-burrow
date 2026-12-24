@@ -192,7 +192,6 @@ carries `opened_at`.
 | `POST /letters/:id/open` | addressed letters only — a broadcast never "opens" |
 | `POST /owl` | `{ portrait: 1–4, name: 1–40 chars }`, once per person |
 | `PATCH /owl/:userId` [admin] | `{ portrait?, name? }` |
-| `GET /note` · `POST /note` | shared kitchen wall finger-drawn Note Board (`owlery_note_sheets`) |
 
 A letter needs words, a drawing, or a voice. A voice needs both its media id and
 its length (≤60 s, ≤5 MB, and the media must be `kind: audio`). A letter is
@@ -382,7 +381,6 @@ and LAN only; requests carrying untrusted reverse-proxy headers (`cf-connecting-
 | `GET /api/panel/m/pensieve/memories` | the kitchen wall's memories viewer: today's stored photos by year; answers only networks named in `BURROW_WALL_NETS`, 404 anywhere else |
 | `ANY /api/panel/m/tasks/…` | Tasks board and PIN-session API prefix; LAN only |
 | `ANY /api/panel/m/map/…` | Map and Timer panel API prefix; LAN only |
-| `ANY /api/panel/m/owlery/…` | Wall Note Board read/write API prefix; writes gated by `BURROW_WALL_NETS` |
 
 ---
 

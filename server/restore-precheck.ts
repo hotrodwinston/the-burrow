@@ -75,17 +75,6 @@ function deckName(file: string, text: string): string {
   return (md.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? file.slice('scriptorium/'.length).replace(/\.md$/, '')).trim();
 }
 
-/**
- * The deck name the pre-check reads from a deck file's bytes, by the same two
- * steps it takes. Exported for the test that ties it, shape by shape, to the
- * name a real `restore()` stores.
- */
-export function deckNameInExport(file: string, bytes: Uint8Array): string {
-  const text = decoded(bytes);
-  if (text === null) throw new Error(`${file} is not valid UTF-8 text`);
-  return deckName(file, text);
-}
-
 /** Every .md and .json path under `dir`, relative and sorted; `media/` folders hold bytes. */
 function textFiles(root: string, dir: string): string[] {
   const out: string[] = [];

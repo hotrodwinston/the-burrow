@@ -149,9 +149,7 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     const MEMORIES = ['screens/PensieveWall.tsx', 'wall/front/LeadPhoto.tsx', 'wall/home/PhotoCard.tsx', 'wall/memories/Memories.tsx'];
     const NOT_MEMORIES: Record<string, string> = {
       'wall/people/PersonMark.tsx': 'a family member\'s face, a crop a parent picked, served by the faces read; never a Pensieve memory',
-      'wall/kit/KitPicture.tsx': 'painted pictures the Burrow serves from /wall/kit/; no photo at all',
       'wall/views/WallHouse.tsx': 'a house camera\'s still from the Map\'s snapshot read (the card PanelMapView drew before the new Map); never a Pensieve memory',
-      'wall/front/Masthead.tsx': 'the front page\'s title, the kit\'s painted masthead; no photo at all',
     };
     expect(drawing).toEqual([...MEMORIES, ...Object.keys(NOT_MEMORIES)].sort());
     // A file that is not a memory never draws one: it holds no Pensieve photo address and does not import the viewer's model.

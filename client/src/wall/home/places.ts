@@ -11,14 +11,13 @@
  * that attribute.
  *
  * The boxes are the approved mockup's (beats-1-home.html at ?state=fullest,
- * approved on 2026-11-22): the note, six balances, a countdown, the
- * weather, the Timer control and the running timers all at their longest.
+ * approved on 2026-11-22): six balances, a countdown, the weather, the Timer
+ * control and the running timers all at their longest.
  * test/wall-beats-places.test.ts holds them to the stage, to their cards and
  * to each other, and holds wall-places.css to these numbers.
  */
 import { READY as WEATHER } from '../weather/HeaderWeather.tsx';
 import { READY as TIMER } from '../timer-start/TimerControl.tsx';
-import { READY as NOTE } from '../note/NoteSlip.tsx';
 import { READY as DINNER } from '../dinner/DinnerLine.tsx';
 import { READY as COUNTDOWN } from '../countdowns/CountdownLine.tsx';
 import { READY as KOIN } from '../koin/KoinBadge.tsx';
@@ -31,12 +30,12 @@ import { comingCountdowns } from '../countdowns/countdowns.ts';
 import { dinnerOn } from '../dinner/dinner.ts';
 import { currentWeather } from '../weather/sky.ts';
 
-export const WALL_PLACE_IDS = ['weather', 'timer', 'note', 'dinner', 'countdown', 'koin', 'people'] as const;
+export const WALL_PLACE_IDS = ['weather', 'timer', 'dinner', 'countdown', 'koin', 'people'] as const;
 export type WallPlaceId = (typeof WALL_PLACE_IDS)[number];
 
 /** Each place's lane switch, read from the lane's own file. */
 export const WALL_PLACE_READY: Readonly<Record<WallPlaceId, boolean>> = {
-  weather: WEATHER, timer: TIMER, note: NOTE, dinner: DINNER, countdown: COUNTDOWN, koin: KOIN, people: PEOPLE,
+  weather: WEATHER, timer: TIMER, dinner: DINNER, countdown: COUNTDOWN, koin: KOIN, people: PEOPLE,
 };
 
 /** The places that are on, in a fixed order; empty while every lane is off. */
@@ -100,8 +99,6 @@ export const WALL_PLACES = {
   weather: { lane: 'D3', in: 'header', width: 340, height: 104 },
   /** The header, after the running timers' pills: the wide TIMER control, or 80 by 80 when timers run (ISC-95). */
   timer: { lane: 'I', in: 'header', width: 240, minWidth: 80, height: 80 },
-  /** Pinned to the left of Today, on the stage itself, its pin included. */
-  note: { lane: 'E', in: 'stage', left: 44, top: 560, width: 260, height: 300, rotate: -2.4 },
   /** Over the Today card's foot, inside its padding: the dinner mark, DINNER and tonight's dish (ISC-92). */
   dinner: { lane: 'D10', in: 'today', left: 364, top: 748, width: 916, height: 66 },
   /** The Tasks card's foot, in place of "Tap your name": the nearest countdown (ISC-37). */

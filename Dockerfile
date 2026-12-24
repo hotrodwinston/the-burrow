@@ -2,6 +2,8 @@ FROM oven/bun:1
 
 WORKDIR /app
 
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+
 COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile
 
@@ -11,6 +13,7 @@ RUN bun run build && mkdir -p /app/var && chown -R bun:bun /app && chmod 0777 /a
 ENV NODE_ENV=production
 ENV BURROW_PORT=7780
 ENV BURROW_HOST=0.0.0.0
+ENV BURROW_FFMPEG=/usr/bin/ffmpeg
 
 EXPOSE 7780
 

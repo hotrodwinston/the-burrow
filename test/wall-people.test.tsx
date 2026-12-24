@@ -116,6 +116,6 @@ describe('filter clears: the wall is shared, so going home shows everyone again 
     // (WallViewHost draws a door only while its view shows; the idle return and Home both set the view to home).
     const page = source('client/src/wall/views/week/WallWeek.tsx');
     expect(page).toMatch(/useEffect\(\(\) => \{\n    weekStore\.reset\(\);\n    return \(\) => weekStore\.reset\(\);\n  \}, \[\]\);/);
-    expect(source('client/src/wall/views/WallViewHost.tsx')).toContain(") : view === 'day' ? (\n        <WallDayDoor");
+    expect(source('client/src/wall/views/WallViewHost.tsx')).toContain("{view === 'day' ? (\n        <WallDayDoor");
   });
 });

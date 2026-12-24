@@ -343,7 +343,7 @@ describe('migration names held for the lanes', () => {
   const slot = (name: string) => /^([a-z]+\/\d{3})_/.exec(name)?.[1];
 
   test('each held name is one module and number, and no two share a number', () => {
-    expect(held.length).toBeGreaterThanOrEqual(9);
+    expect(held.length).toBeGreaterThanOrEqual(8);
     for (const name of held) expect(name, name).toMatch(/^[a-z]+\/\d{3}_[a-z_]+\.sql$/);
     expect(new Set(held.map(slot)).size).toBe(held.length);
     expect(held).toEqual(expect.arrayContaining(['tasks/004_pin_wait.sql', 'tasks/005_koin.sql']));

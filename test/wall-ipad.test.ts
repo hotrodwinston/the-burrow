@@ -174,7 +174,7 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(cards.header).toEqual(WALL_CARDS.header);
   });
 
-  test('the dinner line, the pinned actions and the note match their boxes and leave their gaps', () => {
+  test('the dinner line and the pinned actions match their boxes and leave their gaps', () => {
     const dinner = rule(`${BASE} .wall-home > .wall-place[data-place="dinner"]`);
     expect(px(dinner.top, 'dinner top')).toBe(DINNER_IPAD.top);
     // Inside Today's foot: the card's bottom less its 26 px padding is the line's bottom.
@@ -187,11 +187,11 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(PINNED_ACTIONS_IPAD.top).toBeGreaterThanOrEqual(photo.top + photo.height);
     expect(PINNED_ACTIONS_IPAD.top + PINNED_ACTIONS_IPAD.height).toBeLessThanOrEqual(WALL_IPAD_CARDS.verse.top);
 
-    // The note sits to the left of Today, centred on the taller card's band; the photo keeps its full width.
-    const note = rule(`${BASE} .wall-home > .wall-place[data-place="note"]`);
-    expect(px(note.top, 'note top')).toBe(820);
-    expect(WALL_IPAD_CARDS.today.top + (WALL_IPAD_CARDS.today.height - 300) / 2).toBe(820);
-    expect(source('client/src/wall/wall-places.css')).not.toMatch(/data-places~="note"\] \.wall-photo/);
+    // The home board no longer draws a note section.
+    expect(
+      RULES.some((one) => one.selectors.includes(`${BASE} .wall-home > .wall-place[data-place="note"]`)),
+    ).toBe(false);
+    expect(source('client/src/wall/wall-places.css')).not.toMatch(/data-place="note"/);
   });
 
   test('Today: the iPad budget is the 460 px card less its padding and label, and fits at least one more row', () => {
@@ -310,10 +310,6 @@ describe('the iPad overlays: inside the 1440 px stage, and only under the iPad a
     expect(rule(`${BASE} .wall-month-sheet.is-paged`).height).toBe('1252px');
     const bodyTop = 104 + 26 + 30;
     expect(bodyTop - 20 + 1252).toBeLessThanOrEqual(WALL_IPAD_H);
-    // The note keeps its 880 px sheet (its 1296 by 792 ink sheet stays whole) and centres it.
-    const note = rule(`${BASE} .wall-note-body`);
-    expect(note['margin-top']).toBe('auto');
-    expect(note['margin-bottom']).toBe('auto');
     // Pat's glow covers the 4:3 stage's corners: its width is at least the diagonal.
     const spin = rule(`${BASE} .wall-pat-spin`);
     expect(px(spin.width, 'pat spin width')).toBe(2560);

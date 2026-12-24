@@ -176,15 +176,6 @@ export function itemFor(entityId: string, env: Record<string, string | undefined
   return openHabItemMap(env)[entityId] ?? defaultItemFor(entityId);
 }
 
-/** The volume item openHAB installs usually pair with a Player; overridable through the map. */
-export function volumeItemFor(entityId: string, env: Record<string, string | undefined> = process.env): string {
-  return openHabItemMap(env)[`${entityId}:volume`] ?? `${itemFor(entityId, env)}_Volume`;
-}
-
-export function muteItemFor(entityId: string, env: Record<string, string | undefined> = process.env): string {
-  return openHabItemMap(env)[`${entityId}:mute`] ?? `${itemFor(entityId, env)}_Mute`;
-}
-
 /** The entity id an item's own name reads as, or undefined when it reads as none. */
 function entityIdFromName(name: string): string | undefined {
   const match = /^(.+)_([A-Z][A-Za-z0-9]*)$/.exec(name);

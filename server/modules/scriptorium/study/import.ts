@@ -6,13 +6,9 @@ import { did } from '../../../lib/ids.ts';
 import {
   DeckFileError,
   readApkg,
-  readApkgProgress,
   type Apkg,
-  type ApkgCardSchedule,
   type ApkgNote,
   type ApkgNoteType,
-  type ApkgProgress,
-  type ApkgReview,
 } from './apkg.ts';
 import { clozeNumbers, isNodeList, nodesText, sanitizeField, type CardNode } from './sanitize.ts';
 import {
@@ -128,67 +124,6 @@ export type DeckFile = Apkg;
 export function readPinnedDeckFile(map: VerseMap, which: string, bytes: Uint8Array): DeckFile {
   checkPinned(map, which, bytes);
   return readApkg(bytes);
-}
-
-// ── one person's progress (run ISA remembrall-study F12) ───────────
-
-/**
- * A deck file exported with its scheduling, read for the progress importer (`progress.ts`), which
- * never names the file format. `notes` and `media` are as `readApkg` reads them; `schedules` and
- * `history` are the person's own Anki state and review log.
- */
-export type ProgressFile = { file: DeckFile; schedules: ApkgCardSchedule[]; history: ApkgReview[]; collectionStart: number };
-export type ProgressSchedule = ApkgCardSchedule;
-export type ProgressReview = ApkgReview;
-
-/**
- * The progress table's pin for the exported file is `progressFileKey`; the bytes must be the ones
- * it pins. The only caller of `readApkgProgress`, and called only by the progress importer.
- */
-export function readProgressFile(progressMap: VerseMap, bytes: Uint8Array): ProgressFile {
-  checkPinned(progressMap, PROGRESS_FILE, bytes);
-  const file = readApkg(bytes);
-  const progress: ApkgProgress = readApkgProgress(bytes);
-  return { file, schedules: progress.cards, history: progress.reviews, collectionStart: progress.collectionStart };
-}
-
-/** The progress table's name for Alex's exported Family Verses (`data/remembrall/family-verses-progress-map.json`). */
-export const PROGRESS_FILE = 'family-verses-export';
-
-/**
- * The notes of the exported file the switch's table does not hold, into Family Verses with their
- * piles and places from the progress table (ISC-136). Each joins the verse named by `verseIds`
- * (reference key to verse id), which the caller made live or created. Their origin is the Reed
- * Verses note id, `family-verses.apkg:<nid>`, the same as the switch's notes: one collection, one
- * id space, so a card's id is the same function of its Anki note however it came in.
- */
-export function importAddedNotes(
-  db: DB,
-  input: { file: DeckFile; notes: readonly MapNote[]; deckId: string; verseIds: Map<string, string>; media: DeckMedia; at: string },
-): ImportResult {
-  const byId = new Map(fileNotes(input.file).map((fn) => [fn.note.id, fn]));
-  const fileKey = deckFileKey('family-verses');
-  const used = new Set<string>();
-  let cards = 0;
-  for (const row of input.notes) {
-    const fn = byId.get(row.nid);
-    if (!fn) throw new DeckFileError(`the progress table maps note ${row.nid}, which the exported file does not hold`);
-    if (row.cards !== fn.ords.length) throw new DeckFileError(`note ${row.nid} has ${fn.ords.length} cards; the progress table says ${row.cards}`);
-    const verseId = input.verseIds.get(referenceKey(row.verse));
-    if (!verseId) throw new DeckFileError(`note ${row.nid} names ${row.verse}, which has no verse to join`);
-    cards += writeNote(db, fn, {
-      deckId: input.deckId,
-      verseId,
-      pile: row.pile,
-      place: row.place,
-      origin: `${fileKey}:${row.nid}`,
-      media: input.media,
-      used,
-      at: input.at,
-    }).cards;
-  }
-  insertMediaRows(db, input.media, used, input.at, fileKey);
-  return { verses: input.verseIds.size, notes: input.notes.length, cards, media: used.size };
 }
 
 /** Every (note, card number) the file holds, as `<nid>:<ord>`. */

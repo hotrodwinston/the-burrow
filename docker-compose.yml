@@ -31,6 +31,7 @@ services:
       BURROW_TZ: ${BURROW_TZ:-America/Chicago}
       BURROW_WALL_NETS: ${BURROW_WALL_NETS:-127.0.0.1,::1,private}
       BURROW_TRUST_PROXY: ${BURROW_TRUST_PROXY:-0}
+      BURROW_ALLOWED_HOSTS: ${BURROW_ALLOWED_HOSTS:-}
       BURROW_DEMO_MODE: ${BURROW_DEMO_MODE:-}
       BURROW_HOUSE_NAME: ${BURROW_HOUSE_NAME:-}
       BURROW_DAILY_TITLE: ${BURROW_DAILY_TITLE:-}
@@ -45,16 +46,34 @@ services:
       BURROW_KEEPER_USERNAME: ${BURROW_KEEPER_USERNAME:-}
       BURROW_KEEPER_PASSWORD: ${BURROW_KEEPER_PASSWORD:-burrow-keeper}
 
-      # Google Calendar mirror (tokens from `bun tools/calendar-auth.ts`)
+      # Google Calendar. The iCal links can also be saved on the Calendar keeper
+      # page; every OAuth and mirror setting below is environment-only and is
+      # not editable in the app's Integrations page. Use OAuth only for a feed
+      # with no iCal link, or for the wall's own adds. Mint tokens locally with
+      # `bun tools/calendar-auth.ts`.
+      BURROW_CAL_FAMILY_ICAL_URL: ${BURROW_CAL_FAMILY_ICAL_URL:-}
+      BURROW_CAL_WORK_ICAL_URL: ${BURROW_CAL_WORK_ICAL_URL:-}
+      # Shared OAuth client (optional; used when a feed has no iCal link and for wall adds)
       BURROW_CAL_CLIENT_ID: ${BURROW_CAL_CLIENT_ID:-}
       BURROW_CAL_CLIENT_SECRET: ${BURROW_CAL_CLIENT_SECRET:-}
+      # Family feed: refresh token + calendar id, plus an optional own client
       BURROW_CAL_FAMILY_REFRESH_TOKEN: ${BURROW_CAL_FAMILY_REFRESH_TOKEN:-}
       BURROW_CAL_FAMILY_CALENDAR_ID: ${BURROW_CAL_FAMILY_CALENDAR_ID:-}
+      BURROW_CAL_FAMILY_CLIENT_ID: ${BURROW_CAL_FAMILY_CLIENT_ID:-}
+      BURROW_CAL_FAMILY_CLIENT_SECRET: ${BURROW_CAL_FAMILY_CLIENT_SECRET:-}
+      # Work feed: refresh token + calendar id (default primary), who it is, and an optional own client
       BURROW_CAL_WORK_REFRESH_TOKEN: ${BURROW_CAL_WORK_REFRESH_TOKEN:-}
       BURROW_CAL_WORK_CALENDAR_ID: ${BURROW_CAL_WORK_CALENDAR_ID:-}
       BURROW_CAL_WORK_PERSON: ${BURROW_CAL_WORK_PERSON:-}
       BURROW_CAL_WORK_LABEL: ${BURROW_CAL_WORK_LABEL:-}
+      BURROW_CAL_WORK_CLIENT_ID: ${BURROW_CAL_WORK_CLIENT_ID:-}
+      BURROW_CAL_WORK_CLIENT_SECRET: ${BURROW_CAL_WORK_CLIENT_SECRET:-}
+      # Wall's own Google account: signs events added at the wall, and checks the account
+      BURROW_CAL_WALL_ACCOUNT: ${BURROW_CAL_WALL_ACCOUNT:-}
+      BURROW_CAL_WALL_CLIENT_ID: ${BURROW_CAL_WALL_CLIENT_ID:-}
+      BURROW_CAL_WALL_CLIENT_SECRET: ${BURROW_CAL_WALL_CLIENT_SECRET:-}
       BURROW_CAL_WALL_REFRESH_TOKEN: ${BURROW_CAL_WALL_REFRESH_TOKEN:-}
+      # Poll interval in milliseconds (default 300000 = 5 minutes)
       BURROW_CAL_POLL_MS: ${BURROW_CAL_POLL_MS:-}
 
       # openHAB: items, commands, /rest/events, weather, zone mode
@@ -68,18 +87,26 @@ services:
       BURROW_OWM_API_KEY: ${BURROW_OWM_API_KEY:-}
       BURROW_OWM_CITY: ${BURROW_OWM_CITY:-}
       BURROW_OWM_UNITS: ${BURROW_OWM_UNITS:-}
+      BURROW_DINNER_SCRIPT: ${BURROW_DINNER_SCRIPT:-}
       BURROW_ZONE_MODE_SCRIPT: ${BURROW_ZONE_MODE_SCRIPT:-}
       BURROW_ZONE_MODE_LOCK: ${BURROW_ZONE_MODE_LOCK:-}
+      BURROW_ZONE_TIMER_RULE: ${BURROW_ZONE_TIMER_RULE:-}
+      BURROW_WALL_SATELLITE: ${BURROW_WALL_SATELLITE:-}
 
       # Home Assistant fallback for existing installs (openHAB wins when both set)
       BURROW_HASS_URL: ${BURROW_HASS_URL:-}
       BURROW_HASS_TOKEN: ${BURROW_HASS_TOKEN:-}
+      # Legacy names still read by older installs
+      BURROW_HA_URL: ${BURROW_HA_URL:-}
+      BURROW_HA_TOKEN: ${BURROW_HA_TOKEN:-}
 
       # Immich photos
       BURROW_IMMICH_URL: ${BURROW_IMMICH_URL:-}
       BURROW_IMMICH_KEY: ${BURROW_IMMICH_KEY:-}
       BURROW_PENSIEVE_CACHE: ${BURROW_PENSIEVE_CACHE:-}
       BURROW_PENSIEVE_CACHE_MB: ${BURROW_PENSIEVE_CACHE_MB:-}
+      BURROW_PENSIEVE_POLL_MS: ${BURROW_PENSIEVE_POLL_MS:-}
+      BURROW_FFMPEG: ${BURROW_FFMPEG:-/usr/bin/ffmpeg}
 
       # Pat voice webhooks (only for the reference Voice Assistant wiring)
       BURROW_PAT_USERNAME: ${BURROW_PAT_USERNAME:-}
@@ -95,7 +122,13 @@ services:
       BURROW_ASSISTANT_TTS_URL: ${BURROW_ASSISTANT_TTS_URL:-}
       BURROW_ASSISTANT_TTS_MODEL: ${BURROW_ASSISTANT_TTS_MODEL:-}
       BURROW_ASSISTANT_VOICE: ${BURROW_ASSISTANT_VOICE:-}
+      # Optional AI keys and Memory pacing
       BURROW_OPENAI_KEY: ${BURROW_OPENAI_KEY:-}
+      BURROW_ANTHROPIC_KEY: ${BURROW_ANTHROPIC_KEY:-}
+      BURROW_GEMINI_KEY: ${BURROW_GEMINI_KEY:-}
+      BURROW_NEW_PER_DAY: ${BURROW_NEW_PER_DAY:-}
+      BURROW_NEW_VERSES: ${BURROW_NEW_VERSES:-}
+      BURROW_MAX_REVIEWS: ${BURROW_MAX_REVIEWS:-}
 
       # The house announcement: one text entity your automation speaks
       BURROW_ANNOUNCE_ENTITY: ${BURROW_ANNOUNCE_ENTITY:-}

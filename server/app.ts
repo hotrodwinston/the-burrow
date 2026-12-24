@@ -33,7 +33,7 @@ import { markSeen, perchFor } from './perch.ts';
 import { mayHearVoice } from './modules/owlery/index.ts';
 import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
-import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
+import { hasUntrustedProxyHeader, inNets, wallNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
 import { isDemoMode, withRequestDemoMode } from './demo/index.ts';
 import { askAudio, askText, assistantStatus, MAX_AUDIO_BYTES } from './assistant.ts';
@@ -319,6 +319,18 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     throw notFound();
   }
 
+  // Every login-free wall write must come from the house's own networks. The
+  // route-level checks stay in place; this one closes any module write that
+  // forgot its own fence.
+  if (
+    req.method !== 'GET' &&
+    req.method !== 'HEAD' &&
+    path.startsWith('/api/panel/m/') &&
+    !inNets(ip, wallNets() ?? '127.0.0.1,::1')
+  ) {
+    throw notFound();
+  }
+
   const actor = resolveActor(db, req);
 
   // This exit must precede the Keeper gate: while impersonating, the current
@@ -510,51 +522,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     if (!mod?.panelApi) throw notFound('no such panel module');
     let subPath = '/' + rest.slice(modId.length).replace(/^\//, '');
     let panelBody = body;
-    if (isDemoMode() && modId === 'owlery' && req.method === 'POST' && subPath === '/note') {
-      if (!inNets(ip, process.env.BURROW_WALL_NETS)) throw forbidden('the note is written only at the kitchen wall');
-      const raw = await body<Record<string, unknown>>({ optional: true });
-      const first =
-        raw && typeof raw === 'object' && Array.isArray((raw as { strokes?: unknown }).strokes)
-          ? ((raw as { strokes: Record<string, unknown>[] }).strokes[0] ?? raw)
-          : raw;
-      const validColors = ['black', 'blue', 'red', 'green', 'gold', 'erase'];
-      const validWidths = [1, 2, 3];
-      const stroke =
-        first &&
-        typeof first === 'object' &&
-        typeof first.id === 'string' &&
-        Array.isArray(first.p) &&
-        typeof first.c === 'string' &&
-        validColors.includes(first.c) &&
-        typeof first.w === 'number' &&
-        validWidths.includes(first.w)
-          ? { id: first.id, p: first.p, c: first.c, w: first.w }
-          : {
-              id:
-                first && typeof first.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(first.id)
-                  ? first.id
-                  : `demo_${Date.now().toString(36).slice(-6)}ab`,
-              c:
-                first && typeof first.c === 'string' && validColors.includes(first.c)
-                  ? first.c
-                  : 'black',
-              w:
-                first && typeof first.w === 'number' && validWidths.includes(first.w)
-                  ? first.w
-                  : 2,
-              p:
-                first && Array.isArray(first.p) && first.p.length >= 2
-                  ? first.p
-                  : first && Array.isArray(first.points) && first.points.length >= 2
-                    ? first.points
-                    : [
-                        [24, 32],
-                        [180, 64],
-                      ],
-            };
-      subPath = '/note/strokes';
-      panelBody = async <T>() => stroke as unknown as T;
-    } else if (
+    if (
       isDemoMode() &&
       modId === 'map' &&
       req.method === 'POST' &&

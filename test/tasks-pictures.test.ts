@@ -36,6 +36,13 @@ describe('the painted set and what a stored picture draws (ISC-70, ISC-120)', ()
     for (const pick of TASK_PICTURES) expect(isTaskPicture(pick.key)).toBe(true);
   });
 
+  test('every kit picture has its drawing and no drawing is unlisted', () => {
+    const ids = Object.entries(KIT).flatMap(([place, entries]) => entries.map((entry) => `${place}/${entry.key}`));
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of ids) expect(KIT_ART[id], id).toBeTruthy();
+    expect(Object.keys(KIT_ART).sort()).toEqual([...new Set(ids)].sort());
+  });
+
   test('a key draws itself; an old glyph its key; the old generic glyph and an empty value the name\'s pick', () => {
     expect(taskPicture('dogs', 'whatever')).toBe('dogs');
     expect(taskPicture('🛏️', 'whatever')).toBe('bed');

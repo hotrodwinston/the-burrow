@@ -11,8 +11,26 @@
 import type { CalendarEvent } from './types.ts';
 import { shiftDay } from './time.ts';
 
+/** The 11 US federal holidays, in the order every surface lists them. */
+export const HOLIDAY_CATALOG = [
+  { slug: 'new-years', title: "New Year's Day" },
+  { slug: 'mlk', title: 'Martin Luther King Jr. Day' },
+  { slug: 'presidents', title: "Presidents' Day" },
+  { slug: 'memorial', title: 'Memorial Day' },
+  { slug: 'juneteenth', title: 'Juneteenth' },
+  { slug: 'independence', title: 'Independence Day' },
+  { slug: 'labor', title: 'Labor Day' },
+  { slug: 'columbus', title: 'Columbus Day' },
+  { slug: 'veterans', title: 'Veterans Day' },
+  { slug: 'thanksgiving', title: 'Thanksgiving Day' },
+  { slug: 'christmas', title: 'Christmas Day' },
+] as const;
+
+export type HolidaySlug = (typeof HOLIDAY_CATALOG)[number]['slug'];
+export const HOLIDAY_SLUGS: readonly HolidaySlug[] = HOLIDAY_CATALOG.map((holiday) => holiday.slug);
+
 type Holiday = {
-  slug: string;
+  slug: HolidaySlug;
   title: string;
   date: string;
 };
@@ -48,7 +66,7 @@ function observed(day: string): string {
   return day;
 }
 
-function fixed(year: number, month: number, day: number, slug: string, title: string): Holiday {
+function fixed(year: number, month: number, day: number, slug: HolidaySlug, title: string): Holiday {
   const actual = ymd(year, month, day);
   const date = observed(actual);
   return { slug, title: date === actual ? title : `${title} (observed)`, date };
@@ -89,8 +107,12 @@ function holidayEvent(holiday: Holiday): CalendarEvent {
   };
 }
 
-/** Every built-in holiday touching `from` to `to`, inclusive. */
-export function holidayEvents(from: string, to: string): CalendarEvent[] {
+/** Every built-in holiday touching `from` to `to`, inclusive; `enabled` limits which show. */
+export function holidayEvents(
+  from: string,
+  to: string,
+  enabled?: ReadonlySet<HolidaySlug>,
+): CalendarEvent[] {
   if (from > to) return [];
   const firstYear = Number(from.slice(0, 4));
   const lastYear = Math.min(9999, Number(to.slice(0, 4)) + 1);
@@ -98,6 +120,7 @@ export function holidayEvents(from: string, to: string): CalendarEvent[] {
   for (let year = firstYear; year <= lastYear; year += 1) {
     for (const holiday of holidaysForYear(year)) {
       if (holiday.date < from || holiday.date > to) continue;
+      if (enabled && !enabled.has(holiday.slug)) continue;
       out.push(holidayEvent(holiday));
     }
   }
@@ -124,13 +147,14 @@ export function overlayHolidays(
   events: readonly CalendarEvent[],
   from: string,
   to: string,
+  enabled?: ReadonlySet<HolidaySlug>,
 ): CalendarEvent[] {
   if (from > to) return [...events];
   const taken = new Set<string>();
   for (const event of events) {
     for (const day of event.days) taken.add(`${day}|${holidayKey(event.title)}`);
   }
-  const extra = holidayEvents(from, to).filter(
+  const extra = holidayEvents(from, to, enabled).filter(
     (event) => !taken.has(`${event.days[0]}|${holidayKey(event.title)}`),
   );
   return extra.length > 0 ? [...events, ...extra] : [...events];

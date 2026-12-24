@@ -106,14 +106,20 @@ openAs(STAMP.a);
 /** A screen's mount effect: each read's answer is delivered to its `.then`, which sets state; React renders that in a
  *  task of its own (`renderMs` after delivery: 0 is a free main thread) and the commit mutates `.main`. */
 function mountScreen(reads: (() => Promise<unknown>)[], renderMs = 0): void {
+  let renderPending = false;
+  const renderSoon = () => {
+    if (renderPending) return;
+    renderPending = true;
+    setTimeout(() => { renderPending = false; note('rendered'); mutate(); }, renderMs);
+  };
   for (const read of reads) {
     void read().then(() => {
       note('delivered');
       note(`outstanding at delivery ${kept.visitReads(kept.currentVisit()).outstanding}`);
-      setTimeout(() => { note('rendered'); mutate(); }, renderMs);
+      renderSoon();
     }, () => {
       note('read failed');                          // the screen renders its own error
-      setTimeout(() => { note('rendered'); mutate(); }, renderMs);
+      renderSoon();
     });
   }
 }

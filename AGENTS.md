@@ -14,7 +14,7 @@ The one load-bearing idea across the entire database is: **shared household cont
 
 - **Memory (`scriptorium`)**: `notes` and `cards` are shared (one row per memory verse, quote, or flashcard for the whole family), while `verse_state` and `review_state` are keyed by `(note_id, user_id)` / `(card_id, user_id)`. Every person carries an independent FSRS-6.0 spaced-repetition schedule over the same shared material.
 - **Tasks & Household Coins (`tasks`)**: task definitions (`tasks_tasks`) and chore zones are shared across the household, while task completion marks (`tasks_events`) and the coin ledger (`tasks_koin`) are append-only per person. Coin rows are immutable (enforced by SQLite triggers); a child's balance is always `SUM(amount)` over their `tasks_koin` rows, never a mutable column.
-- **Mail (`owlery`)**: `owlery_letters` and the kitchen wall's finger-drawn Note Board (`owlery_note_sheets`) are shared household surfaces with per-recipient mail delivery.
+- **Mail (`owlery`)**: `owlery_letters` and the kitchen wall's broadcasts are shared household surfaces with per-recipient mail delivery.
 - **Groceries & Tonight's Dinner (`grocery`)**: shared shopping list items (`grocery_items`) plus one shared dinner line per house day (`grocery_dinners`).
 - **The Calendar (`calendar`)**: shared household schedule (`calendar_events`) and durable countdowns (`calendar_countdowns`, `calendar_countdown_hidden`), with automatic 60-day birthday and holiday countdowns.
 - **Memories & The Daily Burrow (`pensieve`)**: On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo front page (`The Daily Burrow`).
@@ -69,13 +69,13 @@ When adding or removing a module, update this exact checklist:
 The kitchen wall (`/panel`) is a fixed **1920×1080** stage (`WALL_W = 1920`, `WALL_H = 1080` in `client/src/wall/contract.ts`). Whether displayed on a 27-inch wall monitor, a TV, or an iPad/tablet scaled to fit, its internal coordinate system is locked:
 
 - **Zero Scrollbars Ever**: at `1920×1080`, `document.documentElement.scrollWidth` must equal `1920` and `scrollHeight` must equal `1080`. Content inside cards must budget its row counts (like `TODAY_BUDGET` in `client/src/wall/home/today.ts`) rather than overflowing the stage.
-- **Fixed Card & Place Boxes (`client/src/wall/home/places.ts`)**: `WALL_CARDS` (`header`, `today`, `tasks`, `photo`, `verse`, `dock`) and `WALL_PLACES` (`weather`, `timer`, `note`, `dinner`, `countdown`, `koin`, `people`) define exact pixel bounding boxes so features never collide.
+- **Fixed Card & Place Boxes (`client/src/wall/home/places.ts`)**: `WALL_CARDS` (`header`, `today`, `tasks`, `photo`, `verse`, `dock`) and `WALL_PLACES` (`weather`, `timer`, `dinner`, `countdown`, `koin`, `people`) define exact pixel bounding boxes so features never collide.
 - **Arm's-Length Touch Ergonomics**:
   - Interactive touch targets on the wall must be at least **`64×64px`**.
   - Readable body text on wall cards must be at least **`20px`**.
 - **LAN-Only Wall Security**:
   - Every `/api/panel` and `/api/panel/*` route returns **HTTP `404`** if the request carries untrusted reverse-proxy headers (`cf-connecting-ip`, `x-forwarded-for`, `x-real-ip`, `forwarded`, `true-client-ip`) unless `BURROW_TRUST_PROXY=1`.
-  - Wall writes (such as Note pad saves, Timer starts, Burrow Koin reward requests, or wall calendar event adds) and full photo album reads require the client IP to match `BURROW_WALL_NETS` (which defaults to `127.0.0.1,::1` when unset).
+  - Wall writes (such as Timer starts, Burrow Koin reward requests, or wall calendar event adds) and full photo album reads require the client IP to match `BURROW_WALL_NETS` (which defaults to `127.0.0.1,::1` when unset).
 
 ---
 

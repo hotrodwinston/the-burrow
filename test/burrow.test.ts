@@ -60,9 +60,9 @@ import { addGuidedRecords, GUIDED_TABLES } from './guided-records-fixture.ts';
 const ROOT = join(import.meta.dir, '..');
 
 // ── Anki's history names, held to one function (ISC-30 and ISC-78 successors) ──
-/** Anki's schedule and review-log names the two deck-file sources may not use outside readApkgProgress. */
+/** Anki's schedule and review-log names the two deck-file sources may not use. */
 const READER_HISTORY_NAMES = /\b(revlog|ivl|factor|lapses|reps|odue|odid)\b/g;
-/** Anki's history names no source may use outside readApkgProgress. */
+/** Anki's history names no source may use. */
 const SOURCE_HISTORY_NAMES = /\b(ivl|factor|queue_type|revlog)\b/g;
 
 /** One top-level function's source, from `export function <name>(` to the first line that is just `}`. */
@@ -72,12 +72,6 @@ function functionSource(src: string, name: string): string {
   const end = src.indexOf('\n}\n', start);
   if (end < 0) throw new Error(`function ${name} has no end`);
   return src.slice(start, end + 3);
-}
-
-/** The source with readApkgProgress cut out, when it has one; otherwise the source whole. */
-function outsideProgressReader(src: string): string {
-  if (!src.includes('export function readApkgProgress(')) return src;
-  return src.replace(functionSource(src, 'readApkgProgress'), '');
 }
 
 function historyNamesIn(src: string, names: RegExp): string[] {
@@ -1324,17 +1318,16 @@ describe('authoring', () => {
   // would it be for you to update mine to match my Anki progress?", exported his deck with its
   // scheduling and on 2026-11-16 chose to bring it in. The switch's fresh start still holds for
   // everyone: `readApkg`, the switch's reader, still reads only those five card columns and no
-  // review log. Anki's history names may now appear in exactly one function, `readApkgProgress`
-  // in study/apkg.ts; its one caller is `readProgressFile` in study/import.ts, whose one caller is
-  // the progress importer (study/progress.ts). The switch reaches neither.
-  test('ISC-78 the switch reader reads no Anki scheduling history; only readApkgProgress does, for the progress importer alone', () => {
+  // review log. The dead progress importer was later removed, so no source reads Anki
+  // scheduling history.
+  test('ISC-78 the switch reader reads no Anki scheduling history and no progress reader remains', () => {
     const server = [...new Bun.Glob('**/*.ts').scanSync({ cwd: join(ROOT, 'server') })];
     expect(server.length).toBeGreaterThan(5);
     const read = (f: string) => readFileSync(join(ROOT, 'server', f), 'utf8');
     const naming = server.filter((f) => /apkg|anki2|collection\.anki/i.test(read(f))).sort();
     expect(naming).toEqual(['modules/scriptorium/study/apkg.ts', 'modules/scriptorium/study/import.ts']);
     for (const f of naming) {
-      const outside = f.endsWith('/apkg.ts') ? outsideProgressReader(read(f)) : read(f);
+      const outside = read(f);
       expect(historyNamesIn(outside, READER_HISTORY_NAMES), f).toEqual([]);
       expect((outside.match(/FROM cards\b/g) ?? []).length, f).toBeLessThanOrEqual(1);
     }
@@ -1346,35 +1339,27 @@ describe('authoring', () => {
     expect(columns).toEqual(['id', 'nid', 'ord', 'did', 'due']);
     expect(switchReader).not.toMatch(/readApkgProgress|revlog/);
 
-    // Who reaches the history reader: apkg.ts defines it, import.ts's readProgressFile calls it,
-    // and progress.ts is readProgressFile's only caller. The switch names neither.
+    // The progress importer is gone, so no progress reader remains anywhere.
     const callers = (name: string) => server.filter((f) => new RegExp(`\\b${name}\\b`).test(read(f))).sort();
-    expect(callers('readApkgProgress')).toEqual(['modules/scriptorium/study/apkg.ts', 'modules/scriptorium/study/import.ts']);
-    const importer = read('modules/scriptorium/study/import.ts');
-    expect(importer.match(/\breadApkgProgress\(/g)?.length).toBe(1);
-    expect(functionSource(importer, 'readProgressFile')).toMatch(/\breadApkgProgress\(/);
-    expect(callers('readProgressFile')).toEqual(['modules/scriptorium/study/import.ts', 'modules/scriptorium/study/progress.ts']);
+    expect(callers('readApkgProgress')).toEqual([]);
+    expect(callers('readProgressFile')).toEqual([]);
+    expect(server.some((f) => f.includes('progress.ts'))).toBe(false);
     const sw = read('modules/scriptorium/study/switch.ts');
     expect(sw).not.toMatch(/readApkgProgress|readProgressFile|progress\.ts/);
   });
 
-  test('ISC-78 and ISC-30 successors catch a history name planted outside readApkgProgress', () => {
+  test('ISC-78 and ISC-30 successors catch a history name planted outside readApkg', () => {
     const planted = [
       'export function readApkg(file: Uint8Array): Apkg {',
       "  const x = db.query('SELECT ivl FROM cards').all();",
       '}',
       '',
-      'export function readApkgProgress(file: Uint8Array): ApkgProgress {',
-      "  const y = db.query('SELECT ivl, reps FROM revlog').all();",
-      '}',
-      '',
     ].join('\n');
-    expect(historyNamesIn(outsideProgressReader(planted), READER_HISTORY_NAMES)).toEqual(['ivl']);
-    expect(historyNamesIn(outsideProgressReader(planted), SOURCE_HISTORY_NAMES)).toEqual(['ivl']);
+    expect(historyNamesIn(planted, READER_HISTORY_NAMES)).toEqual(['ivl']);
+    expect(historyNamesIn(planted, SOURCE_HISTORY_NAMES)).toEqual(['ivl']);
     const clean = planted.replace("'SELECT ivl FROM cards'", "'SELECT id FROM cards'");
-    expect(historyNamesIn(outsideProgressReader(clean), READER_HISTORY_NAMES)).toEqual([]);
-    // A file with no history reader is read whole.
-    expect(historyNamesIn(outsideProgressReader('const lapses = 1;\n'), READER_HISTORY_NAMES)).toEqual(['lapses']);
+    expect(historyNamesIn(clean, READER_HISTORY_NAMES)).toEqual([]);
+    expect(historyNamesIn('const lapses = 1;\n', READER_HISTORY_NAMES)).toEqual(['lapses']);
   });
 
   test('ISC-79 no owner field gates a write', () => {
@@ -1935,14 +1920,12 @@ describe('containment', () => {
     );
   });
 
-  // Successor, 2026-11-16: Alex's own Anki progress comes in (run ISA F12; Alex 2026-11-15, "How
-  // hard would it be for you to update mine to match my Anki progress?"). Anki's history names
-  // stay out of every source except the one reader, `readApkgProgress` in study/apkg.ts, whose
-  // callers the ISC-78 successor pins.
-  test('ISC-30 Anki scheduling history is read in one function only, readApkgProgress', () => {
+  // Successor, 2026-11-16: Alex's own Anki progress came in (run ISA F12). The
+  // dead importer was later removed, so no source reads Anki scheduling history.
+  test('ISC-30 Anki scheduling history is read in no source', () => {
     const files = sources();
     expect(files.some((f) => f.p === 'server/modules/scriptorium/study/apkg.ts')).toBe(true);
-    const offenders = files.flatMap((f) => historyNamesIn(f.p === 'server/modules/scriptorium/study/apkg.ts' ? outsideProgressReader(f.body) : f.body, SOURCE_HISTORY_NAMES).map((w) => `${f.p}: ${w}`));
+    const offenders = files.flatMap((f) => historyNamesIn(f.body, SOURCE_HISTORY_NAMES).map((w) => `${f.p}: ${w}`));
     expect(offenders).toEqual([]);
   });
 });

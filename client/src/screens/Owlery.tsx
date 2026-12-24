@@ -26,7 +26,7 @@ import { forgetOpened, initialOpened, replaceAddress, useOpened } from '../navig
 import { saysGone } from '../read-failure.ts';
 import { Masthead, SHORT_DATE } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
-// The ink pad's pure rules live in one file, shared with the family's note on the kitchen wall (wall/note/).
+// The ink pad's pure rules live in one file.
 import {
   beginInkGesture,
   moveInkGesture,

@@ -28,8 +28,6 @@
 /* ---------- the home board: the places on the stage ---------- */
 .app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="pinned"] { top: 612px; }
 .app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="dinner"] { top: 1108px; }
-/* The note stays pinned to the left of Today, centred on the card's height. */
-.app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="note"] { top: 820px; }
 
 /* ---------- Today: the taller card takes the rows the wide card leaves for the pager ---------- */
 /* The budget is home/today.ts's TODAY_BUDGET_IPAD (460 - 2 x 26 - 26); its rows keep their heights. */
@@ -77,9 +75,6 @@
 /* The day's sheet fills the taller day body: its top stays 20 px above the body, its foot 8 px above the body's. */
 .app.panel.wall[data-wall-size="ipad"] .wall-month-sheet { max-height: 1252px; }
 .app.panel.wall[data-wall-size="ipad"] .wall-month-sheet.is-paged { height: 1252px; }
-
-/* The note sheet keeps its 1296 by 792 drawing sheet (the ink's own size), centred on the taller wall. */
-.app.panel.wall[data-wall-size="ipad"] .wall-note-body { margin-top: auto; margin-bottom: auto; }
 
 /* THE HOUSE's map is as wide as the day body, so on the taller body it sits a little lower than the top: centred, not top-aligned. */
 .app.panel.wall[data-wall-size="ipad"] .wall-map-fit { align-items: center; }

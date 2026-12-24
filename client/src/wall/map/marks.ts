@@ -894,7 +894,7 @@ export const RIBBON_REACH_Y = 8;
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 export const meets = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-/** A mark's drawn glyph (glyphs.tsx: 46 x 56 at most) around its centre. */
+/** A mark's drawn glyph (46 x 56 at most) around its centre. */
 export const markBox = (m: Point): Box => ({ x0: m.x - 23, y0: m.y - 28, x1: m.x + 23, y1: m.y + 28 });
 /**
  * The glyph each kind draws today (wall-map-floor.css: a candle's or a switch's .wmf-gl 26 x 32,
@@ -1050,7 +1050,7 @@ export type DogSpot = { room: string; roomLabel: string; floor: 1 | 2; x: number
 
 /**
  * Where the house says the dogs are on this floor ('den' is the living-room den, today's rule),
- * resting or awake. This is only where they are going: WallMapDogs.tsx draws how they get there.
+ * resting or awake. This is only where they are.
  */
 export function dogSpot(state: MapPanelBlock, floor: 1 | 2, g: FloorGeometry, avoid: readonly Box[], touch: readonly Box[] = [], prefer: Point | null = null): DogSpot | null {
   const dogs = state.dogs as { room: string | null; mode: 'awake' | 'resting' | 'den' } | undefined;

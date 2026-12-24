@@ -5,6 +5,19 @@
 .ig-status:empty { display: none; }
 .ig-status { margin: 0 0 var(--sp-3); color: var(--ink-2); }
 
+.ig-jump { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-4); }
+.ig-jump-link {
+  min-height: 36px;
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.ig-jump-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .ig-group {
   margin: 0 0 var(--sp-4);
   padding: var(--sp-3);
@@ -13,6 +26,7 @@
   background: var(--surface);
   display: grid;
   gap: var(--sp-3);
+  scroll-margin-top: var(--sp-3);
 }
 .ig-group legend {
   padding: 0 var(--sp-2);
@@ -20,6 +34,26 @@
   font-weight: 600;
 }
 .ig-note { margin: 0; max-width: 72ch; color: var(--ink-2); }
+
+.ig-env-only {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.ig-env-only summary { font-weight: 600; cursor: pointer; }
+.ig-env-only p { margin: var(--sp-2) 0; color: var(--ink-2); }
+.ig-env-only ul {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ig-env-only li { display: grid; gap: 2px; }
+.ig-env-only code { font: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.ig-env-only span { color: var(--ink-2); }
 
 .ig-field { display: grid; gap: 4px; }
 .ig-label {
@@ -74,4 +108,21 @@
   cursor: pointer;
 }
 
-.ig-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.ig-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ig-actions .cta { width: auto; }
+@media (max-width: 640px) {
+  .ig-actions { position: static; }
+}

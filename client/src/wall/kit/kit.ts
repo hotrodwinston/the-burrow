@@ -6,38 +6,31 @@
  * The Material-style set: each entry is drawn as inline SVG on a 24 x 24 grid
  * by art.ts (`<place>/<key>`), coloured by CSS classes in kit-art.css that read
  * the design tokens, so every theme recolours the icons and one drawing serves
- * the cream card and the jewel ground alike. The masthead is the exception: it
- * is the family's painted title, still a file the Burrow serves from
- * `client/public/wall/kit/` (`root/masthead.svg`), and the only entry with no
- * inline drawing.
+ * the cream card and the jewel ground alike.
  *
- * The root pictures are the coin, the whole family's mark and the masthead.
+ * The root pictures are the coin and the whole family's mark.
  */
 
 import { KIT_ART } from './art.ts';
 
-/** Where the kit's files are served from: client/public/wall/kit/ in the build (the masthead). */
-export const KIT_ROOT = '/wall/kit';
-
-
-/** Task pictures, shop prizes, weather marks and the small marks (dinner, note, countdown, timer). */
+/** Task pictures, shop prizes, weather marks and the small marks (dinner, countdown, timer). */
 export const KIT_GROUPS = ['task', 'shop', 'wx', 'mark'] as const;
 export type KitGroup = (typeof KIT_GROUPS)[number];
 /** A picture at the kit's root rather than in a group. */
 export type KitPlace = KitGroup | 'root';
 
 export type KitEntry = {
-  /** The file's name without `.svg`: lower case, words joined by `-`. */
+  /** The picture's key in its group: lower case, words joined by `-`. */
   key: string;
   /** What it shows, in words, for a person who cannot see it. */
   label: string;
-  /** True when a second file is drawn for the jewel ground. */
+  /** True when the picture is also drawn on the jewel ground. */
   ground: boolean;
 };
 
 /**
  * The lists, now drawn in the Material style: each entry is inline SVG in art.ts (generated from
- * var/visual/gen_art.py), coloured by the design tokens; the masthead is still a file. A task key
+ * var/visual/gen_art.py), coloured by the design tokens. A task key
  * matches its group in `shared/tasks-pictures.ts` where that list has one; `any` is the fallback in
  * both the tasks and the shop.
  */
@@ -46,7 +39,6 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
     { key: 'koin', label: 'Burrow Koin: a gold coin with a 1', ground: true },
     { key: 'koin-small', label: 'Burrow Koin, small: a gold coin with a 1', ground: true },
     { key: 'family', label: 'The whole family: two adults and two children', ground: false },
-    { key: 'masthead', label: 'The Daily Burrow, the front page title', ground: false },
   ],
   task: [
     { key: 'bed', label: 'Make the bed: a bed with a moon on the headboard', ground: true },
@@ -102,7 +94,6 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
     { key: 'dinner', label: 'Dinner: a plate between a fork and a knife', ground: true },
     { key: 'countdown', label: 'Countdown: a calendar page with a star', ground: true },
     { key: 'timer', label: 'Timer: a stopwatch', ground: true },
-    { key: 'note', label: 'The note: a pinned paper and a pen', ground: true },
   ],
 };
 
@@ -111,15 +102,15 @@ export type KitLists = Readonly<Record<KitPlace, readonly KitEntry[]>>;
 
 /**
  * A kit picture as it is drawn: its id (`<place>/<key>`), its inline drawing
- * (art.ts; null for the masthead, which is a file), the file it is served from
- * and its words. Null when the kit holds no such picture, or holds it only for
- * the other ground.
+ * (art.ts) and its words. Null when the kit holds no such picture, or holds it
+ * only for the other ground.
  */
-export function kitPicture(place: KitPlace, key: string, on: 'card' | 'ground' = 'card', kit: KitLists = KIT): { src: string; label: string; id: string; art: string | null } | null {
+export function kitPicture(place: KitPlace, key: string, on: 'card' | 'ground' = 'card', kit: KitLists = KIT): { label: string; id: string; art: string } | null {
   const entry = kit[place].find((item) => item.key === key);
   if (!entry) return null;
   if (on === 'ground' && !entry.ground) return null;
-  const folder = place === 'root' ? KIT_ROOT : `${KIT_ROOT}/${place}`;
   const id = `${place}/${key}`;
-  return { src: `${folder}/${key}${on === 'ground' ? '.ground' : ''}.svg`, label: entry.label, id, art: KIT_ART[id] ?? null };
+  const art = KIT_ART[id];
+  if (!art) return null;
+  return { label: entry.label, id, art };
 }

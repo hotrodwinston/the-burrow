@@ -30,10 +30,11 @@ import {
 import { seedUsers, userId } from '../server/seed.ts';
 
 // The mirror's two, since Phase 56 lane D4 the countdowns a parent or Pat added and the hides of those that come by themselves,
-// and since lane H (calendar H1) the wall's own events by id, the adding switch and the write rows.
+// since lane H (calendar H1) the wall's own events by id, the adding switch and the write rows,
+// and the holiday preferences.
 const EXPECTED_TABLES = [
   'calendar_countdown_hidden', 'calendar_countdowns', 'calendar_events', 'calendar_feeds',
-  'calendar_wall_events', 'calendar_wall_setting', 'calendar_wall_writes',
+  'calendar_holiday_settings', 'calendar_wall_events', 'calendar_wall_setting', 'calendar_wall_writes',
 ];
 
 const CALENDAR_ENV = [
@@ -103,7 +104,7 @@ function actor(scopes: string[]): Actor {
 }
 
 describe('The Calendar registers, and unregisters, cleanly', () => {
-  test('brings exactly its seven tables, three migrations (the wall events\' and the countdowns lane\'s among them), and its whole surface', () => {
+  test('brings exactly its eight tables, four migrations (the wall events\', countdowns and holidays among them), and its whole surface', () => {
     const db = openDb(':memory:', allMigrations());
     const tables = db
       .query<{ name: string }, []>(
@@ -124,7 +125,7 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       order: 18,
     });
     expect(navigation().find(({ href }) => href === '/calendar')).toEqual(calendar.nav);
-    expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql']);
+    expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql', 'calendar/004_holidays.sql']);
     expect(
       calendar.routes.map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
     ).toEqual([
@@ -137,6 +138,9 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true },
       // The Secret iCal address: the Keeper tests a pasted or saved link before saving it.
       { method: 'POST', path: '/ical/test', scope: 'calendar:write', admin: true },
+      // The Keeper chooses which built-in holidays show on the calendar.
+      { method: 'GET', path: '/holidays', scope: 'calendar:read', admin: true },
+      { method: 'POST', path: '/holidays', scope: 'calendar:write', admin: true },
       // Lane D4 (Phase 56): a parent's countdowns on a phone, and Pat's one voice door.
       { method: 'GET', path: '/countdowns', scope: 'calendar:read', admin: true },
       { method: 'POST', path: '/countdowns', scope: 'calendar:write', admin: true },
@@ -238,6 +242,8 @@ describe('who may look at The Calendar', () => {
       ['GET', '/api/m/calendar/events?from=2026-08-01&to=2026-08-07'],
       ['GET', '/api/m/calendar/today'],
       ['GET', '/api/m/calendar/keeper'],
+      ['GET', '/api/m/calendar/holidays'],
+      ['POST', '/api/m/calendar/holidays'],
       ['POST', '/api/m/calendar/feeds/family/pause'],
       ['POST', '/api/m/calendar/feeds/family/resume'],
       ['POST', '/api/m/calendar/feeds/work/sync'],

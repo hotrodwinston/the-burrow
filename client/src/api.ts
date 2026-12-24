@@ -1212,6 +1212,14 @@ export type CalendarRange = {
   stale: boolean;
   feeds: CalendarFeed[];
 };
+export type CalendarHoliday = {
+  slug: string;
+  title: string;
+  enabled: boolean;
+};
+export type CalendarHolidaySettings = {
+  holidays: CalendarHoliday[];
+};
 /** Keeper only: the answer to testing a Google iCal link. Never carries the link. */
 export type CalendarIcalTest = {
   ok: boolean;
@@ -1943,11 +1951,7 @@ export type OwleryPanelBlock = {
     carried_by: string;
     day: string;
   }[];
-  /** Lane E's: the family's note board, in Owlery ink, or null when there is none (run ISA wall-kit F6). */
-  note?: OwleryNote | null;
 };
-/** The family's one shared note on the wall (F6, ISC-52 to ISC-56): its strokes and when it last changed. */
-export type OwleryNote = { ink: LetterInk; updated_at: string };
 
 export type QueueCard = {
   card_id: string;
@@ -2290,10 +2294,22 @@ export type IntegrationFieldStatus = {
   source: 'ui' | 'env' | 'unset';
 };
 
+export type IntegrationEnvOnly = {
+  key: string;
+  help: string;
+};
+
+export type IntegrationEnvOnlySettings = {
+  title: string;
+  note: string;
+  fields: IntegrationEnvOnly[];
+};
+
 export type IntegrationGroupStatus = {
   id: string;
   title: string;
   note: string;
+  envOnly?: IntegrationEnvOnlySettings;
   fields: IntegrationFieldStatus[];
 };
 
@@ -3301,6 +3317,14 @@ export const api = {
     call<CalendarIcalTest>('/api/m/calendar/ical/test', {
       method: 'POST',
       body: JSON.stringify(url ? { feed, url } : { feed }),
+    }),
+  /** Keeper only: which built-in holidays show on the calendar. */
+  calendarHolidays: () => call<CalendarHolidaySettings>('/api/m/calendar/holidays'),
+  /** Keeper only: save the enabled holiday slugs and return the whole list. */
+  calendarSaveHolidays: (enabled: string[]) =>
+    call<CalendarHolidaySettings>('/api/m/calendar/holidays', {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
     }),
   // ── The Telly (shared contract) ──
   /** One person's own budget, plus the shared television when it is actually on. */

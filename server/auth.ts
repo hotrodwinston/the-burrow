@@ -25,6 +25,8 @@ export {
 export const COOKIE = 'burrow_sid';
 export const SECURE_COOKIE = '__Host-burrow_sid';
 const SESSION_DAYS = 365;
+/** The longest secret accepted for hashing; longer input is refused before it reaches the hasher. */
+const MAX_PASSWORD_LENGTH = 256;
 const cookieReads = new WeakMap<Request, Map<string, string | null>>();
 const secureRequests = new WeakMap<Request, boolean>();
 
@@ -646,7 +648,7 @@ function reserveAttempt(db: DB, user: User | null, ip: string): number {
       throw tooMany('too many tries from this device — wait a few minutes');
     }
     if (user && failuresSince(db, 'user_id', user.id) >= MAX_FAILS_PER_USER) {
-      throw tooMany(`too many tries — ${user.name} is locked out for a few minutes`);
+      throw tooMany('too many tries — wait a few minutes');
     }
     return recordAttempt(db, user?.id ?? null, ip, false);
   })();
@@ -681,6 +683,7 @@ export async function login(
   }
 
   if (user.disabled_at) throw unauthorized('that did not work');
+  if (typeof secret !== 'string' || secret.length > MAX_PASSWORD_LENGTH) throw unauthorized('that did not work');
 
   const ok = user.secret_hash ? await Bun.password.verify(secret, user.secret_hash) : false;
   if (!ok) throw unauthorized('that did not work');
@@ -866,10 +869,17 @@ export function assertPassword(secret: unknown): asserts secret is string {
   if (typeof secret !== 'string' || secret.length < 8) {
     throw badRequest('a password needs at least 8 characters');
   }
+  if (secret.length > MAX_PASSWORD_LENGTH) {
+    throw badRequest(`a password needs at most ${MAX_PASSWORD_LENGTH} characters`);
+  }
 }
 
 export async function setSecret(db: DB, userId: string, secret: string): Promise<void> {
   assertPassword(secret);
   const hash = await hashSecret(secret);
-  db.query('UPDATE users SET secret_hash = ? WHERE id = ?').run(hash, userId);
+  db.transaction(() => {
+    db.query('UPDATE users SET secret_hash = ? WHERE id = ?').run(hash, userId);
+    // A password reset ends every signed-in session for that person.
+    db.query('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  })();
 }

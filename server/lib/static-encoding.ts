@@ -178,18 +178,3 @@ export async function encodeStatic(req: Request, res: Response): Promise<Respons
   headers.delete('content-length');
   return new Response(chosen.bytes, { status: res.status, headers });
 }
-
-/** Test seam: forget every kept file, so a test starts from a cold server. */
-export function forgetEncodedFiles(): void {
-  kept.clear();
-}
-
-/** Test seam: how many files are kept. */
-export function encodedFileCount(): number {
-  return kept.size;
-}
-
-/** Test seam: wait until every compression started so far has finished. */
-export async function settleEncodedFiles(): Promise<void> {
-  await Promise.all([...kept.values()].flatMap((entry) => [...entry.codings.values()].map((e) => e.done)));
-}

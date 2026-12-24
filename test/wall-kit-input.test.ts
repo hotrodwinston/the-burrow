@@ -398,15 +398,13 @@ describe('the kit keeps the wall\'s rules', () => {
     expect(CSS).not.toMatch(/:active/);
   });
 
-  test('the kit\'s files: one picture file, every mark drawn as a hidden line picture, and words the privacy guard allows', () => {
+  test('the kit\'s files: every picture drawn as inline art, and words the privacy guard allows', () => {
     const files = readdirSync(join(ROOT, KIT)).filter((name) => /\.(ts|tsx|css)$/.test(name));
     expect(files.sort()).toEqual(['DayPicker.tsx', 'KitArt.tsx', 'KitIcon.tsx', 'KitPicture.tsx', 'Keyboard.tsx', 'NumberPad.tsx', 'TimePicker.tsx', 'art.ts', 'keys.ts', 'kit-art.css', 'kit.ts', 'pickers.ts', 'wall-kit.css'].sort());
     for (const name of files) {
       const text = source(`${KIT}/${name}`);
-      // KitPicture.tsx is the one place a painted kit picture is drawn (test/wall-memories.test.tsx names it);
-      // the keyboard, the pickers and their marks draw none.
-      if (name === 'KitPicture.tsx') expect(text.match(/<img\b/g), name).toHaveLength(1);
-      else expect(text, `${name} draws an <img>`).not.toMatch(/<img\b/);
+      // The keyboard, the pickers, their marks and the pictures draw no file image.
+      expect(text, `${name} draws an <img>`).not.toMatch(/<img\b/);
       // test/cycle-client.test.ts fails the eagerly loaded build on these; a lane that mounts the kit eagerly must not trip it.
       expect(text, `${name} holds a guarded word`).not.toMatch(name.endsWith('.css') ? /cycle|period|pms/i : /Luteal|Follicular|PMS|Ovulation|period week|\bcycle\b/i);
     }

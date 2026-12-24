@@ -11,7 +11,6 @@ import { PINNED_MAX } from './pinned.tsx';
 import { dinnerOn } from '../dinner/dinner.ts';
 import { PinnedActions, pinnedSpells } from './pinned.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
-import { NoteSlip } from '../note/NoteSlip.tsx';
 import { DinnerLine } from '../dinner/DinnerLine.tsx';
 import { houseDay } from './header.ts';
 import '../wall-places.css';
@@ -24,8 +23,8 @@ import '../wall-places.css';
  *
  * The board's new places (places.ts, run ISA wall-kit): the
  * weather and the Timer control in the header, the faces and the dinner on
- * Today, the balances and a countdown on Tasks, and the family's note pinned
- * to the left of Today. Each is drawn only while its lane is on, and the dinner
+ * Today, the balances and a countdown on Tasks. Each is drawn only while its
+ * lane is on, and the dinner
  * only on a day that has one, the faces only once a face is chosen, the
  * countdown only on a day with one to come (wallPlacesToday); the shell names those that are
  * in the stage's `data-places`, and wall-places.css makes room for them only
@@ -38,7 +37,6 @@ export function HomeBoard({
   onDoor,
   onRing,
   onMemories,
-  onNote,
   under = false,
   pat,
   places = wallPlacesOn(),
@@ -50,8 +48,6 @@ export function HomeBoard({
   onRing: (id: string) => void;
   /** Open the memories viewer on the photo at this address. */
   onMemories?: (src: string) => void;
-  /** Open the family's note board full screen (the note place). */
-  onNote?: () => void;
   /** True while the memories viewer covers the board: it stays mounted, hidden and inert. */
   under?: boolean;
   pat: ReactNode;
@@ -74,7 +70,6 @@ export function HomeBoard({
       <TodayCard calendar={blocks?.calendar} now={now} health={panel?.health?.calendar} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
-      {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       {pinned.length > 0 || announceText ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} announceText={announceText} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} />
       <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />

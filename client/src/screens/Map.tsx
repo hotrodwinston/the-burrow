@@ -212,49 +212,6 @@ export function mapSpellVerb(entityId: string): MapSpellVerb | null {
   return null;
 }
 
-export function resolveMapDogTarget(
-  dogs: MapLiveState['dogs'],
-  floors: MapLiveState['floors'],
-  roomArt: MapLiveState['roomArt'],
-): MapDogTarget | null {
-  const roomId = dogs.mode === 'den' ? 'living' : dogs.room;
-  for (const floor of floors) {
-    const room = floor.rooms.find((candidate) => candidate.id === roomId);
-    const crop = roomArt[roomId]?.crop;
-    if (room && crop) {
-      const den = dogs.mode === 'den';
-      const candidates = den
-        ? [{ xFraction: .76, yFraction: .74 }]
-        : [
-            { xFraction: .24, yFraction: .30 },
-            { xFraction: .76, yFraction: .30 },
-            { xFraction: .24, yFraction: .72 },
-            { xFraction: .76, yFraction: .72 },
-          ];
-      const position = candidates
-        .map(({ xFraction, yFraction }) => ({
-          x: mapPercentX(crop.x + crop.w * xFraction),
-          y: mapPercentY(crop.y + crop.h * yFraction),
-        }))
-        .reduce((farthest, candidate) => (
-          Math.hypot(candidate.x - room.cx, candidate.y - room.cy)
-            > Math.hypot(farthest.x - room.cx, farthest.y - room.cy)
-            ? candidate
-            : farthest
-        ));
-      return {
-        room: room.id,
-        roomLabel: room.label,
-        floor: floor.floor,
-        ...position,
-        mode: dogs.mode,
-        sleeping: dogs.mode !== 'awake',
-      };
-    }
-  }
-  return null;
-}
-
 export function initialMapDogFloorTransfer(
   target: MapDogTarget | null,
   floor: 1 | 2,

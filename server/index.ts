@@ -36,6 +36,7 @@ installShutdownGuard(db);
 const server = Bun.serve({
   port: PORT,
   hostname: HOST,
+  maxRequestBodySize: 32 * 1024 * 1024,
   async fetch(req, srv) {
     const socketIp = srv.requestIP(req)?.address ?? '127.0.0.1';
     const cf = req.headers.get('cf-connecting-ip');

@@ -45,12 +45,6 @@ const DAY = '2026-11-22';
 const YESTERDAY = '2026-11-21';
 const TOMORROW = '2026-11-23';
 const DINNERS = [{ day: DAY, dish: 'Chicken tacos' }, { day: TOMORROW, dish: 'Potato soup' }];
-/** A made-up note of two lines, as the Owlery's wall block carries it (lane E). */
-const MADE_UP_NOTE = {
-  ink: { strokes: [{ id: 'lineAAAA1', p: [[10, 10], [200, 120]], c: 'blue', w: 2 }, { id: 'lineBBBB2', p: [[300, 40], [420, 60]], c: 'red', w: 3 }] },
-  updated_at: '2026-11-22T22:00:00.000Z',
-  rev: 3,
-};
 /** Made-up task boards for Coin on the wall (lane G): none, nobody switched on to earn, and four kids earning, one owing. */
 const KOIN_GIRLS = ['Cora', 'Dell', 'Etta', 'Faye', 'Gwen', 'Hope'];
 const koinBoard = (koin: (index: number) => TasksBoard['lists'][number]['koin']): TasksBoard => ({
@@ -172,9 +166,6 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
             // D4's countdowns are joined too: with none to come and with one, whose place is the Tasks
             // card's foot, the Today card is the live card's.
             for (const countdowns of [undefined, [{ id: 'c1', label: 'Made-up trip', date: TOMORROW, days_left: 1, words: 'Tomorrow', auto: false }]]) {
-              // E's note is joined too: no Owlery block, no note, and a note, whose place is pinned on the
-              // stage to the left of Today, never in the Today card; the Today card is the live card's.
-              for (const owlery of [undefined, { flights: [], broadcasts: [], note: null }, { flights: [], broadcasts: [], note: MADE_UP_NOTE }]) {
               // Lane H (adding an event at the wall) is joined too: dormant with no wall key (no `adds`), and with
               // the wall's key set, `adds` on the block and every other event one the wall added (`added_by`);
               // its place is THE DAY's bar, never the Today card, so the Today card is the live card's.
@@ -186,24 +177,23 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
                 const wallCalendar = wall
                   ? { ...calendar, events: calendar.events.map((one, index) => (index % 2 ? { ...one, added_by: { name: 'Made-up adder' } } : one)), adds: { allowed: true, left_this_hour: 10, not_sure: 0, why_not: null } }
                   : calendar;
-                const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}) }, grocery, ...(map ? { map } : {}), ...(owlery ? { owlery } : {}), ...(tasks ? { tasks } : {}) } } as unknown as WallPanel;
+                const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}) }, grocery, ...(map ? { map } : {}), ...(tasks ? { tasks } : {}) } } as unknown as WallPanel;
                 // The board as built: every joined lane on, dinner's among them, and no dinner tonight.
                 const built = html(createElement(HomeBoard, {
                   panel, now: AT, lost: null, onDoor: () => {}, onRing: () => {}, pat: null,
                 }));
                 const earning = Boolean(tasks?.lists.some((list) => list.koin));
-                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;
+                const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;
                 expect(built.match(/data-place="koin"/g)?.length ?? 0, label).toBe(earning ? tasks!.lists.length : 0);
                 expect(built.includes('data-place="weather"'), label).toBe(map !== undefined);
                 expect(built.includes('data-place="countdown"'), label).toBe(countdowns !== undefined);
-                expect(built.includes('data-place="note"'), label).toBe(true);
-                expect(built.includes('data-note="written"'), label).toBe(Boolean(owlery?.note));
+                expect(built.includes('data-place="note"'), label).toBe(false);
+                expect(built.includes('data-note='), label).toBe(false);
                 expect(today(built), label).toBe(liveCard);
                 expect(rowsOf(today(built)), label).toEqual(live.rows.map((row) => row.kind));
                 expect(today(built).includes('data-today-more'), label).toBe(live.more !== null);
                 expect(built.includes('Made-up adder'), label).toBe(false);
                 compared += 1;
-              }
               }
               }
             }
@@ -212,7 +202,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
       }
     }
     // Audit the audit: every case ran, and the full days really did leave rows off the card.
-    expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * KOIN_BOARDS.length);
+    expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 2 * KOIN_BOARDS.length);
     expect(KOIN_BOARDS.length).toBe(3);
     expect(todayCard({ date: DAY, events: Array.from({ length: 14 }, (_, index) => event(index)), stale: false, feeds: [feed], synced_at: null, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' } }, AT).hidden).toBeGreaterThan(0);
     // 60 full-board renders: give it room when the suite is under load, as other heavy suites do.

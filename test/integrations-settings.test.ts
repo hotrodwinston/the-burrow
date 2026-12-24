@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
@@ -251,17 +251,13 @@ describe('the Keeper\'s Desk routes', () => {
     expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM integration_settings').get()?.n).toBe(0);
   });
 
-  test('saving calendar credentials starts the mirroring lane that boot could not start', async () => {
+  test('saving an iCal link starts the mirroring lane that boot could not start', async () => {
     const app = freshApp();
     seedUsers(app.db);
     const alex = sessionFor(app, 'Alex');
-    const saved = [
-      'BURROW_CAL_CLIENT_ID',
-      'BURROW_CAL_CLIENT_SECRET',
-      'BURROW_CAL_FAMILY_REFRESH_TOKEN',
-      'BURROW_CAL_FAMILY_CALENDAR_ID',
-    ] as const;
-    const before = Object.fromEntries(saved.map((key) => [key, process.env[key]]));
+    const key = 'BURROW_CAL_FAMILY_ICAL_URL';
+    const link = 'https://calendar.google.com/calendar/ical/family%40example.com/private-abc123/basic.ics';
+    const before = process.env[key];
 
     try {
       // Nothing configured at boot: the lane is dormant, so no timer exists.
@@ -272,14 +268,7 @@ describe('the Keeper\'s Desk routes', () => {
         req('/api/admin/integrations', {
           method: 'PUT',
           cookie: alex,
-          body: {
-            set: {
-              BURROW_CAL_CLIENT_ID: 'client-id',
-              BURROW_CAL_CLIENT_SECRET: 'client-secret',
-              BURROW_CAL_FAMILY_REFRESH_TOKEN: 'refresh-token',
-              BURROW_CAL_FAMILY_CALENDAR_ID: 'family@group.calendar.google.com',
-            },
-          },
+          body: { set: { [key]: link } },
         }),
       );
       expect(response.status).toBe(200);
@@ -291,10 +280,8 @@ describe('the Keeper\'s Desk routes', () => {
       stopCalendar();
       app.db.query('DELETE FROM integration_settings').run();
       applyStoredSettings(app.db);
-      for (const key of saved) {
-        if (before[key] === undefined) delete process.env[key];
-        else process.env[key] = before[key];
-      }
+      if (before === undefined) delete process.env[key];
+      else process.env[key] = before;
     }
   });
 
@@ -410,10 +397,67 @@ describe('the page covers the whole house', () => {
       'BURROW_WALL_SATELLITE',
       'BURROW_NEW_PER_DAY',
       'BURROW_PENSIEVE_POLL_MS',
-      'BURROW_CAL_POLL_MS',
+      'BURROW_CAL_FAMILY_ICAL_URL',
+      'BURROW_CAL_WORK_ICAL_URL',
     ]) {
       expect(keys.has(key)).toBe(true);
     }
+  });
+
+  test('Google Calendar offers only the iCal setup; OAuth and mirror settings stay in the compose file', () => {
+    const calendar = INTEGRATION_GROUPS.find((group) => group.id === 'calendar')!;
+    expect(calendar.fields.map((entry) => entry.key)).toEqual([
+      'BURROW_CAL_FAMILY_ICAL_URL',
+      'BURROW_CAL_WORK_ICAL_URL',
+    ]);
+    const envOnly = calendar.envOnly!;
+    expect(envOnly.title).toContain('Compose file only');
+    expect(envOnly.fields.map((entry) => entry.key)).toEqual([
+      'BURROW_CAL_CLIENT_ID',
+      'BURROW_CAL_CLIENT_SECRET',
+      'BURROW_CAL_FAMILY_CLIENT_ID',
+      'BURROW_CAL_FAMILY_CLIENT_SECRET',
+      'BURROW_CAL_FAMILY_REFRESH_TOKEN',
+      'BURROW_CAL_FAMILY_CALENDAR_ID',
+      'BURROW_CAL_WORK_CLIENT_ID',
+      'BURROW_CAL_WORK_CLIENT_SECRET',
+      'BURROW_CAL_WORK_REFRESH_TOKEN',
+      'BURROW_CAL_WORK_CALENDAR_ID',
+      'BURROW_CAL_WORK_PERSON',
+      'BURROW_CAL_WORK_LABEL',
+      'BURROW_CAL_WALL_ACCOUNT',
+      'BURROW_CAL_WALL_CLIENT_ID',
+      'BURROW_CAL_WALL_CLIENT_SECRET',
+      'BURROW_CAL_WALL_REFRESH_TOKEN',
+      'BURROW_CAL_POLL_MS',
+    ]);
+    for (const entry of envOnly.fields) {
+      expect(entry.help.length, `${entry.key} says what it does`).toBeGreaterThan(10);
+      expect(() => readIntegrationChange({ set: { [entry.key]: 'x' } })).toThrow('not an integration setting');
+    }
+    for (const file of ['docker-compose.yml', 'docker-compose.portainer.yml']) {
+      const compose = readFileSync(join(import.meta.dir, '..', file), 'utf8');
+      for (const key of [...calendar.fields, ...envOnly.fields].map((entry) => entry.key)) {
+        expect(compose, `${file} passes ${key}`).toContain(`${key}: \${${key}:-}`);
+      }
+    }
+    const status = integrationStatus(freshApp().db);
+    const group = status.groups.find((entry) => entry.id === 'calendar')!;
+    expect(group.fields.map((entry) => entry.key)).toEqual([
+      'BURROW_CAL_FAMILY_ICAL_URL',
+      'BURROW_CAL_WORK_ICAL_URL',
+    ]);
+    expect(group.envOnly?.fields.find((entry) => entry.key === 'BURROW_CAL_POLL_MS')?.help).toContain('300000');
+  });
+
+  test('old saved OAuth rows no longer override the compose environment', () => {
+    const app = freshApp();
+    const env: Env = { BURROW_CAL_CLIENT_ID: 'from-compose' };
+    app.db
+      .query('INSERT INTO integration_settings (key, value, updated_at) VALUES (?, ?, ?)')
+      .run('BURROW_CAL_CLIENT_ID', 'old-ui-value', new Date().toISOString());
+    applyStoredSettings(app.db, env);
+    expect(env.BURROW_CAL_CLIENT_ID).toBe('from-compose');
   });
 
   test('every offered field passes its own validation', () => {

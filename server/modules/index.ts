@@ -23,10 +23,6 @@ export const MODULES: BurrowModule[] = [scriptorium, owlery, grocery, calendar, 
 // Tasks asks the registered modules for the daily habits they keep (the contract's `dailyHabits`).
 habitsFrom(() => MODULES);
 
-export function moduleById(id: string): BurrowModule | undefined {
-  return MODULES.find((m) => m.id === id);
-}
-
 /**
  * Start every module's background work. The SERVER calls this; `createApp`
  * deliberately does not, so building the app in a test or a script never

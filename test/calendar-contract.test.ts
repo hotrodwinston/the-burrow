@@ -7,6 +7,8 @@ import type {
   CalendarFeed,
   CalendarFeedId,
   CalendarFeedState,
+  CalendarHoliday,
+  CalendarHolidaySettings,
   CalendarPill,
   CalendarRange,
   CalendarState,
@@ -17,6 +19,8 @@ import type {
   CalendarFeed as ServerFeed,
   CalendarFeedId as ServerFeedId,
   CalendarFeedState as ServerFeedState,
+  CalendarHoliday as ServerHoliday,
+  CalendarHolidaySettings as ServerHolidaySettings,
   CalendarPill as ServerPill,
   CalendarRange as ServerRange,
   CalendarState as ServerState,
@@ -45,6 +49,8 @@ const pill: Exact<CalendarPill, ServerPill> = true;
 const dayView: Exact<CalendarDayView, ServerDayView> = true;
 const state: Exact<CalendarState, ServerState> = true;
 const range: Exact<CalendarRange, ServerRange> = true;
+const holiday: Exact<CalendarHoliday, ServerHoliday> = true;
+const holidaySettings: Exact<CalendarHolidaySettings, ServerHolidaySettings> = true;
 
 // Both directions, spelled out, so neither side can quietly widen.
 const clientToServer: ServerState = null as unknown as CalendarState;
@@ -59,8 +65,8 @@ const ROOT = join(import.meta.dir, '..');
 describe('the server speaks exactly the shared contract', () => {
   test('every shape matches in both directions', () => {
     // If any `Exact<…>` above were false, this file would not compile.
-    expect([feedId, feedState, feed, event, pill, dayView, state, range]).toEqual(
-      Array(8).fill(true),
+    expect([feedId, feedState, feed, event, pill, dayView, state, range, holiday, holidaySettings]).toEqual(
+      Array(10).fill(true),
     );
     expect(clientToServer).toBeNull();
     expect(serverToClient).toBeNull();
@@ -78,6 +84,7 @@ describe('the server speaks exactly the shared contract', () => {
       "calendarState: () => call<CalendarState>('/api/m/calendar/state'),",
       "calendarToday: () => call<CalendarDayView>('/api/m/calendar/today'),",
       "calendarKeeper: () => call<CalendarState>('/api/m/calendar/keeper'),",
+      "calendarHolidays: () => call<CalendarHolidaySettings>('/api/m/calendar/holidays'),",
       "call<CalendarFeed>(`/api/m/calendar/feeds/${id}/${action}`, { method: 'POST' })",
       'calendar?: CalendarDayView;',
     ]) {
@@ -96,6 +103,7 @@ describe('the server speaks exactly the shared contract', () => {
       '/api/m/calendar/keeper',
       '/api/m/calendar/feeds/${id}/${action}',
       '/api/m/calendar/ical/test',
+      '/api/m/calendar/holidays',
     ]);
     expect([...new Set(paths)].sort()).toEqual([...mounted].sort());
   });

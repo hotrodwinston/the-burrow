@@ -12,7 +12,6 @@ import { fileText, jsonArray, textOrNull } from '../../lib/restore.ts';
 import type { BurrowModule, Ctx, ExportFile, ViewCtx } from '../../module.ts';
 import { dayKey } from '../scriptorium/day.ts';
 import { inkPoints } from './ink.ts';
-import { exportNote, NOTE_ROUTES, notePanelApi, noteView, restoreNote } from './note.ts';
 
 export type Owl = {
   user_id: string;
@@ -1014,8 +1013,7 @@ function publicPanel(ctx: ViewCtx) {
       carried_by: row.carried_by,
       day: dayKey(new Date(row.deliver_at)),
     }));
-  // The family's note board (note.ts, run ISA wall-kit F6): the home board shows it small.
-  return { broadcasts, note: noteView(ctx.db) };
+  return { broadcasts };
 }
 
 export const owlery: BurrowModule = {
@@ -1029,16 +1027,15 @@ export const owlery: BurrowModule = {
       name: 'owlery/002_objects.sql',
       sql: readFileSync(join(import.meta.dir, '002_objects.sql'), 'utf8'),
     },
-    // The family's note board on the kitchen wall (note.ts; the name lane E holds in reserved-migrations.ts).
-    {
-      name: 'owlery/004_note.sql',
-      sql: readFileSync(join(import.meta.dir, '004_note.sql'), 'utf8'),
-    },
     // Retires owl care and the old two-to-ten-minute flights (2026-12-08);
     // every letter still waiting is delivered at once.
     {
       name: 'owlery/005_instant_mail.sql',
       sql: readFileSync(join(import.meta.dir, '005_instant_mail.sql'), 'utf8'),
+    },
+    {
+      name: 'owlery/006_remove_note.sql',
+      sql: readFileSync(join(import.meta.dir, '006_remove_note.sql'), 'utf8'),
     },
   ],
 
@@ -1123,8 +1120,6 @@ export const owlery: BurrowModule = {
         return { owl: result.owl };
       },
     },
-    // A parent's phone: the note board's last cleared note, brought back for a day (note.ts).
-    ...NOTE_ROUTES,
   ],
 
   widget: (ctx: ViewCtx) => ({
@@ -1141,12 +1136,9 @@ export const owlery: BurrowModule = {
   }),
 
   panel: publicPanel,
-  // The note board's own login-free routes: read it, and the wall's writes (note.ts).
-  panelApi: notePanelApi,
 
-  exportContent: (db) => [...exportOwlery(db), ...exportNote(db)],
+  exportContent: (db) => exportOwlery(db),
   restore: (db, files) => {
     restoreOwlery(db, files);
-    restoreNote(db, files);
   },
 };

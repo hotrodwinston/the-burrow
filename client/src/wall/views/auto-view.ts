@@ -4,9 +4,7 @@
  * is proven with a fake clock; `useWallAutoView` is the thin hook around it.
  *
  * - A door left untouched for WALL_IDLE_MS goes home. Pat being active holds
- *   the count; when she finishes the count starts again from zero. A view
- *   still in use (`stay`: the note board while a finger is down or within 90 s
- *   of its last line, ISC-116) is left only once that use is over.
+ *   the count; when she finishes the count starts again from zero.
  * - Zone Mode is read every WALL_ZONE_POLL_MS from the login-free wall route.
  *   While its session runs or holds its ending (anything but 'normal' in
  *   `zoneWallScreen`), the wall is on FAMILY, whose tasks board is the
@@ -37,13 +35,6 @@ export type WallAutoViewDeps = {
   cancel: (timer: number) => void;
   loadZone: () => Promise<ZoneModeView>;
   go: (view: WallView) => void;
-  /**
-   * How much longer, in ms, the view on screen must stay before the idle
-   * return may leave it; 0 (or absent) when it may go now. The note board
-   * while it is written on (note/use.ts, run ISA wall-kit
-   * ISC-116). Zone Mode never asks: it takes the wall at once.
-   */
-  stay?: (view: WallView) => number;
 };
 
 export type WallAutoViewState = { view: WallView; patActive: boolean };
@@ -87,22 +78,13 @@ export function createWallAutoView(deps: WallAutoViewDeps): WallAutoView {
     if (idleTimer !== null) deps.cancel(idleTimer);
     idleTimer = null;
   };
-  /**
-   * The idle count runs only on a door, with Pat quiet and Zone Mode off. When
-   * it runs out on a view still in use (`stay`), it waits out what is left of
-   * that use and asks again, so the wall goes home the moment the view is free.
-   */
+  /** The idle count runs only on a door, with Pat quiet and Zone Mode off. */
   const armIdle = () => {
     clearIdle();
     if (stopped || state.view === 'home' || state.patActive || zone) return;
     const due = () => {
       idleTimer = null;
       if (stopped || state.view === 'home' || state.patActive || zone) return;
-      const stay = deps.stay?.(state.view) ?? 0;
-      if (stay > 0) {
-        idleTimer = deps.schedule(due, stay);
-        return;
-      }
       deps.go('home');
     };
     idleTimer = deps.schedule(due, WALL_IDLE_MS);

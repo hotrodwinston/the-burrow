@@ -199,8 +199,6 @@ move the reachability numbers.
 | `owlery` | POST | `/api/m/owlery/letters/:id/open` |  | 404 | 404 |  |
 | `owlery` | POST | `/api/m/owlery/owl` |  | 400 | 400 |  |
 | `owlery` | PATCH | `/api/m/owlery/owl/:userId` | yes | 403 | 404 | keeper's agent only |
-| `owlery` | GET | `/api/m/owlery/note` | yes | 403 | 200 | keeper's agent only |
-| `owlery` | POST | `/api/m/owlery/note/restore` | yes | 403 | 400 | keeper's agent only |
 | `grocery` | GET | `/api/m/grocery/state` |  | 200 | 200 |  |
 | `grocery` | POST | `/api/m/grocery/items` |  | 400 | 400 |  |
 | `grocery` | POST | `/api/m/grocery/items/:id/done` |  | 404 | 404 |  |

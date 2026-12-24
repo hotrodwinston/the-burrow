@@ -163,8 +163,8 @@ describe('owlery registry and schema', () => {
     expect(owlery.migrations.map((migration) => migration.name)).toEqual([
       'owlery/001_schema.sql',
       'owlery/002_objects.sql',
-      'owlery/004_note.sql',
       'owlery/005_instant_mail.sql',
+      'owlery/006_remove_note.sql',
     ]);
     expect(typeof owlery.widget).toBe('function');
     expect(typeof owlery.panel).toBe('function');
@@ -185,9 +185,6 @@ describe('owlery registry and schema', () => {
       { method: 'POST', path: '/letters/:id/open', scope: 'owlery:write', admin: undefined },
       { method: 'POST', path: '/owl', scope: 'owlery:write', admin: undefined },
       { method: 'PATCH', path: '/owl/:userId', scope: 'owlery:write', admin: true },
-      // The note board's last cleared note, for a parent's phone (run ISA wall-kit F6, ISC-55).
-      { method: 'GET', path: '/note', scope: 'owlery:read', admin: true },
-      { method: 'POST', path: '/note/restore', scope: 'owlery:write', admin: true },
     ]);
 
     const without = MODULES.filter((module) => module.id !== 'owlery');
@@ -831,6 +828,7 @@ describe('owlery public panel, widget, and audits', () => {
       broadcasts: Record<string, unknown>[];
     };
     expect(block).not.toHaveProperty('flights');
+    expect(block).not.toHaveProperty('note');
     expect(block.broadcasts).toHaveLength(1);
     expect(block.broadcasts[0]).toEqual({
       sender: 'Nora',
@@ -1788,9 +1786,8 @@ describe('owlery client surface contract', () => {
     expect(panel).toContain('post.broadcasts.map');
     expect(panel).toContain('<LayeredLetter');
     expect(panel).toContain('Sealed letters stay sealed.');
-    // Its approved position: one tap from the home board, behind THE DAY; since 2026-11-22 the home board also
-    // carries the family's note from this block (run ISA wall-kit F6, mockup beats-1-home).
-    expect(contract).toContain("owlery: ['home', 'day'],");
+    // Its approved position: one tap from the home board, behind THE DAY.
+    expect(contract).toContain("owlery: ['day'],");
     expect(panel.indexOf('className="ow-panel-post"')).toBeGreaterThan(-1);
     expect(panel).not.toContain('/api/media/');
     expect(panel).not.toContain('<audio');

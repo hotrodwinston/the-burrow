@@ -40,6 +40,7 @@ import { laneFiles, laneList, unclaimedFiles, withLaneFields } from '../../lib/l
 import type { TextNormalization } from '../../lib/text.ts';
 import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
 import * as countdowns from './countdowns.ts';
+import * as holidaySettings from './holiday-settings.ts';
 import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
 import { ensureFeeds, feedRow, icalUrlFor, viewFeed } from './feeds.ts';
@@ -74,6 +75,15 @@ function feedIdOf(value: string | undefined): CalendarFeedId {
 /** The moment a request is answered. One read, so a handler cannot disagree with itself. */
 function nowMs(): number {
   return Date.now();
+}
+
+async function saveHolidays(ctx: Ctx) {
+  const input = await ctx.body<unknown>();
+  const before = holidaySettings.enabledHolidays(ctx.db);
+  const saved = holidaySettings.saveHolidaySettings(ctx.db, input);
+  const enabled = saved.holidays.filter((holiday) => holiday.enabled).map((holiday) => holiday.slug);
+  audit(ctx.db, ctx.actor, 'calendar.holidays.save', 'holidays', { enabled, changed: before.join(',') !== enabled.join(',') });
+  return saved;
 }
 
 function feedView(db: DB, id: CalendarFeedId, at: number): CalendarFeed {
@@ -246,6 +256,7 @@ function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
   return [
     ...(wallEvents.READY ? wallEvents.exportWallEvents(db, text) : []),
     ...(countdowns.READY ? countdowns.exportCountdowns(db, text) : []),
+    ...holidaySettings.exportHolidaySettings(db),
   ];
 }
 
@@ -256,11 +267,13 @@ function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
 function restoreCalendar(db: DB, files: readonly ExportFile[], people: RestorePeople, text: TextNormalization): void {
   const events = laneFiles(files, wallEvents, wallEvents.FILES);
   const counts = laneFiles(files, countdowns, countdowns.FILES);
-  const unknown = unclaimedFiles(files, [events, counts]);
+  const holidays = laneFiles(files, { READY: true }, holidaySettings.FILES);
+  const unknown = unclaimedFiles(files, [events, counts, holidays]);
   if (unknown.length) throw new Error(`calendar export holds files no reader knows: ${unknown.map(({ path }) => path).join(', ')}`);
   db.transaction(() => {
     if (wallEvents.READY) wallEvents.restoreWallEvents(db, events, people, text);
     if (countdowns.READY) countdowns.restoreCountdowns(db, counts, people, text);
+    holidaySettings.restoreHolidaySettings(db, holidays);
   })();
 }
 
@@ -275,6 +288,10 @@ export const calendar: BurrowModule = {
     },
     ...laneList(wallEvents, wallEvents.MIGRATIONS),
     ...laneList(countdowns, countdowns.MIGRATIONS),
+    {
+      name: 'calendar/004_holidays.sql',
+      sql: readFileSync(join(import.meta.dir, '004_holidays.sql'), 'utf8'),
+    },
   ],
   routes: [
     { method: 'GET', path: '/state', scope: 'calendar:read', handler: (ctx) => stateView(ctx.db, nowMs(), { viewerId: actorPerson(ctx.actor) }) },
@@ -295,6 +312,8 @@ export const calendar: BurrowModule = {
     { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true, handler: resumeFeed },
     { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true, handler: syncNow },
     { method: 'POST', path: '/ical/test', scope: 'calendar:write', admin: true, handler: testIcal },
+    { method: 'GET', path: '/holidays', scope: 'calendar:read', admin: true, handler: (ctx) => holidaySettings.holidaySettingsView(ctx.db) },
+    { method: 'POST', path: '/holidays', scope: 'calendar:write', admin: true, handler: saveHolidays },
     ...laneList(countdowns, countdowns.ROUTES),
     ...laneList(wallWrite, wallWrite.ROUTES),
   ],

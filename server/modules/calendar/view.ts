@@ -18,6 +18,7 @@ import {
   familyWorkLabel,
 } from './feeds.ts';
 import { overlayHolidays } from './holidays.ts';
+import { enabledHolidaySet } from './holiday-settings.ts';
 import { buildPill } from './pill.ts';
 import * as wallEvents from './wall-events.ts';
 import { allDayDays, clockLabel, dayOf, shiftDay, startOfDay, timedDays, tz } from './time.ts';
@@ -153,9 +154,11 @@ export function eventsBetween(db: DB, from: string, to: string, zone = tz(), vie
   return wallEvents.READY ? wallEvents.withAddedBy(db, events, viewerId) : events;
 }
 
-/** Events for a view: stored events plus built-in holidays, in display order. */
+/** Events for a view: stored events plus the enabled built-in holidays, in display order. */
 export function eventsForView(db: DB, from: string, to: string, zone = tz(), viewerId: string | null = null): CalendarEvent[] {
-  return sortEvents(overlayHolidays(eventsBetween(db, from, to, zone, viewerId), from, to));
+  return sortEvents(
+    overlayHolidays(eventsBetween(db, from, to, zone, viewerId), from, to, enabledHolidaySet(db)),
+  );
 }
 
 export function rangeView(db: DB, from: string, to: string, at: number, viewerId: string | null = null): CalendarRange {

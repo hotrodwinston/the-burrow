@@ -103,14 +103,9 @@
   --pat-orb-4:     #1e3a8a;
   --pat-orb-halo:  rgba(59,130,246,.6);
 
-  /* The wall's kit: the note is written on a white card and Burrow Koin reads
-     as a neutral balance chip in every look. The note's inks are told apart by
-     name as well as colour; these name them. */
-  --kit-note-black: #1f2937;
+  /* The wall's kit: Burrow Koin reads as a neutral balance chip in every look.
+     This red names the warning ink used by the house and map cards. */
   --kit-note-red:   #b91c1c;
-  --kit-note-blue:  #1d4ed8;
-  --kit-note-green: #15803d;
-  --kit-note-gold:  #64748b;
   --kit-koin-1:     #ffffff;               /* the balance pill's light top */
   --kit-koin-2:     #eef2f7;               /* and its foot */
   --kit-koin-edge:  rgba(15,23,42,.12);    /* the pill's pressed lip */

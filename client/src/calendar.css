@@ -748,6 +748,65 @@
   line-height: 1.45;
 }
 
+.cal-keeper-holidays {
+  min-width: 0;
+  margin-top: var(--sp-5);
+  padding: var(--sp-4);
+  color: var(--ink);
+}
+
+.cal-keeper-holidays h3 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.cal-keeper-holidays-note {
+  margin: var(--sp-2) 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cal-keeper-holiday-master {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cal-keeper-holiday-master input,
+.cal-keeper-holiday-item input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--gold-ink);
+}
+
+.cal-keeper-holiday-list {
+  display: grid;
+  gap: var(--sp-1) var(--sp-4);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  list-style: none;
+}
+
+.cal-keeper-holiday-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
 /* ---------------- the narrow lane ----------------
    Seven columns must each clear 44px on a 320px phone: 7 × 44 = 308, so the
    page rail shrinks to 4px and the grid's own 1px border is all that is left

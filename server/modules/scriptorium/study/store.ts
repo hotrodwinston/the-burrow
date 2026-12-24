@@ -37,7 +37,7 @@ export type ActionKind =
   | 'order'
   /** A parent approved a meaning draft; `by_actor` names the mouth (ISC-66). */
   | 'approve'
-  /** A person's Anki progress was brought in, once (progress.ts, run ISA F12); the detail holds the counts. */
+  /** A person's Anki progress was brought in once; kept for older audit rows. */
   | 'import_progress';
 export type FinishedKind = 'finished' | 'nothing_due';
 export type DraftStatus = 'draft' | 'approved' | 'deleted';

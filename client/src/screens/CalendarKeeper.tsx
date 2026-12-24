@@ -4,6 +4,7 @@ import {
   isRefusal,
   type CalendarFeed,
   type CalendarFeedId,
+  type CalendarHolidaySettings,
   type CalendarState,
   type IntegrationFieldStatus,
   type IntegrationsStatus,
@@ -21,7 +22,8 @@ import { sourceWord } from './Integrations.tsx';
  * The page never prints a credential: the only fields it renders are the
  * feed's label, the person it is bound to, the account address, the sync
  * times and the last error the server reported. The credentials themselves
- * live in an env drop-in on the VM and are never sent to the browser.
+ * live in the compose file environment variables (or an env drop-in on the VM)
+ * and are never sent to the browser.
  *
  * Reading a Google calendar no longer needs that drop-in: the Keeper can paste
  * the calendar's Secret address in iCal format below. The link is stored like
@@ -138,9 +140,9 @@ function IcalLinkForm({
         onChange={(event) => setDraft(event.currentTarget.value)}
       />
       <p className="cal-keeper-ical-note">
-        If a link is set, this feed reads from it. OAuth stays optional and is
-        still what the wall&apos;s own adds use. The link is stored like a token
-        and is never shown again.
+        If a link is set, this feed reads from it. OAuth and other feed settings
+        are set only in the compose file environment variables. The link is
+        stored like a token and is never shown again.
       </p>
       <div className="cal-keeper-actions">
         <button
@@ -258,6 +260,71 @@ export function FeedRow({
   );
 }
 
+export function HolidaysSection({
+  settings,
+  busy,
+  notice,
+  onSave,
+}: {
+  settings: CalendarHolidaySettings;
+  busy: boolean;
+  notice: string | null;
+  onSave: (enabled: string[]) => void;
+}) {
+  const slugs = settings.holidays.map((holiday) => holiday.slug);
+  const enabled = settings.holidays.filter((holiday) => holiday.enabled).map((holiday) => holiday.slug);
+  const anyOn = enabled.length > 0;
+  const allOn = enabled.length === slugs.length;
+  const masterRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (masterRef.current) masterRef.current.indeterminate = anyOn && !allOn;
+  }, [anyOn, allOn]);
+  return (
+    <section className="card cal-keeper-holidays" data-cal-holidays="true" aria-label="Holidays">
+      <h3>Holidays</h3>
+      <p className="cal-keeper-holidays-note">
+        US federal holidays shown on the calendar. Turn off any you do not want to see.
+      </p>
+      <label className="cal-keeper-holiday-master">
+        <input
+          ref={masterRef}
+          type="checkbox"
+          data-cal-holiday="all"
+          checked={allOn}
+          disabled={busy}
+          onChange={(event) => onSave(event.currentTarget.checked ? slugs : [])}
+        />
+        <span>Show holidays</span>
+      </label>
+      <ul className="cal-keeper-holiday-list">
+        {settings.holidays.map((holiday) => (
+          <li key={holiday.slug}>
+            <label className="cal-keeper-holiday-item">
+              <input
+                type="checkbox"
+                data-cal-holiday={holiday.slug}
+                checked={holiday.enabled}
+                disabled={busy || !anyOn}
+                onChange={(event) =>
+                  onSave(
+                    event.currentTarget.checked
+                      ? [...enabled, holiday.slug]
+                      : enabled.filter((slug) => slug !== holiday.slug),
+                  )
+                }
+              />
+              <span>{holiday.title}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {notice ? (
+        <p className="cal-keeper-notice" role="status" data-cal-holidays-notice="true">{notice}</p>
+      ) : null}
+    </section>
+  );
+}
+
 export function CalendarKeeperView({
   state,
   now,
@@ -269,6 +336,10 @@ export function CalendarKeeperView({
   icalNotice,
   icalReset,
   onIcal,
+  holidays,
+  holidaysBusy = false,
+  holidaysNotice = null,
+  onHolidays,
 }: {
   state: CalendarState;
   now: Date;
@@ -280,6 +351,10 @@ export function CalendarKeeperView({
   icalNotice?: string | null;
   icalReset?: number;
   onIcal?: (feed: CalendarFeedId, action: IcalAction, url?: string) => void;
+  holidays?: CalendarHolidaySettings | null;
+  holidaysBusy?: boolean;
+  holidaysNotice?: string | null;
+  onHolidays?: (enabled: string[]) => void;
 }) {
   const empty = nothingConfigured(state);
   return (
@@ -292,10 +367,10 @@ export function CalendarKeeperView({
         ) : null}
         {empty ? (
           <p className="cal-keeper-empty" data-cal-state="unconfigured">
-            Neither feed is connected yet. Paste a Google iCal link below, or put
-            the OAuth credentials in the env drop-in <code>{CALENDAR_DROP_IN}</code>{' '}
-            on the Burrow&apos;s own box; until then there is nothing here to
-            sync, and nothing is wrong.
+            Neither feed is connected yet. Paste a Google iCal link below, or set the
+            OAuth credentials in the compose file environment variables (or the env
+            drop-in <code>{CALENDAR_DROP_IN}</code> on the Burrow&apos;s own box); until
+            then there is nothing here to sync, and nothing is wrong.
           </p>
         ) : null}
         <ul className="cal-keeper-feeds">
@@ -315,6 +390,16 @@ export function CalendarKeeperView({
             />
           ))}
         </ul>
+        {holidays && onHolidays ? (
+          <HolidaysSection
+            settings={holidays}
+            busy={holidaysBusy}
+            notice={holidaysNotice}
+            onSave={onHolidays}
+          />
+        ) : holidaysNotice ? (
+          <p className="cal-keeper-notice" role="status">{holidaysNotice}</p>
+        ) : null}
         <p className="cal-keeper-foot">
           The Burrow only ever reads these calendars. Nothing here writes back to Google.
         </p>
@@ -339,9 +424,10 @@ export function CalendarKeeperUnavailable({
         {loaded ? (
           <>
             <p className="cal-keeper-empty" data-cal-state="unconfigured">
-              The Calendar isn&apos;t connected yet. Its Google credentials live in the
-              env drop-in <code>{CALENDAR_DROP_IN}</code> on the Burrow&apos;s own box;
-              until they are in place there is nothing here to sync.
+              The Calendar isn&apos;t connected yet. Set its Google credentials in the
+              compose file environment variables (or the env drop-in{' '}
+              <code>{CALENDAR_DROP_IN}</code> on the Burrow&apos;s own box); until they
+              are in place there is nothing here to sync.
             </p>
             {notice ? <p className="cal-keeper-notice" role="status">{notice}</p> : null}
             <button className="cal-keeper-action" type="button" onClick={onRetry}>
@@ -367,6 +453,10 @@ export function CalendarKeeper() {
   const icalBusyRef = useRef<string | null>(null);
   const [icalNotice, setIcalNotice] = useState<string | null>(null);
   const [icalReset, setIcalReset] = useState(0);
+  const [holidays, setHolidays] = useState<CalendarHolidaySettings | null>(null);
+  const [holidaysBusy, setHolidaysBusy] = useState(false);
+  const holidaysBusyRef = useRef(false);
+  const [holidaysNotice, setHolidaysNotice] = useState<string | null>(null);
 
   function load(): void {
     api.calendarKeeper()
@@ -392,9 +482,19 @@ export function CalendarKeeper() {
       .catch(() => undefined);
   }
 
+  function loadHolidays(): void {
+    api.calendarHolidays()
+      .then((next) => {
+        setHolidays(next);
+        setHolidaysNotice(null);
+      })
+      .catch((error: unknown) => setHolidaysNotice(message(error)));
+  }
+
   useEffect(load, []);
   useEffect(() => {
     loadIcal();
+    loadHolidays();
   }, []);
 
   function run(feed: CalendarFeed, action: CalendarFeedAction): void {
@@ -458,6 +558,23 @@ export function CalendarKeeper() {
       .finally(done);
   }
 
+  function runHolidays(enabled: string[]): void {
+    if (holidaysBusyRef.current) return;
+    holidaysBusyRef.current = true;
+    setHolidaysBusy(true);
+    setHolidaysNotice(null);
+    api.calendarSaveHolidays(enabled)
+      .then((next) => {
+        setHolidays(next);
+        setHolidaysNotice('Holiday choices saved.');
+      })
+      .catch((error: unknown) => setHolidaysNotice(message(error)))
+      .finally(() => {
+        holidaysBusyRef.current = false;
+        setHolidaysBusy(false);
+      });
+  }
+
   if (!state) {
     return (
       <CalendarKeeperUnavailable
@@ -480,6 +597,10 @@ export function CalendarKeeper() {
       icalNotice={icalNotice}
       icalReset={icalReset}
       onIcal={runIcal}
+      holidays={holidays}
+      holidaysBusy={holidaysBusy}
+      holidaysNotice={holidaysNotice}
+      onHolidays={runHolidays}
     />
   );
 }

@@ -196,16 +196,6 @@ export function nullable(value: unknown): string | null {
   return value as string | null;
 }
 
-/**
- * Checks that a value is the id of someone already restored, first passing
- * `text` (school: nonEmpty, training: nonBlank). `nullableUser` also takes null.
- */
-export function restoredUserChecks(people: RestorePeople, text: (value: unknown) => value is string) {
-  const userExists = (value: unknown): value is string => text(value) && people.hasId(value);
-  const nullableUser = (value: unknown): value is string | null => value === null || userExists(value);
-  return { userExists, nullableUser };
-}
-
 /** The restored id for a person named by name, null for null; anything else refuses with `malformed`. */
 export function remapUser(people: RestorePeople, value: unknown, malformed: string): string | null {
   const id = people.byName(value);

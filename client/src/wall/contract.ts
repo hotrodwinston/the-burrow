@@ -12,12 +12,9 @@ export const WALL_H = 1080;
  * What the stage is showing. `memories` is the photo viewer (run ISA
  * burrow-wall-memories): a layer the shell draws over the home board or THE
  * DAY, never a door. It counts as a view so the idle return closes it and the
- * wall never reloads itself under it. `note` is the family's note board full
- * screen (run ISA wall-kit F6, lane E): a view with no door,
- * opened from the note on the home board, so the wall never reloads under a
- * hand that is writing.
+ * wall never reloads itself under it.
  */
-export type WallView = 'home' | 'day' | 'family' | 'house' | 'memories' | 'note';
+export type WallView = 'home' | 'day' | 'family' | 'house' | 'memories';
 /** The three doors the dock opens, named, so a new view is never a door by accident. */
 export type WallDoor = 'day' | 'family' | 'house';
 
@@ -38,9 +35,8 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   pensieve: ['home', 'day'],
   // The home board carries tonight's dinner (grocery) once its lane is on (F10).
   grocery: ['home', 'day'],
-  // The Owlery's approved position is behind THE DAY (test/owlery.test.ts pins this line); the home board
-  // also carries the family's note from this block (F6, lane E), which moved that pin with this line.
-  owlery: ['home', 'day'],
+  // The Owlery's approved position is behind THE DAY (test/owlery.test.ts pins this line).
+  owlery: ['day'],
   tasks: ['home', 'family'],
   scriptorium: ['home', 'family'],
   map: ['home', 'house'],
@@ -71,9 +67,9 @@ export function patFeedWanted(search: string): boolean {
   return new URLSearchParams(search).get('voice') === '1';
 }
 
-/** What the shell hands the view behind a door, or the note board. */
+/** What the shell hands the view behind a door. */
 export interface WallViewHostProps {
-  view: WallDoor | 'note';
+  view: WallDoor;
   panel: WallPanel | null;
   /**
    * When the read that brought `panel` was asked, on the page's answer-order

@@ -34,10 +34,10 @@ export function TaskPictureMark({ picture, name, size, on = 'card', fill = false
   const key = taskPicture(picture, name);
   const drawn = [key, TASK_PICTURE_FALLBACK]
     .map((each) => kitPicture('task', each, on))
-    .find((each) => each !== null && each.art !== null) ?? null;
+    .find((each) => each !== null) ?? null;
   return (
     <span className="tasks-kit-picture" data-task-picture={key} data-fill={fill ? '' : undefined} aria-hidden="true">
-      {drawn ? <KitArt id={drawn.id} art={drawn.art!} label={drawn.label} size={size} className="tasks-kit-img" /> : null}
+      {drawn ? <KitArt id={drawn.id} art={drawn.art} label={drawn.label} size={size} className="tasks-kit-img" /> : null}
     </span>
   );
 }

@@ -64,9 +64,3 @@
   flex: none; display: flex; align-items: center; height: 62px; margin-top: auto; padding-top: 14px;
   border-top: 1.5px solid var(--surface-3);
 }
-
-/* ---------- the note, pinned to the left of Today ---------- */
-.wall-home > .wall-place[data-place="note"] {
-  position: absolute; left: 44px; top: 560px; width: 260px; height: 300px;
-  overflow-clip-margin: 24px;
-}

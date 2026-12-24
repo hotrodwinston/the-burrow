@@ -236,3 +236,23 @@ describe('the restore drill compares the wall\'s own events field by field (wall
     live.close();
   });
 });
+
+describe('the restore drill compares the holiday choice field by field', () => {
+  test('a changed holiday list comes back exactly; one changed list with the same count fails', () => {
+    const live = freshDb('drill-holiday-live');
+    populate(live);
+    seedContent(live);
+    live.query("UPDATE calendar_holiday_settings SET enabled = 'christmas' WHERE id = 1").run();
+    const exportDir = join(tmp, rid('drill-holiday-dir'));
+    const target = join(tmp, `${rid('drill-holiday-restored')}.sqlite`);
+    writeExport(live, exportDir);
+    expect(readdirSync(join(exportDir, 'calendar'))).toContain('holidays.json');
+    restore(exportDir, target);
+    const restored = openDb(target, allMigrations());
+    expect(contentDifferences(live, restored)).toEqual([]);
+    restored.query("UPDATE calendar_holiday_settings SET enabled = '' WHERE id = 1").run();
+    expect(contentDifferences(live, restored).join('\n')).toContain('calendar_holiday_settings');
+    restored.close();
+    live.close();
+  });
+});
