@@ -137,7 +137,7 @@ describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {
     expect(body.today).toBe('2026-11-21');
     expect(body.grid).toEqual({ from: '2026-11-01', to: '2026-12-05' });
     expect(body.kept).toEqual({ from: '2026-10-22', to: '2027-01-20' });
-    expect(body.events.map((e) => e.title)).toEqual(['Gingerbread houses']);
+    expect(body.events.map((e) => e.title)).toEqual(['Veterans Day', 'Thanksgiving Day', 'Gingerbread houses']);
     expect(typeof calendar.panelApi).toBe('function');
   });
 
@@ -185,7 +185,7 @@ describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {
 
     // Audit the audit: both sides hold real events, and today's are in both.
     expect(today.events.length).toBe(3);
-    expect(body.events.length).toBe(4);
+    expect(body.events.length).toBe(6);
     const todayKeys = new Set(today.events.flatMap((event) => Object.keys(event)));
     expect(todayKeys.size).toBeGreaterThan(5);
     for (const event of body.events) {
@@ -220,7 +220,7 @@ describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {
     expect(october.events.map((e) => e.title)).toEqual([]);
     const january = (await (await month(app, '?month=2027-01')).json()) as ServerMonth;
     expect(january.grid).toEqual({ from: '2026-12-27', to: '2027-02-06' });
-    expect(january.events.map((e) => e.title)).toEqual(['Last kept day']);
+    expect(january.events.map((e) => e.title)).toEqual(['New Year\'s Day', 'Martin Luther King Jr. Day', 'Last kept day']);
     const september = (await (await month(app, '?month=2026-09')).json()) as ServerMonth;
     expect(september.events).toEqual([]);
     expect(september.kept).toEqual({ from: '2026-10-22', to: '2027-01-20' });
@@ -235,7 +235,7 @@ describe('route: the wall reads a month, on the LAN only (ISC-107)', () => {
     expect(october.grid.to).toBe('2025-11-01');
     expect(october.kept.from).toBe('2025-11-01');
     expect(october.events.map((e) => e.title)).toEqual([]);
-    expect(((await (await month(before, '?month=2025-11')).json()) as ServerMonth).events.map((e) => e.title)).toEqual(['First kept day']);
+    expect(((await (await month(before, '?month=2025-11')).json()) as ServerMonth).events.map((e) => e.title)).toEqual(['Veterans Day', 'Thanksgiving Day', 'First kept day']);
     // 2 December 2026: the mirror ends 31 January, the first day of February's grid.
     setSystemTime(new Date('2026-12-02T18:00:00Z'));
     const after = freshApp();

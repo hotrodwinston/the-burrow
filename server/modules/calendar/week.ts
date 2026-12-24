@@ -29,7 +29,7 @@ import { anyStale, familyWorkLabel, forFamily, syncedAt, viewFeeds } from './fee
 import { syncWindow } from './sync.ts';
 import { dayOf, shiftDay, tz } from './time.ts';
 import type { CalendarEvent, CalendarFeed } from './types.ts';
-import { eventsBetween, validDay } from './view.ts';
+import { eventsForView, validDay } from './view.ts';
 import { demoCalendarFeeds, isCalendarDemo } from '../../demo/index.ts';
 
 export const READY: boolean = true;
@@ -91,7 +91,7 @@ export function wallWeek(db: DB, requested: string | null, at: number): WallCale
     now: new Date(at).toISOString(),
     tz: zone,
     kept,
-    events: askFrom <= askTo ? eventsBetween(db, askFrom, askTo, zone, WALL_VIEWER) : [],
+    events: askFrom <= askTo ? eventsForView(db, askFrom, askTo, zone, WALL_VIEWER) : [],
     work_label: workLabel,
     synced_at: syncedAt(feeds),
     stale: anyStale(feeds),

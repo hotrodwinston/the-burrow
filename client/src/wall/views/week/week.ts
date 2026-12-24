@@ -402,7 +402,7 @@ export function buildWeek({ from, data, now, failed, person, people }: WeekInput
       body: `The wall holds the calendar from ${longDay(held!.kept.from)} to ${longDay(held!.kept.to)}. Tap the week's name to come back to this week.`,
       since: null,
     }
-    : health?.none ? {
+    : health?.none && !shownAnything ? {
       title: 'The calendar is not connected yet',
       body: 'The wall cannot see the family\'s calendar, so an empty week here does not mean a free one.',
       since: null,

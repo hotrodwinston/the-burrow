@@ -173,7 +173,7 @@ describe('route: the wall reads a week, on the LAN only', () => {
     const body = (await res.json()) as serverWeek.WallCalendarWeek;
     expect(serverWeek.READY).toBe(true);
     expect([body.from, body.to, body.today]).toEqual(['2026-11-22', '2026-11-28', '2026-11-24']);
-    expect(body.events.map((e) => [e.title, e.location])).toEqual([['Piano at the music school', 'Music school'], ['Saturday swim', 'The pool']]);
+    expect(body.events.map((e) => [e.title, e.location])).toEqual([['Thanksgiving Day', null], ['Piano at the music school', 'Music school'], ['Saturday swim', 'The pool']]);
     expect(Object.keys(body).sort()).toEqual(['events', 'feeds', 'from', 'kept', 'now', 'stale', 'synced_at', 'to', 'today', 'tz', 'work_label']);
     // The Today block carries the same event field for field, place included.
     const panel = (await (await app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json()) as { blocks: { calendar: { events: Record<string, unknown>[]; feeds: unknown } } };

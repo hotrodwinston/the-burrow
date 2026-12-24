@@ -141,19 +141,20 @@ export function CalendarDayBody({
   surface: 'card' | 'ground';
   now: Date;
 }) {
-  // Nobody has connected a calendar yet. That is a setup step, not a fault, so
-  // it gets one quiet line and none of the day's furniture.
-  if (!calendarIsConnected(view.feeds)) {
-    return (
-      <span className={`cal-quiet cal-quiet-${surface}`} data-cal-state="not_connected">
-        The Calendar isn&apos;t connected yet
-      </span>
-    );
-  }
+  const connected = calendarIsConnected(view.feeds);
   const events = calendarDayEvents(view.events);
+  // Nobody has connected a calendar yet. That is a setup step, not a fault, so
+  // it gets one quiet line and none of the day's furniture. A built-in holiday
+  // still shows, with the same quiet line beside it.
+  const quiet = (
+    <span className={`cal-quiet cal-quiet-${surface}`} data-cal-state="not_connected">
+      The Calendar isn&apos;t connected yet
+    </span>
+  );
+  if (!connected && events.length === 0) return quiet;
   return (
     <>
-      <CalendarPillLine pill={view.pill} surface={surface} />
+      {connected ? <CalendarPillLine pill={view.pill} surface={surface} /> : quiet}
       {events.length > 0 ? (
         <span className="cal-events">
           {events.map((event) => (
@@ -170,9 +171,11 @@ export function CalendarDayBody({
           Nothing on the calendar today
         </span>
       )}
-      <span className={`cal-sync cal-sync-${surface}`} data-cal-stale={view.stale ? 'true' : 'false'}>
-        {calendarSyncLine(view, now)}
-      </span>
+      {connected ? (
+        <span className={`cal-sync cal-sync-${surface}`} data-cal-stale={view.stale ? 'true' : 'false'}>
+          {calendarSyncLine(view, now)}
+        </span>
+      ) : null}
     </>
   );
 }

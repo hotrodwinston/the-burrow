@@ -508,7 +508,7 @@ describe('the range route refuses what it cannot answer', () => {
     const okBody = await ok.json();
     expect(okBody.from).toBe('2026-08-01');
     expect(okBody.to).toBe('2026-10-01');
-    expect(okBody.events).toEqual([]);
+    expect(okBody.events.map((event: { title: string }) => event.title)).toEqual(['Labor Day']);
 
     const cases = [
       'from=2026-08-01&to=2026-10-02', // 63 days

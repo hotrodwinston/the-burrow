@@ -17,6 +17,7 @@ import {
   viewFeeds,
   familyWorkLabel,
 } from './feeds.ts';
+import { overlayHolidays } from './holidays.ts';
 import { buildPill } from './pill.ts';
 import * as wallEvents from './wall-events.ts';
 import { allDayDays, clockLabel, dayOf, shiftDay, startOfDay, timedDays, tz } from './time.ts';
@@ -152,6 +153,11 @@ export function eventsBetween(db: DB, from: string, to: string, zone = tz(), vie
   return wallEvents.READY ? wallEvents.withAddedBy(db, events, viewerId) : events;
 }
 
+/** Events for a view: stored events plus built-in holidays, in display order. */
+export function eventsForView(db: DB, from: string, to: string, zone = tz(), viewerId: string | null = null): CalendarEvent[] {
+  return sortEvents(overlayHolidays(eventsBetween(db, from, to, zone, viewerId), from, to));
+}
+
 export function rangeView(db: DB, from: string, to: string, at: number, viewerId: string | null = null): CalendarRange {
   const demo = isCalendarDemo(db);
   if (!demo) ensureFeeds(db, at);
@@ -161,7 +167,7 @@ export function rangeView(db: DB, from: string, to: string, at: number, viewerId
     from,
     to,
     tz: zone,
-    events: eventsBetween(db, from, to, zone, viewerId),
+    events: eventsForView(db, from, to, zone, viewerId),
     synced_at: syncedAt(feeds),
     stale: anyStale(feeds),
     feeds,
@@ -174,7 +180,7 @@ export function dayView(db: DB, day: string, at: number, viewerId: string | null
   if (!demo) ensureFeeds(db, at);
   const zone = tz();
   const feeds = demo ? demoCalendarFeeds(at, familyWorkLabel(db, viewerId)) : forFamily(db, viewFeeds(db, at), viewerId);
-  const events = eventsBetween(db, day, day, zone, viewerId);
+  const events = eventsForView(db, day, day, zone, viewerId);
   const work = feeds.find((feed) => feed.id === 'work') ?? null;
   return {
     date: day,

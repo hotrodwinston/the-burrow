@@ -481,7 +481,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
     }
     : null;
   const blind = gone ? null
-    : health?.none ? {
+    : health?.none && events.length === 0 ? {
       title: 'The calendar is not connected yet',
       body: 'The wall cannot see the family\'s calendar, so an empty day here does not mean a free one.',
     }
