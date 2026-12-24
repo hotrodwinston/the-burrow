@@ -14,7 +14,7 @@ import type { CalendarDayView, CalendarEvent, CalendarFeed } from '../client/src
 import { WALL_H, WALL_W } from '../client/src/wall/contract.ts';
 import { WALL_IPAD_BELOW, WALL_IPAD_H, WALL_IPAD_W, wallSizeFor, WallSizeShown } from '../client/src/wall/size.ts';
 import {
-  DINNER_IPAD, PHOTO_BESIDE_NOTE_IPAD, PINNED_ACTIONS_IPAD, TODAY_BUDGET_WITH_DINNER_IPAD, WALL_CARDS, WALL_IPAD_CARDS,
+  DINNER_IPAD, PINNED_ACTIONS_IPAD, TODAY_BUDGET_WITH_DINNER_IPAD, WALL_CARDS, WALL_IPAD_CARDS,
 } from '../client/src/wall/home/places.ts';
 import { TODAY_BUDGET, TODAY_BUDGET_IPAD, TODAY_ROW_PX } from '../client/src/wall/home/today.ts';
 import { VERSE_SIZES, VERSE_SIZES_IPAD } from '../client/src/wall/home/fit.ts';
@@ -174,12 +174,12 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(cards.header).toEqual(WALL_CARDS.header);
   });
 
-  test('the dinner line, the pinned actions and the narrow photo match their boxes and leave their gaps', () => {
+  test('the dinner line, the pinned actions and the note match their boxes and leave their gaps', () => {
     const dinner = rule(`${BASE} .wall-home > .wall-place[data-place="dinner"]`);
     expect(px(dinner.top, 'dinner top')).toBe(DINNER_IPAD.top);
     // Inside Today's foot: the card's bottom less its 26 px padding is the line's bottom.
     expect(DINNER_IPAD.top + DINNER_IPAD.height).toBe(WALL_IPAD_CARDS.today.top + WALL_IPAD_CARDS.today.height - 26);
-    expect([DINNER_IPAD.left, DINNER_IPAD.width, DINNER_IPAD.height]).toEqual([76, 636, 66]);
+    expect([DINNER_IPAD.left, DINNER_IPAD.width, DINNER_IPAD.height]).toEqual([364, 916, 66]);
 
     const pinned = rule(`${BASE} .wall-home > .wall-place[data-place="pinned"]`);
     expect(px(pinned.top, 'pinned top')).toBe(PINNED_ACTIONS_IPAD.top);
@@ -187,17 +187,14 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(PINNED_ACTIONS_IPAD.top).toBeGreaterThanOrEqual(photo.top + photo.height);
     expect(PINNED_ACTIONS_IPAD.top + PINNED_ACTIONS_IPAD.height).toBeLessThanOrEqual(WALL_IPAD_CARDS.verse.top);
 
-    const narrow = rule(`${BASE}[data-places~="note"] .wall-photo`);
-    expect(px(narrow.height, 'narrow photo height')).toBe(PHOTO_BESIDE_NOTE_IPAD.height);
-    expect(PHOTO_BESIDE_NOTE_IPAD.height).toBe(photo.height);
-    expect(PHOTO_BESIDE_NOTE_IPAD.top).toBe(WALL_CARDS.photo.top + 4);
-    // The note keeps its own box from the wide board, inside the photo's upper left.
-    const note = source('client/src/wall/wall-places.css');
-    expect(note).toMatch(/\.wall-home > \.wall-place\[data-place="note"\] \{[^}]*top: 182px;/);
-    expect(PHOTO_BESIDE_NOTE_IPAD.top + PHOTO_BESIDE_NOTE_IPAD.height).toBeGreaterThan(182 + 270);
+    // The note sits to the left of Today, centred on the taller card's band; the photo keeps its full width.
+    const note = rule(`${BASE} .wall-home > .wall-place[data-place="note"]`);
+    expect(px(note.top, 'note top')).toBe(820);
+    expect(WALL_IPAD_CARDS.today.top + (WALL_IPAD_CARDS.today.height - 300) / 2).toBe(820);
+    expect(source('client/src/wall/wall-places.css')).not.toMatch(/data-places~="note"\] \.wall-photo/);
   });
 
-  test('Today: the iPad budget is the 560 px card less its padding and label, and fits at least one more row', () => {
+  test('Today: the iPad budget is the 460 px card less its padding and label, and fits at least one more row', () => {
     const card = WALL_IPAD_CARDS.today;
     const padY = Number(/\.wall-card \{[^}]*padding:\s*(\d+)px \d+px/.exec(source('client/src/wall/wall.css'))![1]);
     expect(padY).toBe(26);

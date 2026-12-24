@@ -16,6 +16,18 @@ const SOURCE: Record<IntegrationFieldStatus['source'], string> = {
   unset: 'not set',
 };
 
+export function sourceWord(source: IntegrationFieldStatus['source']): string {
+  return SOURCE[source];
+}
+
+function placeholder(field: IntegrationFieldStatus, clearing: boolean): string {
+  if (field.secret && field.set && !clearing) return 'saved — type to replace, or remove it below';
+  if (field.kind !== 'url') return '';
+  return field.key.endsWith('_ICAL_URL')
+    ? 'https://calendar.google.com/calendar/ical/…'
+    : 'http://…';
+}
+
 function Field({
   field,
   draft,
@@ -36,20 +48,14 @@ function Field({
       <span className="ig-label">
         {field.label}
         <span className="ig-source" data-source={clearing ? 'unset' : field.source}>
-          {clearing ? 'will be removed' : SOURCE[field.source]}
+          {clearing ? 'will be removed' : sourceWord(field.source)}
         </span>
         {field.restart && !clearing ? <span className="ig-restart">restart to apply</span> : null}
       </span>
       <input
         type={field.secret ? 'password' : 'text'}
         value={value}
-        placeholder={
-          field.secret && field.set && !clearing
-            ? 'saved — type to replace, or remove it below'
-            : field.kind === 'url'
-              ? 'http://…'
-              : ''
-        }
+        placeholder={placeholder(field, clearing)}
         autoComplete="off"
         spellCheck={false}
         onChange={(event) => {
@@ -100,12 +106,11 @@ export function IntegrationsArea() {
   const dirty = draftKeys.length > 0 || clearing.length > 0;
 
   const save = async () => {
-    const set: Record<string, string> = {};
-    for (const [key, value] of draftKeys) set[key] = value;
+    const set = Object.fromEntries(draftKeys);
     setBusy(true);
     try {
       const next = await api.adminSaveIntegrations({
-        ...(Object.keys(set).length ? { set } : {}),
+        ...(draftKeys.length ? { set } : {}),
         ...(clearing.length ? { clear: clearing } : {}),
       });
       setStatus(next);
@@ -130,7 +135,7 @@ export function IntegrationsArea() {
       <h2>Integrations</h2>
       <p className="ig-intro">
         Every setting a household can change lives here: the house, the assistant and its voice, the
-        fridge (photos), music, the calendar, rooms, AI keys, branding and the network gates. A value
+        fridge (photos), the calendar, rooms, AI keys, branding and the network gates. A value
         saved here wins; leave a field blank and whatever <code>.env</code> holds still applies, so an
         existing install keeps working. Secrets are stored in this house's own database and are never
         shown again. A field marked <em>restart to apply</em> is read as the server starts, so it waits

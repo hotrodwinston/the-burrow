@@ -45,9 +45,6 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
   tasks_wall_sessions: 'secret short-lived wall sessions; never export or restore a login',
   tasks_pin_attempts: 'transient ten-second wrong-PIN wait state',
   anki_publication: 'transient retry cursor; boot enqueues a full reconcile from durable notes and deck_members',
-  music_recents: 'Transient last 30 Burrow-started plays per person, not a listening history.',
-  music_last_room: 'Transient last destination; the durable home speaker survives restore.',
-  music_play_records: 'Transient attribution of a currently playing house queue; stale after restart.',
   pensieve_sync:
     "the last good on-this-day set and people list read from the house Immich; Immich is the record, and the next poll rebuilds both within minutes of a restart",
   pensieve_cache:
@@ -60,7 +57,7 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
     'transient read-position state, not family content — same class as login_attempts',
   audit_log: 'a record of the running system, not family content',
   integration_settings:
-    "keeper-entered endpoints and tokens for openHAB, Music Assistant, Immich and the calendar; an export is meant to be copyable, so credentials never travel in one (the household's own SQLite file keeps them)",
+    "keeper-entered endpoints and tokens for openHAB, OpenWeatherMap, Immich and the calendar; an export is meant to be copyable, so credentials never travel in one (the household's own SQLite file keeps them)",
   scheduler_params: 'derived — refit from the review log with `bun run optimize`',
   scriptorium_params:
     "derived — the Remembrall's fitted weights per person and deck, refit from the answers in scriptorium_answers given after the switch; the switch leaves it empty (ISC-107)",

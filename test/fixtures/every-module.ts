@@ -28,7 +28,6 @@ export function populateEveryModule(db: DB, exportDir: string): void {
   populateScriptorium(db, media.picture, media.plate);
   populateOwlery(db);
   populateGrocery(db);
-  populateMusic(db);
   populatePensieve(db);
   populateTasks(db);
   populateMap(db);
@@ -50,12 +49,6 @@ function populateCalendarWall(db: DB): void {
 function populatePensieve(db: DB): void {
   db.query('INSERT INTO pensieve_people (person_id, user_id, immich_name) VALUES (?, ?, ?)')
     .run('0e4d5f8a-1b2c-4d3e-8f90-a1b2c3d4e5f6', nora(), 'Zz Fixture | Nora');
-}
-
-function populateMusic(db: DB): void {
-  const item = { id: 'spotify:album:1234567890123456789012', type: 'album', title: 'Zz Fixture Music Album', subtitle: 'Zz Fixture Artist', art: null };
-  db.query('INSERT INTO music_hearts VALUES(?,?,?,?)').run(nora(), item.id, JSON.stringify(item), '2026-10-11T00:00:00.000Z');
-  db.query('INSERT INTO music_home_speakers VALUES(?,?)').run(nora(), 'media_player.starter_kitchen');
 }
 
 function populatePeople(db: DB): void {

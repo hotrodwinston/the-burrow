@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PINNED_ACTIONS, PHOTO_BESIDE_NOTE, WALL_CARDS } from '../client/src/wall/home/places.ts';
+import { PINNED_ACTIONS, WALL_CARDS } from '../client/src/wall/home/places.ts';
 import {
   PINNED_MAX,
   PinnedActions,
@@ -143,11 +143,9 @@ describe('the strip has its own box and moves nothing else', () => {
 
   test('the photo gives up exactly the room the strip takes', () => {
     expect(WALL_CARDS.photo.height).toBe(296);
-    expect(PHOTO_BESIDE_NOTE.height).toBe(296);
     expect(wallCss).toMatch(/\.wall-photo \{[^}]*height: 296px/);
     // The photo's bottom (and its 1.1deg tilt) still clears the strip's top.
     expect(WALL_CARDS.photo.top + WALL_CARDS.photo.height).toBeLessThan(PINNED_ACTIONS.top);
-    expect(PHOTO_BESIDE_NOTE.top + PHOTO_BESIDE_NOTE.height).toBeLessThan(PINNED_ACTIONS.top);
     // The strip clears This week.
     expect(PINNED_ACTIONS.top + PINNED_ACTIONS.height).toBeLessThan(WALL_CARDS.verse.top);
   });

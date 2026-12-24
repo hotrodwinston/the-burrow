@@ -301,7 +301,7 @@ async function main() {
     if (homeCheck.scrollWidth !== 1920 || homeCheck.scrollHeight !== 1080) {
       throw new Error(`Expected 1920x1080 no-scroll wall stage, got ${homeCheck.scrollWidth}x${homeCheck.scrollHeight}`);
     }
-    for (const requiredCard of ['today', 'tasks', 'music', 'photo', 'verse', 'dock']) {
+    for (const requiredCard of ['today', 'tasks', 'photo', 'verse', 'dock']) {
       if (!homeCheck.cards.includes(requiredCard)) {
         throw new Error(`Missing home board card [data-wall-card="${requiredCard}"]. Found: ${homeCheck.cards.join(', ')}`);
       }

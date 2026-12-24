@@ -114,12 +114,12 @@ function thisYear(today: string): number {
 }
 
 describe('F0 · registry and family-only (C1, C2, C3)', () => {
-  test('C1: pensieve is one registry entry at index 5, between music and tasks', () => {
+  test('C1: pensieve is one registry entry at index 4, between calendar and tasks', () => {
     expect(MODULES.filter((m) => m.id === 'pensieve')).toEqual([pensieve]);
-    expect(MODULES[4]!.id).toBe('music');
-    expect(MODULES[5]).toBe(pensieve);
-    expect(MODULES[6]!.id).toBe('tasks');
-    expect(MODULES[7]!.id).toBe('map');
+    expect(MODULES[3]!.id).toBe('calendar');
+    expect(MODULES[4]).toBe(pensieve);
+    expect(MODULES[5]!.id).toBe('tasks');
+    expect(MODULES[6]!.id).toBe('map');
   });
 
   test('ISC-42 shape: removing the registry line removes nav, schema, routes, widget, panel and export', () => {

@@ -847,7 +847,7 @@ describe('impersonation client', () => {
     expect(positions[0]!).toBeLessThan(positions[1]!);
     expect(positions[1]!).toBeLessThan(positions[2]!);
 
-    expect(source).toContain("if (path === '/panel') return <Panel />;");
+    expect(source).toContain("if (path === '/panel' || path === '/panel/ipad') return <Panel />;");
     // Before the Remembrall's switch the old review is still its own chromeless screen (no door opened).
     expect(source).toContain("if (!door && path === '/review') return <Review onLeave={() => go('/')} />;");
   });

@@ -25,14 +25,16 @@ import {
 import {
   accessToken,
   accountEmail,
+  fetchIcal,
   getEvent,
   GoogleError,
   listEvents,
   type GoogleEvent,
 } from './google.ts';
+import { icalEvents } from './ical.ts';
 import { dayOf, shiftDay, startOfDay, tz } from './time.ts';
 import { FEED_IDS, type CalendarFeedId } from './types.ts';
-import { keepWindow, missingTracked, type Fetched, type KeepInput } from './write/keep.ts';
+import { feedMissing, keepWindow, missingTracked, type Fetched, type KeepInput } from './write/keep.ts';
 import { settleDue } from './write/settle.ts';
 
 export const WINDOW_BACK_DAYS = 30;
@@ -278,26 +280,50 @@ export function syncFeed(db: DB, feed: CalendarFeedId, at: number): Promise<Sync
   return job;
 }
 
+/** Read one feed from its Secret iCal address: one GET, no OAuth. */
+async function syncFromIcal(db: DB, feed: CalendarFeedId, url: string, at: number): Promise<SyncOutcome> {
+  // The moment the sync begins reading: a wall write answered after it wins (`write/keep.ts`).
+  const startedAt = Date.now();
+  const text = await fetchIcal(url);
+  const window = syncWindow(at);
+  const listed = icalEvents(text, window).map((event) => ({ event, row: toRow(feed, event) }));
+  const rows = listed.map(({ row }) => row).filter((item): item is EventRow => item !== null);
+  // The family feed reconciles the wall's own events exactly as the OAuth path does.
+  const keep: KeepInput | undefined = feed === 'family'
+    ? { listed, startedAt, window, fetched: feedMissing(db, listed.map(({ event }) => event)) }
+    : undefined;
+  if (!replaceWindow(db, feed, rows, at, keep)) return { feed, result: 'paused' };
+  // A link names no account; do not leave an old OAuth address on the row.
+  db.query("UPDATE calendar_feeds SET account_email = NULL WHERE id = ? AND state <> 'paused'").run(feed);
+  return { feed, result: 'synced', events: rows.length };
+}
+
 async function runSync(db: DB, feed: CalendarFeedId, at: number): Promise<SyncOutcome> {
   const config = feedConfig(feed);
-  if (!config.configured || !config.refreshToken || !config.calendarId) {
-    return { feed, result: 'dormant' };
-  }
+  if (!config.configured) return { feed, result: 'dormant' };
 
   const row = feedRow(db, feed);
   if (row?.state === 'paused') return { feed, result: 'paused' };
 
-  // Credentials this feed can use, but no client to exchange them at. That is a
-  // configuration mistake rather than nothing-configured, so it is named on the
-  // Keeper's desk rather than passed off as `dormant` — and Google is never
-  // reached for, because there is nothing to reach with.
-  if (!config.client) {
-    const message = missingClientMessage(feed);
-    markDisconnected(db, feed, message, at);
-    return { feed, result: 'disconnected', error: message };
-  }
-
+  // A link wins over OAuth for READING: the household pasted it to avoid the
+  // Google Cloud setup. OAuth stays available for the feeds with no link and
+  // for the wall's own writes (`write/`).
   try {
+    if (config.icalUrl) return await syncFromIcal(db, feed, config.icalUrl, at);
+
+    // Credentials this feed can use, but no client to exchange them at. That is a
+    // configuration mistake rather than nothing-configured, so it is named on the
+    // Keeper's desk rather than passed off as `dormant` — and Google is never
+    // reached for, because there is nothing to reach with.
+    if (!config.client) {
+      const message = missingClientMessage(feed);
+      markDisconnected(db, feed, message, at);
+      return { feed, result: 'disconnected', error: message };
+    }
+    if (!config.refreshToken || !config.calendarId) {
+      return { feed, result: 'dormant' };
+    }
+
     const grant = await accessToken(config.client, config.refreshToken);
     // The moment the sync begins reading: a wall write answered after it wins (`write/keep.ts`).
     const startedAt = Date.now();
@@ -427,8 +453,8 @@ export function dormantReason(): string | null {
   return anyConfigured()
     ? 'no configured feed has an OAuth client — set BURROW_CAL_CLIENT_ID and ' +
       'BURROW_CAL_CLIENT_SECRET, or a per-feed pair like BURROW_CAL_WORK_CLIENT_ID ' +
-      'and BURROW_CAL_WORK_CLIENT_SECRET'
-    : 'neither feed has both a refresh token and a calendar id';
+      'and BURROW_CAL_WORK_CLIENT_SECRET; or paste a Secret iCal address'
+    : 'neither feed has a Secret iCal address, or both a refresh token and a calendar id';
 }
 
 /** The process's one mirroring interval, so a settings change can re-decide it. */

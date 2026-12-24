@@ -440,7 +440,7 @@ export function motionExcludedPath(path: string): boolean {
 export function entryAttribute(kind: PageChangeKind, move: RegionMove, from: string, to: string, page: {
   readonly reducedMotion: boolean;        // prefers-reduced-motion: reduce (ISC-55)
   readonly noPageMotion: boolean;         // the document holds [data-no-page-motion] (a typing run, a Zone countdown)
-  readonly windowFixed: boolean;          // `.main` holds [data-window-fixed] (the Music mini player, ISC-100)
+  readonly windowFixed: boolean;          // `.main` holds [data-window-fixed] (a fixed mini player, ISC-100)
 }): string | null {
   if (kind === 'off' || !move.motion || page.reducedMotion || page.noPageMotion) return null;
   if (motionExcludedPath(from) || motionExcludedPath(to)) return null;

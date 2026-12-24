@@ -4,10 +4,10 @@ A locally hosted family operating system. Its words for the family's durable rec
 
 ## Language
 
-### Features (The 8 Starter Modules)
+### Features (The 7 Starter Modules)
 
 **Module**:
-One family feature (`scriptorium`, `owlery`, `grocery`, `calendar`, `music`, `pensieve`, `tasks`, `map`), owning its own shared content and each person's interaction with it.
+One family feature (`scriptorium`, `owlery`, `grocery`, `calendar`, `pensieve`, `tasks`, `map`), owning its own shared content and each person's interaction with it.
 _Avoid_: app, plugin, section
 
 **Memory** (`scriptorium`):
@@ -38,9 +38,6 @@ The shared household shopping list (`grocery_items`) and daily dinner line (`gro
 
 **The Calendar** (`calendar`):
 The shared household schedule (`calendar_events`) and countdowns (`calendar_countdowns`, `calendar_countdown_hidden`).
-
-**Music** (`music`):
-Shared household favorite tracks and playlists (`music_hearts`) and per-person default room speakers (`music_home_speakers`).
 
 **Memories & The Daily Burrow** (`pensieve`):
 On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo broadsheet front page on the kitchen wall.

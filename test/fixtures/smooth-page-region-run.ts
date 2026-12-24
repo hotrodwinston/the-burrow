@@ -301,12 +301,12 @@ if (scenario === 'partial') {
   const on = { visit: 1, direction: 'back' as const, scrollTo: 0, motion: true };
   const fixed = { reducedMotion: false, noPageMotion: false, windowFixed: true };
   result = {
-    slide: region.entryAttribute('slide', on, '/', '/music', fixed),
-    rise: region.entryAttribute('rise', { ...on, direction: 'forward' }, '/', '/music', fixed),
-    fade: region.entryAttribute('fade', on, '/', '/music', fixed),
+    slide: region.entryAttribute('slide', on, '/', '/grocery', fixed),
+    rise: region.entryAttribute('rise', { ...on, direction: 'forward' }, '/', '/grocery', fixed),
+    fade: region.entryAttribute('fade', on, '/', '/grocery', fixed),
   };
   page.fixed = true;
-  page.path = '/music';
+  page.path = '/grocery';
   commit(10, { direction: 'back' });
   region.startEntryForTests('slide');
   result.applied = attributes.get('data-enter') ?? null;

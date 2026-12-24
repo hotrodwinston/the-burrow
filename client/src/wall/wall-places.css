@@ -37,7 +37,7 @@
 /* The dinner sits over the Today card's foot, inside its padding; the card's rows end above it. */
 .wall[data-places~="dinner"] .wall-today { padding-bottom: 92px; }
 .wall-home > .wall-place[data-place="dinner"] {
-  position: absolute; left: 76px; top: 460px; width: 636px; height: 66px; display: flex; align-items: center; padding-top: 12px;
+  position: absolute; left: 364px; top: 748px; width: 916px; height: 66px; display: flex; align-items: center; padding-top: 12px;
   border-top: 1.5px solid var(--surface-3);
 }
 
@@ -65,17 +65,8 @@
   border-top: 1.5px solid var(--surface-3);
 }
 
-/* ---------- the note, pinned beside the photo, which narrows to make room ---------- */
+/* ---------- the note, pinned to the left of Today ---------- */
 .wall-home > .wall-place[data-place="note"] {
-  position: absolute; left: 1342px; top: 182px; width: 228px; height: 270px;
+  position: absolute; left: 44px; top: 560px; width: 260px; height: 300px;
   overflow-clip-margin: 24px;
 }
-.wall[data-places~="note"] .wall-photo { left: 1584px; top: 156px; width: 292px; height: 296px; }
-.wall[data-places~="note"] .wall-pic { inset: 14px 14px 88px; }
-.wall[data-places~="note"] .wall-cap { display: block; left: 18px; right: 14px; bottom: 14px; }
-.wall[data-places~="note"] .wall-cap b { display: block; line-height: 1.1; }
-.wall[data-places~="note"] .wall-cap span { display: block; font-size: 22px; }
-/* The pinned note narrows the photo card to a 194 px fallback frame: scale the
-   seal's footprint so its words clear the caption instead of being clipped. */
-.wall[data-places~="note"] .wall-pic-none { padding: 0 18px; }
-.wall[data-places~="note"] .wall-pic-seal { transform: scale(0.6); margin: -24px 0; }

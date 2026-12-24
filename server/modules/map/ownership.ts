@@ -10,7 +10,7 @@ const CLIENT_ID = /^[A-Za-z0-9_.:-]{8,128}$/;
 const ANCHOR_ID = /^[A-Za-z0-9_.:-]{1,120}$/;
 const CONTROL_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export type DeviceControlKind = 'switch' | 'remote' | 'music' | 'book';
+export type DeviceControlKind = 'switch' | 'remote' | 'book';
 export type DeviceControlIdentity = {
   personId: string;
   clientId?: unknown;
@@ -92,8 +92,8 @@ function parseDeviceIds(value: unknown): string[] {
 }
 
 function parseKind(value: unknown): DeviceControlKind {
-  if (!['switch', 'remote', 'music', 'book'].includes(String(value))) {
-    throw badRequest('kind must be switch, remote, music, or book');
+  if (!['switch', 'remote', 'book'].includes(String(value))) {
+    throw badRequest('kind must be switch, remote, or book');
   }
   return value as DeviceControlKind;
 }

@@ -109,7 +109,7 @@ export type WallMapProps = {
   onSwitch: (device: MapDevice) => void;
   onCamera: (device: MapDevice, anchor?: WallMapAnchor) => void;
   onMedia: (device: MapDevice, anchor?: WallMapAnchor) => void;
-  /** The one open card (music, a camera's still), and where it sits. */
+  /** The one open card (a speaker, a camera's still), and where it sits. */
   card: ReactNode;
   cardPlace: WallMapCardPlace | null;
   onCloseCard?: () => void;

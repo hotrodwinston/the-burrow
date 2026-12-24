@@ -1,13 +1,12 @@
 import { audit } from '../../audit.ts';
 import { isAdmin } from '../../actor.ts';
 import type { DB } from '../../db.ts';
-import { HA_SONOS_SPEAKERS, type HomeAssistantClient } from '../../ha.ts';
+import type { HomeAssistantClient } from '../../ha.ts';
 import { badRequest, HttpError, notFound } from '../../lib/http.ts';
 import type { BurrowModule, Ctx } from '../../module.ts';
 import { houseEnvironment } from './environment.ts';
 import { mediaArtwork } from './artwork.ts';
 import { lightControlExtra, mediaControlExtra } from './capabilities.ts';
-import { musicBrowse, musicCommand, musicStatus, sonosMembers, sonosTvAudio } from './music.ts';
 import {
   authorizeDeviceCommand,
   claimDevices,
@@ -52,8 +51,6 @@ export function houseControlRoutes(deps: Dependencies): BurrowModule['routes'] {
         if (typeof extra.artist === 'string') extra.artist = extra.artist.slice(0, 200);
       }
       extra.artwork = fresh && live?.attributes.entity_picture ? `/api/m/map/artwork/${encodeURIComponent(device.entity_id)}?v=${encodeURIComponent(live.last_updated ?? '')}` : null;
-      extra.speaker = HA_SONOS_SPEAKERS.includes(device.entity_id);
-      extra.tv_audio = sonosTvAudio(live);
     }
     if (device.kind === 'light') Object.assign(extra, lightControlExtra(live));
     if (device.kind === 'media') Object.assign(extra, mediaControlExtra(live));
@@ -82,17 +79,14 @@ export function houseControlRoutes(deps: Dependencies): BurrowModule['routes'] {
   const allowKeys = (body: Record<string, unknown>, keys: readonly string[]) => {
     if (Object.keys(body).some(key => !keys.includes(key))) throw badRequest('That control field is not available.');
   };
-  const claimable = (kind: unknown, devices: Device[], ha: HomeAssistantClient | undefined) => {
-    const status = musicStatus(ha, devices);
+  const claimable = (kind: unknown) => {
     return (device: Device) => kind === 'switch'
       ? device.kind === 'light' || device.kind === 'switch'
       : kind === 'remote'
         ? device.kind === 'media' && !!(device.extra as Record<string, any> | undefined)?.remote
-        : kind === 'music'
-          ? status.speakers.includes(device.entity_id)
-          : kind === 'book'
-            ? ['light', 'switch', 'media'].includes(device.kind)
-            : false;
+        : kind === 'book'
+          ? ['light', 'switch', 'media'].includes(device.kind)
+          : false;
   };
   const resultEntity = (device: Device, state: import('../../ha.ts').HAState, ha: HomeAssistantClient) =>
     decorate({
@@ -109,14 +103,9 @@ export function houseControlRoutes(deps: Dependencies): BurrowModule['routes'] {
       const viewer = deps.person(ctx);
       const ha = await client(); const at = new Date();
       const devices = deps.devices(ctx.db, ha, isAdmin(ctx.actor));
-      const ids = new Set(devices.map(d => d.entity_id));
-      const decorated = devices.map(device => {
-        const out = decorate(device, ha);
-        if (device.kind === 'media' && out.extra) (out.extra as Record<string, any>).group_members = (sonosMembers(ha?.getState(device.entity_id)) ?? []).filter(id => ids.has(id) && HA_SONOS_SPEAKERS.includes(id));
-        return out;
-      });
+      const decorated = devices.map(device => decorate(device, ha));
       return { version: 1, server_time: at.toISOString(), sync: ha?.getSync() ?? { mode: 'offline', fresh: false, last_success: null },
-        devices: decorated, spells: deps.spells(ctx.db, isAdmin(ctx.actor)), environment: houseEnvironment(ha, at), music: musicStatus(ha, devices),
+        devices: decorated, spells: deps.spells(ctx.db, isAdmin(ctx.actor)), environment: houseEnvironment(ha, at),
         interactions: { supported: true, lease_ms: DEVICE_LEASE_MS, holders: deviceHolders(ctx.db, viewer) } };
     } },
     { method: 'POST', path: '/controls/claim', scope: 'map:write', handler: async ctx => {
@@ -127,7 +116,7 @@ export function houseControlRoutes(deps: Dependencies): BurrowModule['routes'] {
       const ids = Array.isArray(body?.device_ids) ? body.device_ids : [];
       const byId = new Map(devices.map(device => [device.entity_id, device]));
       const selected = ids.map(id => typeof id === 'string' ? byId.get(id) : undefined);
-      if (selected.some(device => !device) || selected.some(device => !claimable(body?.kind, devices, ha)(device!))) {
+      if (selected.some(device => !device) || selected.some(device => !claimable(body?.kind)(device!))) {
         throw badRequest('Those devices cannot use that control.');
       }
       const lease = claimDevices(ctx.db, who, body);
@@ -259,16 +248,5 @@ export function houseControlRoutes(deps: Dependencies): BurrowModule['routes'] {
       if (device.kind !== 'media') throw notFound('No artwork for that device.');
       return mediaArtwork(ha, device.entity_id);
     } },
-    ...(['library', 'search'] as const).map(path => ({ method: 'GET' as const, path: `/music/${path}`, scope: 'map:read', handler: async (ctx: Ctx) => {
-      const actor = deps.person(ctx); return musicBrowse(await required(), actor, ctx.url, path === 'search', ctx.req.signal);
-    } })),
-    ...(['play', 'control'] as const).map(path => ({ method: 'POST' as const, path: `/music/${path}`, scope: 'map:write', handler: async (ctx: Ctx) => {
-      // Selection belongs to the current person; the common actor key owns limits.
-      const person = deps.person(ctx); const ha = await required(); const body = await ctx.body<Record<string, unknown>>();
-      const result = await musicCommand(ha, person, deps.devices(ctx.db, ha, isAdmin(ctx.actor)), body, path === 'play', deps.actor(ctx), ctx.req.signal,
-        targets => authorizeDeviceCommand(ctx.db, { personId: person, clientId: body.client_id, controlToken: body.control_token }, targets));
-      audit(ctx.db, ctx.actor, `map.music.${path}`, String(body?.entity_id), { action: body?.action, target: body?.target, ...result });
-      return result;
-    } })),
   ];
 }

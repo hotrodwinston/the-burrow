@@ -46,7 +46,6 @@ export const PLACES = {
   grocery: ['masthead', 'intake', 'foot'],
   calendar: ['masthead', 'viewbar', 'foot'],
   pensieve: ['masthead', 'hint', 'foot'],
-  music: ['top', 'foot'],
   family: ['masthead', 'foot'],
 } as const satisfies Record<string, readonly string[]>;
 export type PlaceName = keyof typeof PLACES;

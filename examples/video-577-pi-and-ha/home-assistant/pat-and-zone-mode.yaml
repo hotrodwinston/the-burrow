@@ -66,7 +66,6 @@ rest_command:
 # The Burrow calls `script.zone_mode` once per chore-timer transition with:
 #   - cue: "start" | "halfway" | "two_minute" | "buzzer" | "sweep" | "stop" | "lock" | "unlock"
 #   - message: spoken announcement string (empty on lock/unlock)
-#   - music: boolean (whether upbeat chore music should play)
 script:
   zone_mode:
     alias: "Burrow Zone Mode House Cues"
@@ -78,9 +77,6 @@ script:
       message:
         description: "Spoken announcement text"
         example: "Zone Mode started! Fifteen minutes on the clock."
-      music:
-        description: "Whether to start or stop upbeat zone music"
-        example: true
     sequence:
       - choose:
           - conditions: "{{ cue == 'start' }}"

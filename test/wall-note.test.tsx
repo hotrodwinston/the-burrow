@@ -128,7 +128,7 @@ describe('the board on the stage: its controls, its words, and nothing drawn ove
     const h = Number(slip.match(/height: (\d+)px/)![1]);
     expect(Math.abs(w / h - NOTE_SHEET.width / NOTE_SHEET.height)).toBeLessThan(0.01);
     expect(w).toBeLessThanOrEqual(WALL_PLACES.note.width - 28);
-    // Its pin, label, sheet, foot and padding stay inside the place's 270 px.
+    // Its pin, label, sheet, foot and padding stay inside the place's 300 px.
     expect(30 + 24 + 10 + h + 28 + 12).toBeLessThanOrEqual(WALL_PLACES.note.height);
   });
 });

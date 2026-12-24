@@ -15,7 +15,6 @@ import type { CalendarFeed } from '../modules/calendar/types.ts';
 import { WALL_EXPANSION_PLACEMENTS } from '../modules/map/placement-migration.ts';
 import { ROOM_BY_ID } from '../modules/map/rooms.ts';
 import { deriveMapKind, houseDisplayName, mapSeedAreas } from '../modules/map/seed.ts';
-import { ROOM_NAMES as MUSIC_ROOM_NAMES, type MusicItem } from '../modules/music/store.ts';
 import { agoWords, type StoredItem } from '../modules/pensieve/items.ts';
 import type { LibraryYear } from '../modules/pensieve/sync.ts';
 
@@ -52,7 +51,9 @@ export function isCalendarDemo(db?: DB): boolean {
       'BURROW_CAL_CLIENT_SECRET',
       'BURROW_CAL_FAMILY_REFRESH_TOKEN',
       'BURROW_CAL_FAMILY_CALENDAR_ID',
+      'BURROW_CAL_FAMILY_ICAL_URL',
       'BURROW_CAL_WORK_REFRESH_TOKEN',
+      'BURROW_CAL_WORK_ICAL_URL',
       'BURROW_CAL_WALL_REFRESH_TOKEN',
     )
   ) {
@@ -95,26 +96,10 @@ const hasHaCredentials = (): boolean =>
   hasEnv('BURROW_OPENHAB_URL', 'BURROW_OPENHAB_TOKEN') ||
   hasEnv('BURROW_HASS_URL', 'BURROW_HASS_TOKEN', 'BURROW_HA_URL', 'BURROW_HA_TOKEN');
 
-const hasMusicCredentials = (): boolean =>
-  hasHaCredentials() &&
-  hasEnv(
-    'BURROW_MUSIC_ASSISTANT_URL',
-    'BURROW_MUSIC_ASSISTANT_TOKEN',
-    'BURROW_MUSIC_ASSISTANT_ENTRY',
-    'BURROW_MUSIC_ASSISTANT_PROVIDER',
-  );
-
 /** Map & weather demo mode is active when demo mode is on and no openHAB / `BURROW_HA_URL` / `BURROW_HASS_URL` or live client is set. */
 export function isMapDemo(): boolean {
   if (!isDemoMode()) return false;
   if (hasHaCredentials()) return false;
-  return true;
-}
-
-/** Music demo mode is active when demo mode is on and both Music Assistant and the house (openHAB / Home Assistant) credentials are not configured. */
-export function isMusicDemo(): boolean {
-  if (!isDemoMode()) return false;
-  if (hasMusicCredentials()) return false;
   return true;
 }
 
@@ -491,54 +476,11 @@ export function demoImageResponse(path: string): Response {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Map, Weather & Music In-Memory Home Assistant Demo Provider (ISC-17, ISC-18)
+// 3. Map & Weather In-Memory Home Assistant Demo Provider (ISC-17, ISC-18)
 // ---------------------------------------------------------------------------
-
-const DEMO_TRACKS = [
-  { id: 'spotify:track:1111111111111111111111', title: 'Sunday Morning Jazz', artist: 'Warm Hearth Trio', album: 'Coffee & Sunlight', duration: 214 },
-  { id: 'spotify:track:2222222222222222222222', title: 'Fireside Waltz', artist: 'Warm Hearth Trio', album: 'Coffee & Sunlight', duration: 198 },
-  { id: 'spotify:track:3333333333333333333333', title: 'Maple Leaf Stroll', artist: 'Acoustic Pines', album: 'Autumn Trails', duration: 185 },
-  { id: 'spotify:track:4444444444444444444444', title: 'Starlight Lullaby', artist: 'Evening Strings', album: 'Quiet Harbor', duration: 240 },
-] as const;
-
-export const DEMO_MUSIC_PLAYLISTS: readonly MusicItem[] = [
-  {
-    id: 'spotify:playlist:1111111111111111111111',
-    type: 'playlist',
-    title: 'Saturday Pancake Morning',
-    subtitle: 'Warm Hearth Trio',
-    art: null,
-  },
-  {
-    id: 'spotify:playlist:2222222222222222222222',
-    type: 'playlist',
-    title: 'Evening Acoustic',
-    subtitle: 'Acoustic Pines',
-    art: null,
-  },
-  {
-    id: 'spotify:playlist:3333333333333333333333',
-    type: 'playlist',
-    title: 'Road Trip Singalong',
-    subtitle: 'The Burrow Family',
-    art: null,
-  },
-];
-
-type DemoQueueState = {
-  trackIndex: number;
-  shuffle: boolean;
-  repeat: 'off' | 'one' | 'all';
-  elapsed: number;
-  generation: number;
-  customTitle?: string;
-  customArtist?: string;
-  customUri?: string;
-};
 
 class InMemoryDemoHomeAssistant {
   private states = new Map<string, HAState>();
-  private queues = new Map<string, DemoQueueState>();
 
   constructor() {
     this.reset();
@@ -546,38 +488,10 @@ class InMemoryDemoHomeAssistant {
 
   reset(): void {
     this.states.clear();
-    this.queues.clear();
     const raw = JSON.parse(readFileSync(FIXTURE_STATES_PATH, 'utf8')) as HAState[];
     for (const s of raw) {
       this.states.set(s.entity_id, structuredClone(s));
     }
-    for (const [room, label] of Object.entries(MUSIC_ROOM_NAMES)) {
-      this.queues.set(room, { trackIndex: 0, shuffle: false, repeat: 'off', elapsed: 34, generation: 1 });
-      if (!this.states.has(room)) {
-        this.states.set(room, {
-          entity_id: room,
-          state: 'idle',
-          attributes: {
-            friendly_name: label,
-            device_class: 'speaker',
-            volume_level: 0.3,
-            is_volume_muted: false,
-            group_members: [room],
-            supported_features: 4127295,
-          },
-          last_changed: '2026-11-01T12:00:00.000000+00:00',
-          last_updated: '2026-11-01T12:00:00.000000+00:00',
-        });
-      }
-    }
-  }
-
-  knownMusicPlayer(id: string): string | null {
-    return Object.hasOwn(MUSIC_ROOM_NAMES, id) ? id : null;
-  }
-
-  async observeMusicRooms(_signal?: AbortSignal): Promise<boolean> {
-    return true;
   }
 
   async observeEntities(_entityIds: readonly string[], _signal?: AbortSignal): Promise<boolean> {
@@ -586,70 +500,6 @@ class InMemoryDemoHomeAssistant {
 
   reserveCommands(_actor: string, _entityIds: readonly string[]): null {
     return null;
-  }
-
-  async sonosService(
-    room: string,
-    service: 'join' | 'unjoin',
-    data: Record<string, unknown>,
-    _signal?: AbortSignal,
-  ): Promise<void> {
-    await this.callService('demo', room, 'media_player', service, data);
-  }
-
-  async musicService(
-    room: string,
-    domain: string,
-    service: string,
-    data: Record<string, unknown>,
-    _signal?: AbortSignal,
-  ): Promise<unknown> {
-    if (domain === 'music_assistant' && service === 'get_queue') {
-      return this.callServiceWithResponse('music_assistant', 'get_queue', { entity_id: [room] });
-    }
-    if (domain === 'music_assistant' && service === 'play_media') {
-      const q = this.queues.get(room) ?? { trackIndex: 0, shuffle: false, repeat: 'off', elapsed: 0, generation: 1 };
-      q.generation += 1;
-      q.elapsed = 0;
-      const mediaId = typeof data.media_id === 'string' ? data.media_id : '';
-      const playlist = DEMO_MUSIC_PLAYLISTS.find((p) => p.id === mediaId);
-      const trackIdx = DEMO_TRACKS.findIndex((t) => t.id === mediaId);
-      if (trackIdx >= 0) q.trackIndex = trackIdx;
-      const track = DEMO_TRACKS[q.trackIndex]!;
-      q.customTitle = playlist ? playlist.title : track.title;
-      q.customArtist = playlist ? playlist.subtitle : track.artist;
-      q.customUri = track.id;
-      this.queues.set(room, q);
-
-      const s = this.states.get(room);
-      const members = Array.isArray(s?.attributes.group_members)
-        ? (s!.attributes.group_members as string[])
-        : [room];
-      const nowIso = new Date().toISOString();
-      for (const mId of members) {
-        const ms = this.states.get(mId);
-        if (ms) {
-          ms.state = 'playing';
-          ms.attributes.media_title = q.customTitle;
-          ms.attributes.media_artist = q.customArtist;
-          ms.attributes.media_position = 0;
-          ms.last_updated = nowIso;
-        }
-        const mq = this.queues.get(mId) ?? { ...q };
-        mq.generation = q.generation;
-        mq.trackIndex = q.trackIndex;
-        mq.customTitle = q.customTitle;
-        mq.customArtist = q.customArtist;
-        mq.customUri = q.customUri;
-        this.queues.set(mId, mq);
-      }
-      return { service_response: {} };
-    }
-    if (domain === 'media_player') {
-      await this.callService('demo', room, 'media_player', service, data);
-      return { service_response: {} };
-    }
-    return { service_response: {} };
   }
 
   getState(entityId: string): HAState | undefined {
@@ -717,7 +567,7 @@ class InMemoryDemoHomeAssistant {
         entity_id: entityId,
         state: 'idle',
         attributes: {
-          friendly_name: MUSIC_ROOM_NAMES[entityId] ?? 'Speaker',
+          friendly_name: 'Speaker',
           volume_level: 0.35,
           is_volume_muted: false,
           group_members: [entityId],
@@ -725,47 +575,15 @@ class InMemoryDemoHomeAssistant {
         last_changed: nowIso,
         last_updated: nowIso,
       };
-      const q: DemoQueueState = this.queues.get(entityId) ?? {
-        trackIndex: 0,
-        shuffle: false,
-        repeat: 'off',
-        elapsed: 0,
-        generation: 1,
-      };
-      this.queues.set(entityId, q);
 
       if (service === 'media_play') {
         state.state = 'playing';
-        const track = DEMO_TRACKS[q.trackIndex]!;
-        state.attributes.media_title = state.attributes.media_title ?? track.title;
-        state.attributes.media_artist = state.attributes.media_artist ?? track.artist;
       } else if (service === 'media_pause' || service === 'media_stop') {
         state.state = 'paused';
       } else if (service === 'media_play_pause') {
         state.state = state.state === 'playing' ? 'paused' : 'playing';
-      } else if (service === 'media_next_track') {
-        q.trackIndex = (q.trackIndex + 1) % DEMO_TRACKS.length;
-        q.generation += 1;
-        const track = DEMO_TRACKS[q.trackIndex]!;
-        q.customTitle = track.title;
-        q.customArtist = track.artist;
-        q.customUri = track.id;
+      } else if (service === 'media_next_track' || service === 'media_previous_track') {
         state.state = 'playing';
-        state.attributes.media_title = track.title;
-        state.attributes.media_artist = track.artist;
-        q.elapsed = 0;
-        state.attributes.media_position = 0;
-      } else if (service === 'media_previous_track') {
-        q.trackIndex = (q.trackIndex - 1 + DEMO_TRACKS.length) % DEMO_TRACKS.length;
-        q.generation += 1;
-        const track = DEMO_TRACKS[q.trackIndex]!;
-        q.customTitle = track.title;
-        q.customArtist = track.artist;
-        q.customUri = track.id;
-        state.state = 'playing';
-        state.attributes.media_title = track.title;
-        state.attributes.media_artist = track.artist;
-        q.elapsed = 0;
         state.attributes.media_position = 0;
       } else if (service === 'volume_set' && typeof serviceData.volume_level === 'number') {
         state.attributes.volume_level = Math.max(0, Math.min(1, serviceData.volume_level));
@@ -778,15 +596,12 @@ class InMemoryDemoHomeAssistant {
       } else if (service === 'volume_mute') {
         state.attributes.is_volume_muted = Boolean(serviceData.is_volume_muted);
       } else if (service === 'media_seek' && typeof serviceData.seek_position === 'number') {
-        q.elapsed = serviceData.seek_position;
         state.attributes.media_position = serviceData.seek_position;
         state.attributes.media_duration = 240;
       } else if (service === 'shuffle_set') {
-        q.shuffle = Boolean(serviceData.shuffle);
-        state.attributes.shuffle = q.shuffle;
+        state.attributes.shuffle = Boolean(serviceData.shuffle);
       } else if (service === 'repeat_set' && typeof serviceData.repeat === 'string') {
-        q.repeat = serviceData.repeat as 'off' | 'one' | 'all';
-        state.attributes.repeat = q.repeat;
+        state.attributes.repeat = serviceData.repeat;
       } else if (service === 'select_source' && typeof serviceData.source === 'string') {
         state.attributes.source = serviceData.source;
         state.state = 'playing';
@@ -879,163 +694,6 @@ class InMemoryDemoHomeAssistant {
     return demoWeatherForecastDays();
   }
 
-  async musicPlayers(): Promise<Map<string, string>> {
-    const map = new Map<string, string>();
-    for (const sonosId of Object.keys(MUSIC_ROOM_NAMES)) {
-      map.set(sonosId, sonosId);
-    }
-    return map;
-  }
-
-  async callServiceWithResponse(
-    domain: string,
-    service: string,
-    data: Record<string, unknown>,
-  ): Promise<unknown> {
-    if (domain === 'music_assistant' && service === 'get_queue') {
-      const entityIds = Array.isArray(data.entity_id)
-        ? (data.entity_id as string[])
-        : typeof data.entity_id === 'string'
-          ? [data.entity_id]
-          : Object.keys(MUSIC_ROOM_NAMES);
-      const resp: Record<string, unknown> = {};
-      for (const room of entityIds) {
-        const q = this.queues.get(room) ?? { trackIndex: 0, shuffle: false, repeat: 'off', elapsed: 34, generation: 1 };
-        const current = DEMO_TRACKS[q.trackIndex]!;
-        const next = DEMO_TRACKS[(q.trackIndex + 1) % DEMO_TRACKS.length]!;
-        const curTitle = q.customTitle ?? current.title;
-        const curArtist = q.customArtist ?? current.artist;
-        const curUri = q.customUri ?? current.id;
-        resp[room] = {
-          queue_id: `demo_${room}`,
-          active: true,
-          name: MUSIC_ROOM_NAMES[room] ?? room,
-          items: DEMO_TRACKS.length + q.generation,
-          shuffle_enabled: q.shuffle,
-          repeat_mode: q.repeat,
-          current_index: q.trackIndex,
-          elapsed_time: q.elapsed,
-          current_item: {
-            queue_item_id: `q_${q.generation}_${curUri}`,
-            name: curTitle,
-            duration: current.duration,
-            media_item: {
-              media_type: 'track',
-              uri: curUri,
-              name: curTitle,
-              image: null,
-              artists: [{ media_type: 'artist', uri: 'spotify:artist:1111111111111111111111', name: curArtist }],
-              album: { media_type: 'album', uri: 'spotify:album:1111111111111111111111', name: current.album, image: null },
-            },
-          },
-          next_item: {
-            queue_item_id: `q_${q.generation}_next_${next.id}`,
-            name: next.title,
-            duration: next.duration,
-            media_item: {
-              media_type: 'track',
-              uri: next.id,
-              name: next.title,
-              image: null,
-              artists: [{ media_type: 'artist', uri: 'spotify:artist:1111111111111111111111', name: next.artist }],
-              album: { media_type: 'album', uri: 'spotify:album:1111111111111111111111', name: next.album, image: null },
-            },
-          },
-        };
-      }
-      return { service_response: resp };
-    }
-    return { service_response: {} };
-  }
-
-  async musicCommand(
-    service: 'play_media' | 'transfer_queue',
-    data: Record<string, unknown>,
-  ): Promise<void> {
-    if (service === 'play_media') {
-      const targets = Array.isArray(data.entity_id)
-        ? (data.entity_id as string[])
-        : typeof data.entity_id === 'string'
-          ? [data.entity_id]
-          : [];
-      const mediaId = typeof data.media_id === 'string' ? data.media_id : '';
-      const playlist = DEMO_MUSIC_PLAYLISTS.find((p) => p.id === mediaId);
-      const track = DEMO_TRACKS.find((t) => t.id === mediaId) ?? DEMO_TRACKS[0]!;
-      const nowIso = new Date().toISOString();
-      for (const room of targets) {
-        const s = this.states.get(room);
-        if (s) {
-          s.state = 'playing';
-          s.attributes.media_title = playlist ? playlist.title : track.title;
-          s.attributes.media_artist = playlist ? playlist.subtitle : track.artist;
-          s.last_updated = nowIso;
-        }
-      }
-    }
-  }
-
-  async musicCatalogue(
-    service: 'search' | 'get_library',
-    data: Record<string, unknown>,
-  ): Promise<unknown> {
-    if (service === 'get_library') {
-      return {
-        service_response: {
-          items: DEMO_MUSIC_PLAYLISTS.map((p) => ({
-            uri: p.id,
-            media_type: 'playlist',
-            name: p.title,
-            image: null,
-            artists: [{ name: p.subtitle, uri: 'spotify:artist:1111111111111111111111' }],
-          })),
-        },
-      };
-    }
-    const q = String(data.name ?? '').toLowerCase();
-    const tracks = DEMO_TRACKS.filter(
-      (t) => !q || t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q),
-    ).map((t) => ({
-      uri: t.id,
-      media_type: 'track',
-      name: t.title,
-      image: null,
-      artists: [{ name: t.artist, uri: 'spotify:artist:1111111111111111111111' }],
-      album: { name: t.album, uri: 'spotify:album:1111111111111111111111' },
-    }));
-    const playlists = DEMO_MUSIC_PLAYLISTS.filter(
-      (p) => !q || p.title.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q),
-    ).map((p) => ({
-      uri: p.id,
-      media_type: 'playlist',
-      name: p.title,
-      image: null,
-      artists: [{ name: p.subtitle, uri: 'spotify:artist:1111111111111111111111' }],
-    }));
-    return {
-      service_response: {
-        tracks,
-        artists: [
-          {
-            uri: 'spotify:artist:1111111111111111111111',
-            media_type: 'artist',
-            name: 'Warm Hearth Trio',
-            image: null,
-          },
-        ],
-        albums: [
-          {
-            uri: 'spotify:album:1111111111111111111111',
-            media_type: 'album',
-            name: 'Coffee & Sunlight',
-            image: null,
-            artists: [{ name: 'Warm Hearth Trio', uri: 'spotify:artist:1111111111111111111111' }],
-          },
-        ],
-        playlists,
-      },
-    };
-  }
-
   async artwork(_entityId: string): Promise<Response> {
     return demoImageResponse(join(DEMO_DIR, 'photo-3.jpg'));
   }
@@ -1073,16 +731,6 @@ export function currentMapHomeAssistant(): HomeAssistantClient | undefined {
 
 export async function sharedMapHomeAssistant(): Promise<HomeAssistantClient | undefined> {
   if (isMapDemo()) return demoHomeAssistant();
-  return await rawSharedHomeAssistant().catch(() => rawCurrentHomeAssistant());
-}
-
-export function currentMusicHomeAssistant(): HomeAssistantClient | undefined {
-  if (isMusicDemo()) return demoHomeAssistant();
-  return rawCurrentHomeAssistant();
-}
-
-export async function sharedMusicHomeAssistant(): Promise<HomeAssistantClient | undefined> {
-  if (isMusicDemo()) return demoHomeAssistant();
   return await rawSharedHomeAssistant().catch(() => rawCurrentHomeAssistant());
 }
 

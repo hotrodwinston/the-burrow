@@ -59,13 +59,12 @@ export const KEEPER_SCOPES: readonly string[] = [
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
   'tasks:keeper', // Tasks — the family lists and their parent controls; never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone.
   'map:keeper', // The House map — the mapping and the quick actions.
-  'music:keeper', // Music — each person's home speaker, set by a parent.
   'pensieve:keeper', // Pensieve — who is who in the photos, set by a parent.
 ];
 
 export const PARENTS_ONLY_MODULES: ReadonlySet<string> = new Set();
 // Parents-only always implies family-only, including stale guest grants.
-export const FAMILY_ONLY_MODULES: ReadonlySet<string> = new Set(['music', 'pensieve', 'tasks']);
+export const FAMILY_ONLY_MODULES: ReadonlySet<string> = new Set(['pensieve', 'tasks']);
 
 /** Grants a guest may retain; family-only modules never enter this lane. */
 export function familyGrants(ids: readonly string[]): string[] {

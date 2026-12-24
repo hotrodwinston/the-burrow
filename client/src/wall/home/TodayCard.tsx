@@ -74,7 +74,7 @@ export function TodayCard({ calendar, now, places: named, health }: {
   const people = places.includes('people');
   const dinnerOn = places.includes('dinner');
   const ipad = useContext(WallSizeShown) === 'ipad';
-  // The iPad edition's card is taller (560 against 400): its rows keep their heights and more of them fit.
+  // The iPad edition's card is taller (460 against 260): its rows keep their heights and more of them fit.
   const budget = ipad
     ? (dinnerOn ? TODAY_BUDGET_WITH_DINNER_IPAD : TODAY_BUDGET_IPAD)
     : (dinnerOn ? TODAY_BUDGET_WITH_DINNER : TODAY_BUDGET);
@@ -82,9 +82,12 @@ export function TodayCard({ calendar, now, places: named, health }: {
     ? todayCard(calendar, now, budget, people ? TODAY_ROW_PX_WITH_PEOPLE : TODAY_ROW_PX)
     : null;
   useTitleFit(ref, card ? card.rows.map((row) => `${row.id}:${row.kind}:${row.flag ?? ''}:${row.title}`).join('|') : '');
+  // The short wide card has no room for a separate "+N more" line once the dinner takes its foot:
+  // the count rides in the label instead, so nothing overlaps the dinner line.
+  const tight = card !== null && card.usedPx > budget;
   return (
     <section ref={ref} className="wall-card wall-today" data-wall-card="today" aria-label="Today">
-      <h2 className="wall-label">Today <WallHealthChip health={health} what="calendar" /> {card?.count ? <em>{card.count}</em> : null}</h2>
+      <h2 className="wall-label">Today <WallHealthChip health={health} what="calendar" /> {card?.count ? <em>{card.count}{tight && card.more ? <span data-today-more=""> · {card.more}</span> : null}</em> : null}</h2>
       {!card ? <p className="wall-today-empty">The calendar is not on the wall</p> : (
         <>
           {card.rows.map((row) => (
@@ -99,7 +102,7 @@ export function TodayCard({ calendar, now, places: named, health }: {
               </b>
             </div>
           ))}
-          {card.more ? <p className="wall-today-more" data-today-more="">{card.more}</p> : null}
+          {card.more && !tight ? <p className="wall-today-more" data-today-more="">{card.more}</p> : null}
           {card.empty ? <p className="wall-today-empty">{card.empty}</p> : null}
           {card.notices.length ? (
             <div className="wall-today-notices" role="status">

@@ -24,7 +24,7 @@ export type PanelReader = {
   heardAt: () => number | null;
   /**
    * The house accepted a command that changed what the wall shows (play or
-   * pause on the Music card): every read already out may hold the panel from
+   * pause on the wall): every read already out may hold the panel from
    * before it, so none of them is applied. Reads asked after this are.
    */
   mark: () => void;

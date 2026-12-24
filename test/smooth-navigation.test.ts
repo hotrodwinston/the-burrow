@@ -751,13 +751,13 @@ describe('opened things', () => {
 
 describe('no trace', () => {
   test('every state written is exactly an EntryState and holds no value passed to useOpened (ISC-89)', async () => {
-    const secrets = ['private-letter-4f1d9a', 'immich-person-77', 'spotify:album:xyz'];
+    const secrets = ['private-letter-4f1d9a', 'immich-person-77', 'private-album-xyz'];
     go('/mail');
     const letter = mountOpened('owlery:letter');
     letter.open(secrets[0]!);
     const person = mountOpened('pensieve:person');
     person.open(secrets[1]!);
-    const album = mountOpened('music:collection');
+    const album = mountOpened('grocery:collection');
     album.open(secrets[2]!);
     await tab.travel(-1);
     await tab.travel(1);

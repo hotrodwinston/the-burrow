@@ -40,7 +40,7 @@ function session(): ZoneSession {
       user_id, name, glyph, finished_at: open.length ? null : iso(T0 + 4 * MIN),
       open: open.map((n, i) => ({ task_id: `t-${user_id}-${i}`, name: n })), done_count, total,
     })),
-    house: { lights: 'ok', voice: 'ok', music: 'off' },
+    house: { lights: 'ok', voice: 'ok' },
   };
 }
 const running = (can_control = true): ZoneModeView => ({ active: true, session: session(), last: null, can_control });

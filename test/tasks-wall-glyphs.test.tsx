@@ -241,7 +241,7 @@ describe('2. the shared screens, as the wall draws them', () => {
   test('the Zone Mode scoreboard: girls as marks and names, the parents as marks and names, every mark drawn', () => {
     const now = T0 + 15 * MIN + 5_000;
     const screens: [string, string][] = [];
-    for (const house of [{ lights: 'ok', voice: 'failed', music: 'pending' }, { lights: 'off', voice: 'ok', music: 'off' }] as ZoneSession['house'][])
+    for (const house of [{ lights: 'ok', voice: 'failed' }, { lights: 'off', voice: 'ok' }] as ZoneSession['house'][])
       for (const foot of [OUT, IN]) screens.push([`running ${house.lights} ${foot.parent ? 'in' : 'out'}`, draw({ active: true, session: session(house), last: null, can_control: true }, now, foot)]);
     screens.push(['locked out', draw({ active: false, session: null, last: null, can_control: true, lock: LOCK } as ZoneModeView, T0 + 40 * MIN, OUT)]);
     screens.push(['locked in', draw({ active: false, session: null, last: null, can_control: true, lock: LOCK } as ZoneModeView, T0 + 40 * MIN, IN)]);

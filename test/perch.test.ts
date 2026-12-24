@@ -339,11 +339,6 @@ describe('the Perch letter half and schema', () => {
       'map_spells',
       'media',
       'module_grants',
-      'music_hearts',
-      'music_home_speakers',
-      'music_last_room',
-      'music_play_records',
-      'music_recents',
       'notes',
       'owlery_letters',
       'owlery_note_sheets',
@@ -406,7 +401,7 @@ describe('the Perch letter half and schema', () => {
     ).toBeGreaterThan(0);
     expect(countOf(db)).not.toHaveProperty('bell_seen');
     const counted = countOf(db);
-    expect(NOT_IN_THE_EXPORT.music_recents).toBeTruthy();
-    expect(counted).not.toHaveProperty('music_recents');
+    expect(NOT_IN_THE_EXPORT.bell_seen).toBeTruthy();
+    expect(counted).not.toHaveProperty('bell_seen');
   });
 });

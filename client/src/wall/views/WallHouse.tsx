@@ -58,14 +58,6 @@ export type WallHouseMap = {
   toggle: (run: { device: MapDevice; command: (state: 'on' | 'off') => Promise<unknown> }) => Promise<void>;
   /** Play or pause, or a TV remote key; `fallback` is the words when the house sends none. */
   media: (run: { device: MapDevice; command: () => Promise<unknown>; fallback?: string }) => Promise<void>;
-  /**
-   * A command sent from elsewhere on the wall (the home board's Music card)
-   * came back with this device as the house now holds it, numbered `at` on the
-   * page's count as it arrived: the one device is shown unless the map already
-   * shows a read asked after it, and no read asked before it is shown after it
-   * (ISC-196).
-   */
-  answered: (device: MapDevice, at: number) => void;
 };
 
 /**
@@ -160,14 +152,6 @@ export function createWallHouseMap(deps: WallHouseMapDeps, panelAsked: number): 
         if (deps.live()) deps.setBusy(device.entity_id, false);
       }
     },
-    answered(device, at) {
-      if (!order.show(at)) return;
-      for (const command of out) if (command.entityId === device.entity_id) command.heard = true;
-      deps.setState((current) => current && {
-        ...current,
-        devices: current.devices.map((shown) => (shown.entity_id === device.entity_id ? device : shown)),
-      });
-    },
   };
 }
 
@@ -233,7 +217,7 @@ const NEXT_TRACK = (
   </svg>
 );
 
-export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPanel; panelAsked: number; answer?: WallViewHostProps['houseAnswer']; onHome: () => void }) {
+export function WallHouse({ panel, panelAsked, onHome }: { panel: WallPanel; panelAsked: number; onHome: () => void }) {
   const [state, setState] = useState<MapPanelBlock | null>(() => panelMapStateFromBlock(panel.blocks.map) ?? null);
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [lost, setLost] = useState('');
@@ -272,13 +256,6 @@ export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPa
   useEffect(() => {
     map.fromPanel(panel.blocks.map, panelAsked);
   }, [map, panel.blocks.map, panelAsked]);
-
-  // A command the home board sent came back (ISC-196). One that came back
-  // before THE HOUSE opened is already in the panel it opened from, so taking
-  // it again changes nothing; a read asked after it still wins.
-  useEffect(() => {
-    if (answer) map.answered(answer.device, answer.at);
-  }, [map, answer]);
 
   useEffect(() => startPanelMapPolling({
     visibility: () => document.visibilityState,
@@ -522,7 +499,7 @@ export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPa
     const music = current(activeMediaId);
     const tvRemote = music?.kind === 'media' ? music.extra?.remote : undefined;
     if (music && tvRemote) {
-      // A screen with a remote opens the remote (Map run ISA ISC-23); a speaker keeps the music card (ISC-26).
+      // A screen with a remote opens the remote (Map run ISA ISC-23); a speaker keeps the speaker card (ISC-26).
       card = (
         <WallMapRemoteCard
           device={music}

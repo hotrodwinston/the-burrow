@@ -248,13 +248,13 @@ test('C44: the lock and unlock cues are moment rows and wait their turn in the s
   expect(said(h)).toEqual(['start', 'lock']);
   const view = (await (await pending).json() as any).view;
   expect(view.lock.house).toBe('pending');
-  expect(view.session.house).toEqual({ lights: 'ok', voice: 'ok', music: 'off' });
+  expect(view.session.house).toEqual({ lights: 'ok', voice: 'ok' });
   answers.shift()!(new Response('no', { status: 500 }));
   await zoneSettled(h.app.db);
   const after = await h.view();
   expect(after.lock.house).toBe('failed');
   // A lock that did not answer never marks the lights or the voice as failed.
-  expect(after.session.house).toEqual({ lights: 'ok', voice: 'ok', music: 'off' });
+  expect(after.session.house).toEqual({ lights: 'ok', voice: 'ok' });
 }, 20_000);
 
 // ── C46 · a restart puts the house back in step with the newest lock ─────────

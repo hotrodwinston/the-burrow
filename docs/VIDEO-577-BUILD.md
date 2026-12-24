@@ -132,4 +132,4 @@ Import [`examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml`](..
 - `POST /api/m/calendar/countdowns/voice` — *"Hey Pat, add a countdown for Summer Camp on 2026-07-15."*
 - `POST /api/m/calendar/events/voice` — *"Hey Pat, add Piano Lesson to the family calendar on Friday."* (Displays an instant **Undo** button on the wall screen so anyone can cancel a misheard event without a PIN.)
 - `POST /api/m/tasks/zone-mode/start` — *"Hey Pat, start Zone Mode."* (Uses a parent-bound `tasks:keeper` token with `{"via": "voice"}`, alongside Pat's 3 voice webhook doors above.)
-- `script.zone_mode` — receives `{cue, message, music}` from The Burrow when a chore timer starts, hits halfway, hits two minutes, sounds the buzzer, completes a full sweep, or locks/unlocks house media devices.
+- `script.zone_mode` — receives `{cue, message}` from The Burrow when a chore timer starts, hits halfway, hits two minutes, sounds the buzzer, completes a full sweep, or locks/unlocks house media devices.

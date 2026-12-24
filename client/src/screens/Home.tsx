@@ -21,7 +21,6 @@ import {
 } from '../home-plan.ts';
 import { CalendarDayBody } from './CalendarToday.tsx';
 import '../home.css';
-import { MusicHomeCard } from './Music.tsx';
 import { TasksTodayCard } from './Tasks.tsx';
 import { PensieveHomeRow } from './PensieveHome.tsx';
 import { ZoneHome } from './ZoneMode.tsx';
@@ -89,13 +88,6 @@ export function Home({ me, go }: Props) {
           </div>
           <div className="home-right">
             {widgets.tasks ? <TasksTodayCard key={me.id} initial={widgets.tasks} phoneTitle="Tasks" hideZones={zoneCountdown} /> : null}
-            {widgets.music ? (
-              <MusicHomeCard initial={widgets.music} go={go} measure={(el) => recordFootprint('today.music', el)} />
-            ) : withheld.has('widgets.music') ? (
-              <section className="mu-home" aria-busy={homeFailed ? undefined : 'true'} style={{ minHeight: footprint('today.music') }}>
-                {homeFailed ? <p>{NOT_SURE}</p> : null}
-              </section>
-            ) : null}
             <HomeHouse
               calendar={widgets.calendar ?? null}
               pensieve={widgets.pensieve}

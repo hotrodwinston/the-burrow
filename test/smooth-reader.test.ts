@@ -145,7 +145,7 @@ describe('never-stale', () => {
     openAs(STAMP.a);
     answerFetches(() => json({ minutes_left: 30 }));
     expect(await call<unknown>('/api/m/telly/state')).toEqual({ minutes_left: 30 });
-    expect(await call<unknown>('/api/m/music/rooms')).toEqual({ minutes_left: 30 });
+    expect(await call<unknown>('/api/m/tasks/zone-mode')).toEqual({ minutes_left: 30 });
     expect(keptStats().entries).toBe(0);
   });
 
@@ -506,9 +506,9 @@ describe('lost authorization', () => {
 // ── withheld (ISC-85) ────────────────────────────────────────────────────────
 
 describe('withheld', () => {
-  const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, music: { playing: true }, scriptorium: { due: 4 } } };
+  const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, scriptorium: { due: 4 } } };
 
-  test('a kept /api/home holds none of the three never-stale fields; the screen still gets the whole answer', async () => {
+  test('a kept /api/home holds none of the never-stale fields; the screen still gets the whole answer', async () => {
     openAs(STAMP.a);
     answerFetches(() => json(home));
     expect(await api.home()).toEqual(home as never);
@@ -516,7 +516,7 @@ describe('withheld', () => {
     expect(page).toBeDefined();
     expect([...page!.withheld].sort()).toEqual([...WITHHELD['/api/home']].sort());
     expect(page!.value).toEqual({ nav: [], widgets: { scriptorium: { due: 4 } } } as never);
-    expect(JSON.stringify(page!.value)).not.toMatch(/30 min|free|playing/);
+    expect(JSON.stringify(page!.value)).not.toMatch(/30 min|free/);
   });
 
   test('a field absent from the real answer is not reported as withheld', () => {
@@ -621,13 +621,12 @@ describe('visits', () => {
     expect(visitWarm(v2)).toBe(false);
     const v3 = beginVisit('/');
     void call('/api/m/tasks/zone-mode');                                // QUIET_PENDING: silent, not counted
-    void call('/api/m/music/rooms');                                    // quiet on Today only
     void call('/api/perch');                                            // the shell's own read
     expect(visitReads(v3).outstanding).toBe(0);
-    const v4 = beginVisit('/music');
-    void call('/api/m/music/rooms');                                    // the door's own content on /music
-    expect(visitReads(v4).neverKept.has('/api/m/music/rooms')).toBe(true);
-    expect(QUIET_PENDING.length).toBe(3);
+    const v4 = beginVisit('/telly');
+    void call('/api/m/telly/state');
+    expect(visitReads(v4).neverKept.has('/api/m/telly/state')).toBe(true);
+    expect(QUIET_PENDING.length).toBe(2);
   });
 
   test('visitSettled resolves when the visit\'s counted reads settle, or at the cap', async () => {

@@ -14,7 +14,6 @@ import {
 } from 'react';
 import {
   api,
-  isMapSpeakerCandidate,
   mapCameraSnapshotUrl,
   readMapCameraStream,
   type MapDevice,
@@ -31,7 +30,6 @@ import {
   type MapPinOffset,
   type MapPinBounds,
 } from './map-pins.ts';
-import { MapMusicModal } from './MapMusic.tsx';
 import { MapDinner } from './MapDinner.tsx';
 import { MAP_PLAN } from '../../../server/modules/map/plan.ts';
 import {
@@ -1879,7 +1877,6 @@ export function Map() {
   const [remoteProblem, setRemoteProblem] = useState('');
   const [busyDevices, setBusyDevices] = useState<Set<string>>(new Set());
   const [activeMediaId, setActiveMediaId] = useState<string | null>(null);
-  const [activeMusic, setActiveMusic] = useState<MapDevice | null>(null);
   const [activeCamera, setActiveCamera] = useState<MapDevice | null>(null);
   const [activeRemoteId, setActiveRemoteId] = useState<string | null>(null);
   const [openRoomId, setOpenRoomId] = useState<string | null>(null);
@@ -2002,7 +1999,6 @@ export function Map() {
   }
 
   async function controlMedia(device: MapDevice, action: 'play' | 'pause') {
-    if (isMapSpeakerCandidate(device.entity_id)) { setActiveMusic(device); return; }
     const entityId = device.entity_id;
     setProblem('');
     markBusy(entityId, true);
@@ -2125,7 +2121,6 @@ export function Map() {
         onToggle={(device) => void toggleDevice(device)}
         onCameraOpen={openCamera}
         onMediaOpen={(device) => {
-          if (isMapSpeakerCandidate(device.entity_id)) { setActiveMusic(device); return; }
           setActiveCamera(null);
           setRemoteProblem('');
           setActiveMediaId(device.entity_id);
@@ -2148,7 +2143,6 @@ export function Map() {
             } : undefined}
         />
       ) : null}
-      {activeMusic ? <MapMusicModal key={activeMusic.entity_id} device={activeMusic} onClose={() => setActiveMusic(null)} /> : null}
       {activeRemote ? (
         <MapRemoteModal
           key={activeRemote.entity_id}

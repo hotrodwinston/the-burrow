@@ -10,9 +10,8 @@ import { cleanupZone, HA_TOKEN, HA_URL, MIN, T0, zoneHouse } from './fixtures/zo
 
 afterEach(cleanupZone);
 
-test('C18: each moment is one call to the zone script with cue, message and music; nothing else reaches the house', async () => {
+test('C18: each moment is one call to the zone script with cue and message; nothing else reaches the house', async () => {
   const h = zoneHouse();
-  await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { music: 'Sam anthem' });
   await h.control('start');
   await h.finish('Eli');
   await h.advance(T0 + 26 * MIN);
@@ -24,8 +23,7 @@ test('C18: each moment is one call to the zone script with cue, message and musi
     expect(call.path).toBe('/api/services/script/turn_on');
     expect(Object.keys(call.body).sort()).toEqual(['entity_id', 'variables']);
     expect(call.body.entity_id).toBe('script.zone_mode');
-    expect(Object.keys(call.body.variables).sort()).toEqual(['cue', 'message', 'music']);
-    expect(call.body.variables.music).toBe('Sam anthem');
+    expect(Object.keys(call.body.variables).sort()).toEqual(['cue', 'message']);
   }
   expect(h.calls.map(c => c.body.variables.cue)).toEqual(['start', 'finished', 'fifteen', 'five', 'extend', 'restart', 'stop']);
   expect(h.moments().filter(m => m.result !== 'skipped').map(m => m.result).every(r => r === 'ok')).toBe(true);
@@ -38,7 +36,7 @@ test('C18: each moment is one call to the zone script with cue, message and musi
   const before = h.calls.length;
   const v = (await (await h.control('start')).json() as any).view;
   expect(h.calls.length).toBe(before);
-  expect(v.session.house).toEqual({ lights: 'off', voice: 'off', music: 'off' });
+  expect(v.session.house).toEqual({ lights: 'off', voice: 'off' });
 });
 
 test('C19: the spoken lines carry the right names: finisher, who still has what, and the buzzer roll call', async () => {
@@ -62,12 +60,11 @@ test('C19: the spoken lines carry the right names: finisher, who still has what,
 
 test('C20: a failing house never stops the session; the session records which parts did not fire', async () => {
   const h = zoneHouse({ reply: () => new Response('upstream exploded', { status: 500 }) });
-  await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { music: 'Sam anthem' });
   const res = await h.control('start');
   expect(res.status).toBe(200);
   const v = (await res.json() as any).view;
   expect(v.active).toBe(true);
-  expect(v.session.house).toEqual({ lights: 'failed', voice: 'failed', music: 'failed' });
+  expect(v.session.house).toEqual({ lights: 'failed', voice: 'failed' });
   await h.finish('Eli');
   expect((await h.view()).session.girls.find((g: any) => g.name === 'Eli').finished_at).not.toBeNull();
   await h.advance(T0 + 16 * MIN);
@@ -77,14 +74,14 @@ test('C20: a failing house never stops the session; the session records which pa
   expect((await h.view()).last.outcome).toBe('buzzer');
 });
 
-test('C20: a house that never answers is cut off at the bound and recorded as failed; music off stays off', async () => {
+test('C20: a house that never answers is cut off at the bound and recorded as failed', async () => {
   const h = zoneHouse({ reply: () => new Promise<Response>(() => {}), houseTimeoutMs: 50 });
   const started = performance.now();
   const res = await h.control('start');
   expect(performance.now() - started).toBeLessThan(2_000);
   const v = (await res.json() as any).view;
   expect(v.active).toBe(true);
-  expect(v.session.house).toEqual({ lights: 'failed', voice: 'failed', music: 'off' });
+  expect(v.session.house).toEqual({ lights: 'failed', voice: 'failed' });
   expect(h.moments()[0]!.result).toBe('failed');
   // Checks keep working while the house is silent.
   await h.finish('Eli');
@@ -94,7 +91,7 @@ test('C20: a house that never answers is cut off at the bound and recorded as fa
 test('C20: with the env unset every house part reads off and the house is never called', async () => {
   const h = zoneHouse({ script: null });
   const v = (await (await h.control('start')).json() as any).view;
-  expect(v.session.house).toEqual({ lights: 'off', voice: 'off', music: 'off' });
+  expect(v.session.house).toEqual({ lights: 'off', voice: 'off' });
   await h.finish('Eli');
   await h.advance(T0 + 31 * MIN);
   expect(h.calls).toEqual([]);

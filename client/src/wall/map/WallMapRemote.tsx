@@ -2,7 +2,7 @@
  * The kitchen wall's TV remote (run ISA burrow-wall-map ISC-23 to 27). Alex, 2026-11-24: "we don't
  * have TV control available like we do on the Marauders map on the phone." It is the phone's remote
  * (screens/Map.tsx MapRemoteCard) drawn for the wall: the same eight commands, sent through the
- * login-free panel route at kid level, styled as the wall's music card.
+ * login-free panel route at kid level, styled as the wall's house card.
  *
  * Wall rules: P052 only, no emoji and no glyph font, so the arrows, Select and Play/Pause are drawn
  * as SVG and every button also carries its word for the screen reader; every button is at least

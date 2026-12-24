@@ -2,7 +2,7 @@
  * Integration settings the keeper can change without a shell.
  *
  * The whole app reads its integrations from `process.env` (`openHabConfig()`,
- * the music catalogue, Immich, the calendar feeds, the assistant). Rather than
+ * Immich, the calendar feeds, the assistant). Rather than
  * rewrite every reader, values saved here are written back into the same
  * variable names at boot and after each save, so one storage rule serves both
  * paths:
@@ -16,6 +16,7 @@
 import type { DB } from './db.ts';
 import { badRequest } from './lib/http.ts';
 import { now } from './lib/ids.ts';
+import { ICAL_URL_HELP, googleIcalUrl } from './modules/calendar/ical.ts';
 
 export type SettingKind = 'url' | 'text' | 'json';
 
@@ -58,16 +59,13 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     ],
   },
   {
-    id: 'music',
-    title: 'Music Assistant',
-    note: 'Music Assistant is a Home Assistant add-on; openHAB can report player state but has no Music Assistant catalogue.',
+    id: 'weather',
+    title: 'Weather (OpenWeatherMap)',
+    note: 'Optional. Read the wall’s current weather and 5 day forecast directly from OpenWeatherMap, with no openHAB or Home Assistant. When both the key and the city are set, this wins over the house weather entity. The free plan needs a credit: Weather data provided by OpenWeatherMap (openweathermap.org).',
     fields: [
-      { key: 'BURROW_MUSIC_ASSISTANT_URL', label: 'Music Assistant URL', kind: 'url', help: 'For example http://homeassistant.local:8095' },
-      { key: 'BURROW_MUSIC_ASSISTANT_TOKEN', label: 'Music Assistant token', kind: 'text', help: 'A long-lived token from Music Assistant.' },
-      { key: 'BURROW_MUSIC_ASSISTANT_ENTRY', label: 'Config entry', kind: 'text', help: 'Usually default.' },
-      { key: 'BURROW_MUSIC_ASSISTANT_PROVIDER', label: 'Provider', kind: 'text', help: 'Usually spotify.' },
-      { key: 'BURROW_MUSIC_SPEAKERS', label: 'Room speakers', kind: 'text', help: 'Optional JSON map of room to player, e.g. {"Kitchen":"media_player.kitchen"}. Left blank, the house uses its built-in speaker list.' },
-      { key: 'BURROW_SONOS_INDEPENDENT_VERIFIED', label: 'Independent Sonos resolver', kind: 'text', help: 'Set to 1 only if your Music Assistant resolves Sonos on its own; otherwise leave blank.' },
+      { key: 'BURROW_OWM_API_KEY', label: 'OpenWeatherMap API key', kind: 'text', help: 'A free key from openweathermap.org → My API keys. A new key can take up to two hours to start working. Kept like a token and never shown again.' },
+      { key: 'BURROW_OWM_CITY', label: 'City', kind: 'text', help: 'City name with an optional country code, e.g. Chicago,US or Paris,FR.' },
+      { key: 'BURROW_OWM_UNITS', label: 'Units', kind: 'text', help: 'imperial (°F) or metric (°C). Default imperial.' },
     ],
   },
   {
@@ -85,9 +83,11 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
   {
     id: 'calendar',
     title: 'Google Calendar',
-    note: 'A family feed and an optional work feed. Tokens come from `bun tools/calendar-auth.ts`; saving starts the mirroring lane at once, and the first mirror is one poll away.',
+    note: 'The easy way to read a Google calendar is its Secret address in iCal format: paste one link per feed on The Calendar keeper page and no Google Cloud project, OAuth client or refresh token is needed. OAuth tokens below are optional — use them only for a feed with no iCal link, or for the wall\'s own adds. Saving starts the mirroring lane at once, and the first mirror is one poll away.',
     fields: [
-      { key: 'BURROW_CAL_CLIENT_ID', label: 'OAuth client id', kind: 'text', help: 'Google Cloud → APIs & Services → Credentials.' },
+      { key: 'BURROW_CAL_FAMILY_ICAL_URL', label: 'Family calendar iCal link', kind: 'url', help: 'Google Calendar → Settings → your calendar → Integrate calendar → Secret address in iCal format. Read-only; the link is kept like a token and never shown again.' },
+      { key: 'BURROW_CAL_WORK_ICAL_URL', label: 'Work calendar iCal link', kind: 'url', help: 'Optional. Same as above, for the work calendar.' },
+      { key: 'BURROW_CAL_CLIENT_ID', label: 'OAuth client id', kind: 'text', help: 'Optional. Google Cloud → APIs & Services → Credentials. Needed only when a feed has no iCal link, or for the wall\'s own adds.' },
       { key: 'BURROW_CAL_CLIENT_SECRET', label: 'OAuth client secret', kind: 'text', help: '' },
       { key: 'BURROW_CAL_FAMILY_REFRESH_TOKEN', label: 'Family feed refresh token', kind: 'text', help: '' },
       { key: 'BURROW_CAL_FAMILY_CALENDAR_ID', label: 'Family calendar id', kind: 'text', help: 'Usually an email-shaped calendar address.' },
@@ -96,7 +96,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_CAL_WORK_PERSON', label: 'Work feed person', kind: 'text', help: 'Whose events these are, e.g. alex.' },
       { key: 'BURROW_CAL_WORK_LABEL', label: 'Work feed label', kind: 'text', help: 'What the wall calls it, e.g. Dad.' },
       { key: 'BURROW_CAL_POLL_MS', label: 'Poll interval (ms)', kind: 'text', help: 'Milliseconds between calendar polls, floored at the module minimum. Saving restarts the mirroring lane, so this takes effect now.' },
-      { key: 'BURROW_CAL_WALL_ACCOUNT', label: 'Wall sign-in account', kind: 'text', help: 'Optional Google account the wall uses when it writes an event. Leave blank to write from the family feed.' },
+      { key: 'BURROW_CAL_WALL_ACCOUNT', label: 'Wall sign-in account', kind: 'text', help: 'Optional. The wall account\'s Google address; the wall compares it with the event creator to catch a key from another account.' },
       { key: 'BURROW_CAL_WALL_CLIENT_ID', label: 'Wall OAuth client id', kind: 'text', help: 'Only for a separate wall account.' },
       { key: 'BURROW_CAL_WALL_CLIENT_SECRET', label: 'Wall OAuth client secret', kind: 'text', help: 'Only for a separate wall account.' },
       { key: 'BURROW_CAL_WALL_REFRESH_TOKEN', label: 'Wall feed refresh token', kind: 'text', help: 'Only for a separate wall account.' },
@@ -135,7 +135,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     fields: [
       { key: 'BURROW_HASS_URL', label: 'Home Assistant URL', kind: 'url', help: 'For example http://homeassistant.local:8123' },
       { key: 'BURROW_HASS_TOKEN', label: 'Home Assistant token', kind: 'text', help: 'Profile → Security → Long-lived access tokens.' },
-      { key: 'BURROW_WEATHER_ENTITY', label: 'Weather entity', kind: 'text', help: 'The weather entity for the map header, default weather.forecast_home. With openHAB, naming the item overrides above is usually enough.' },
+      { key: 'BURROW_WEATHER_ENTITY', label: 'Weather entity', kind: 'text', help: 'The weather entity for the map header, default weather.forecast_home. With openHAB, naming the item overrides above is usually enough. OpenWeatherMap, when set, wins over this entity.' },
     ],
   },
   {
@@ -143,7 +143,7 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
     title: 'Rooms, dinner and timers',
     note: 'The entity or script names the rooms module calls. Only set what your house actually has; a blank field leaves that control hidden.',
     fields: [
-      { key: 'BURROW_DINNER_SCRIPT', label: 'Dinner script', kind: 'text', help: 'For example script.start_dinner_music' },
+      { key: 'BURROW_DINNER_SCRIPT', label: 'Dinner script', kind: 'text', help: 'For example script.dinner_ready' },
       { key: 'BURROW_ZONE_MODE_SCRIPT', label: 'Chore zone mode script', kind: 'text', help: 'Called whenever a zone mode changes.' },
       { key: 'BURROW_ZONE_MODE_LOCK', label: 'Lock zone modes', kind: 'text', help: 'Set to 1, on, true or yes to stop the wall changing zone modes without you.' },
       { key: 'BURROW_ZONE_TIMER_RULE', label: 'openHAB timer rule', kind: 'text', help: 'The openHAB rule name that starts timers. openHAB only.' },
@@ -187,13 +187,15 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
   },
 ];
 
-export const INTEGRATION_KEYS: ReadonlySet<string> = new Set(
-  INTEGRATION_GROUPS.flatMap((group) => group.fields.map((field) => field.key)),
-);
+const FIELDS: readonly SettingField[] = INTEGRATION_GROUPS.flatMap((group) => group.fields);
+const FIELD_BY_KEY: ReadonlyMap<string, SettingField> = new Map(FIELDS.map((field) => [field.key, field]));
+export const INTEGRATION_KEYS: ReadonlySet<string> = new Set(FIELD_BY_KEY.keys());
 
 /** Names that must never be echoed back, or written to an audit row. */
 export function isSecretKey(key: string): boolean {
-  return /(_TOKEN|_KEY|_SECRET|_REFRESH_TOKEN)$/.test(key);
+  // A Google iCal link is a secret address: anyone holding it can read the
+  // calendar, so it is hidden exactly like a token.
+  return /(_TOKEN|_KEY|_SECRET|_ICAL_URL)$/.test(key);
 }
 
 const MAX_VALUE = 4000;
@@ -206,7 +208,9 @@ function readStored(db: DB): Map<string, string> {
     .query<{ key: string; value: string }, []>('SELECT key, value FROM integration_settings ORDER BY key')
     .all();
   const out = new Map<string, string>();
-  for (const row of rows) if (INTEGRATION_KEYS.has(row.key)) out.set(row.key, row.value);
+  for (const row of rows) {
+    if (INTEGRATION_KEYS.has(row.key) && row.value !== '') out.set(row.key, row.value);
+  }
   return out;
 }
 
@@ -228,23 +232,17 @@ function baselineFor(env: Env): Map<string, string | undefined> {
 
 /**
  * Write saved settings over `env` (by default the process environment), and
- * hand every other offered key back to whatever it was. Returns the applied keys.
+ * hand every other offered key back to whatever it was.
  */
-export function applyStoredSettings(db: DB, env: Env = process.env): string[] {
+export function applyStoredSettings(db: DB, env: Env = process.env): void {
   const stored = readStored(db);
   const baseline = baselineFor(env);
   for (const key of INTEGRATION_KEYS) {
     if (!baseline.has(key)) baseline.set(key, env[key]);
-    const saved = stored.get(key);
-    if (saved !== undefined && saved !== '') {
-      env[key] = saved;
-      continue;
-    }
-    const original = baseline.get(key);
-    if (original === undefined) delete env[key];
-    else env[key] = original;
+    const value = stored.get(key) ?? baseline.get(key);
+    if (value === undefined) delete env[key];
+    else env[key] = value;
   }
-  return [...stored.keys()];
 }
 
 export type IntegrationFieldStatus = {
@@ -281,9 +279,9 @@ export function integrationStatus(db: DB, env: Env = process.env): IntegrationsS
       note: group.note,
       fields: group.fields.map((field) => {
         const saved = stored.get(field.key);
-        const fromEnv = env[field.key]?.trim() ? env[field.key]! : '';
+        const fromEnv = env[field.key] ?? '';
         const secret = isSecretKey(field.key);
-        const source: 'ui' | 'env' | 'unset' = saved ? 'ui' : fromEnv ? 'env' : 'unset';
+        const source: 'ui' | 'env' | 'unset' = saved ? 'ui' : fromEnv.trim() ? 'env' : 'unset';
         return {
           key: field.key,
           label: field.label,
@@ -291,7 +289,7 @@ export function integrationStatus(db: DB, env: Env = process.env): IntegrationsS
           kind: field.kind,
           secret,
           restart: field.restart === true,
-          value: secret || source === 'unset' ? null : source === 'ui' ? saved! : fromEnv,
+          value: secret || source === 'unset' ? null : saved ?? fromEnv,
           set: source !== 'unset',
           source,
         };
@@ -305,15 +303,20 @@ export type IntegrationChange = {
   clear: string[];
 };
 
-function assertKnown(key: string): void {
-  // Never echo the caller's text back: the key is unvalidated on this path, so
-  // an error message carrying it is both reflected content and unbounded.
-  if (!INTEGRATION_KEYS.has(key)) throw badRequest('that is not an integration setting');
+/** The field a key names; an unknown key is refused without echoing it. */
+function fieldFor(key: string): SettingField {
+  const field = FIELD_BY_KEY.get(key);
+  if (!field) throw badRequest('that is not an integration setting');
+  return field;
 }
 
-function cleanValue(field: SettingField, value: string): string {
-  const text = value.trim();
+function cleanValue(field: SettingField, text: string): string {
   if (text.length > MAX_VALUE) throw badRequest(`${field.label} is too long`);
+  if (field.key.endsWith('_ICAL_URL')) {
+    const checked = googleIcalUrl(text);
+    if (!checked) throw badRequest(`${field.label}: ${ICAL_URL_HELP}`);
+    return checked;
+  }
   if (field.kind === 'url') {
     let parsed: URL;
     try {
@@ -326,7 +329,7 @@ function cleanValue(field: SettingField, value: string): string {
     }
     return text;
   }
-  if (field.kind === 'json' && text) {
+  if (field.kind === 'json') {
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);
@@ -347,6 +350,10 @@ export function readIntegrationChange(input: unknown): IntegrationChange {
   }
   const { set: rawSet, clear: rawClear } = input as { set?: unknown; clear?: unknown };
   const set: Record<string, string> = {};
+  const clear: string[] = [];
+  const addClear = (key: string): void => {
+    if (!clear.includes(key)) clear.push(key);
+  };
 
   if (rawSet !== undefined) {
     if (!rawSet || typeof rawSet !== 'object' || Array.isArray(rawSet)) {
@@ -355,21 +362,23 @@ export function readIntegrationChange(input: unknown): IntegrationChange {
     const entries = Object.entries(rawSet as Record<string, unknown>);
     if (entries.length > MAX_FIELDS) throw badRequest('too many settings in one save');
     for (const [key, value] of entries) {
-      assertKnown(key);
+      const field = fieldFor(key);
       if (typeof value !== 'string') throw badRequest(`${key} must be text`);
-      const field = INTEGRATION_GROUPS.flatMap((g) => g.fields).find((f) => f.key === key)!;
-      const cleaned = cleanValue(field, value);
-      if (cleaned) set[key] = cleaned;
+      const text = value.trim();
+      if (text === '') {
+        addClear(key);
+        continue;
+      }
+      set[key] = cleanValue(field, text);
     }
   }
 
-  const clear: string[] = [];
   if (rawClear !== undefined) {
     if (!Array.isArray(rawClear)) throw badRequest('clear must be a list of setting names');
     for (const key of rawClear) {
       if (typeof key !== 'string') throw badRequest('clear must be a list of setting names');
-      assertKnown(key);
-      if (!clear.includes(key)) clear.push(key);
+      fieldFor(key);
+      addClear(key);
     }
   }
 

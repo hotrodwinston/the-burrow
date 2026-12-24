@@ -30,7 +30,7 @@ bun run verify-custom
 
 ## Prompt 2: Swap or Remove External Integrations (Use Whatever You Own)
 
-Don't use Immich, Google Calendar, Home Assistant, or Music Assistant? Paste this prompt to tell your AI agent to swap in whatever tools you actually own—or strip the dashboard down to a pure local calendar and chore board:
+Don't use Immich, Google Calendar, or Home Assistant? Paste this prompt to tell your AI agent to swap in whatever tools you actually own—or strip the dashboard down to a pure local calendar and chore board:
 
 ```text
 Read AGENTS.md, client/src/wall/contract.ts, and client/src/wall/home/places.ts. I want to adapt The Burrow's integrations to match what I actually run at home instead of the default external services.
@@ -38,7 +38,7 @@ Read AGENTS.md, client/src/wall/contract.ts, and client/src/wall/home/places.ts.
 First, ask me which of these changes I want to make:
 - Option A (Photos): Replace Immich in `server/modules/pensieve/` with a local directory of family photos/MP4s on disk (e.g. `var/family-photos/`) or Apple iCloud Shared Album feed.
 - Option B (Calendar): Replace the Google Calendar OAuth mirror in `server/modules/calendar/` with a standard iCal (`.ics`) feed URL, CalDAV server, or pure local SQLite family calendar events editable from the portal.
-- Option C (Simplify the Wall): Hide or remove the Smart Home Map (`THE HOUSE`) and/or `Music` card from the 1920x1080 wall home board so we have a pure, zero-dependency Family Calendar + Chores + Dinner + Note Pad dashboard.
+- Option C (Simplify the Wall): Hide or remove the Smart Home Map (`THE HOUSE`) card from the 1920x1080 wall home board so we have a pure, zero-dependency Family Calendar + Chores + Dinner + Note Pad dashboard.
 - Option D (Custom Integration): Connect a different tool I tell you about.
 
 Once I pick my options:
@@ -79,7 +79,7 @@ Read AGENTS.md (specifically Section 2: "The module contract" and Section 5: "CS
 I want to build a brand-new module for our Burrow called: [DESCRIBE YOUR MODULE IDEA HERE].
 
 Follow the module contract step by step:
-1. Design the SQLite schema following the "shared content, per-person state" pattern (shared items in one table, per-person interactions keyed by `user_id`, e.g. `tasks_events`, `tasks_koin`, `music_hearts`, `music_home_speakers`, `owlery_note_sheets`).
+1. Design the SQLite schema following the "shared content, per-person state" pattern (shared items in one table, per-person interactions keyed by `user_id`, e.g. `tasks_events`, `tasks_koin`, `owlery_note_sheets`).
 2. Create `server/modules/<id>/index.ts` implementing `BurrowModule` (`id`, `title`, `nav`, `migrations`, `routes`, `panelApi`, `widget`, `panel`, `exportContent`, `restore`).
 3. Ensure every non-GET mutating handler calls `audit(db, ...)` and reads request bodies through `ctx.body` (`readRequestBody`).
 4. Register the module in `server/modules/index.ts` (`MODULES`), add `'<id>:keeper'` to `KEEPER_SCOPES` in `server/auth.ts` and `scopeOptions` in `server/admin.ts`, and place its door in `client/src/nav.ts` (`NAV_GROUPS` + `NAV_ICON`).

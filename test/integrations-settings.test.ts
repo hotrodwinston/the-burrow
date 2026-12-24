@@ -104,10 +104,10 @@ describe('stored settings win, and hand the key back when removed', () => {
   test('clearing a value with no .env behind it removes the variable entirely', () => {
     const app = freshApp();
     const env: Env = {};
-    saveIntegrationSettings(app.db, { set: { BURROW_MUSIC_ASSISTANT_TOKEN: 'abc' }, clear: [] }, env);
-    expect(env.BURROW_MUSIC_ASSISTANT_TOKEN).toBe('abc');
-    saveIntegrationSettings(app.db, { set: {}, clear: ['BURROW_MUSIC_ASSISTANT_TOKEN'] }, env);
-    expect('BURROW_MUSIC_ASSISTANT_TOKEN' in env).toBe(false);
+    saveIntegrationSettings(app.db, { set: { BURROW_ASSISTANT_KEY: 'abc' }, clear: [] }, env);
+    expect(env.BURROW_ASSISTANT_KEY).toBe('abc');
+    saveIntegrationSettings(app.db, { set: {}, clear: ['BURROW_ASSISTANT_KEY'] }, env);
+    expect('BURROW_ASSISTANT_KEY' in env).toBe(false);
   });
 });
 
@@ -167,11 +167,14 @@ describe('validation', () => {
     expect(change({ set: {}, clear: [] })).toThrow();
   });
 
-  test('trims values and treats a blank as a clear', () => {
+  test('trims values and treats a blank url or text value as a clear', () => {
+    const url = readIntegrationChange({ set: { BURROW_OPENHAB_URL: '   ' } });
+    expect(url).toEqual({ set: {}, clear: ['BURROW_OPENHAB_URL'] });
     const parsed = readIntegrationChange({
-      set: { BURROW_OPENHAB_TOKEN: '  token-value  ', BURROW_MUSIC_ASSISTANT_ENTRY: '   ' },
+      set: { BURROW_OPENHAB_TOKEN: '  token-value  ', BURROW_ASSISTANT_MODEL: '   ' },
     });
     expect(parsed.set).toEqual({ BURROW_OPENHAB_TOKEN: 'token-value' });
+    expect(parsed.clear).toEqual(['BURROW_ASSISTANT_MODEL']);
   });
 });
 
@@ -385,6 +388,9 @@ describe('the page covers the whole house', () => {
       'BURROW_HASS_URL',
       'BURROW_HASS_TOKEN',
       'BURROW_WEATHER_ENTITY',
+      'BURROW_OWM_API_KEY',
+      'BURROW_OWM_CITY',
+      'BURROW_OWM_UNITS',
       'BURROW_ASSISTANT_STT_URL',
       'BURROW_ASSISTANT_STT_MODEL',
       'BURROW_ASSISTANT_TTS_URL',
@@ -399,7 +405,6 @@ describe('the page covers the whole house', () => {
       'BURROW_TRUST_PROXY',
       'BURROW_ALLOWED_HOSTS',
       'BURROW_HOUSE_NAME',
-      'BURROW_MUSIC_SPEAKERS',
       'BURROW_DINNER_SCRIPT',
       'BURROW_ZONE_MODE_SCRIPT',
       'BURROW_WALL_SATELLITE',
@@ -414,7 +419,13 @@ describe('the page covers the whole house', () => {
   test('every offered field passes its own validation', () => {
     for (const entry of INTEGRATION_GROUPS.flatMap((group) => group.fields)) {
       const value =
-        entry.kind === 'url' ? 'http://example.local:8080' : entry.kind === 'json' ? '{}' : 'x';
+        entry.key.endsWith('_ICAL_URL')
+          ? 'https://calendar.google.com/calendar/ical/family%40example.com/private-abc123/basic.ics'
+          : entry.kind === 'url'
+            ? 'http://example.local:8080'
+            : entry.kind === 'json'
+              ? '{}'
+              : 'x';
       expect(() => readIntegrationChange({ set: { [entry.key]: value } })).not.toThrow();
     }
   });

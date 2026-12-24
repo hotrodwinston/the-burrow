@@ -5,11 +5,14 @@ import {
   type CalendarFeed,
   type CalendarFeedId,
   type CalendarState,
+  type IntegrationFieldStatus,
+  type IntegrationsStatus,
   type Person,
 } from '../api.ts';
 import { kept } from '../kept.ts';
 import { Masthead } from '../ui.tsx';
 import { agoLabel, clockLabel } from './Calendar.tsx';
+import { sourceWord } from './Integrations.tsx';
 
 /**
  * THE CALENDAR — the Keeper's desk.
@@ -19,12 +22,38 @@ import { agoLabel, clockLabel } from './Calendar.tsx';
  * feed's label, the person it is bound to, the account address, the sync
  * times and the last error the server reported. The credentials themselves
  * live in an env drop-in on the VM and are never sent to the browser.
+ *
+ * Reading a Google calendar no longer needs that drop-in: the Keeper can paste
+ * the calendar's Secret address in iCal format below. The link is stored like
+ * a token — hidden on every read, never sent back to this page, and never
+ * written to an audit row. OAuth stays optional and is still what the wall's
+ * own adds use.
  */
 
 /** The env drop-in that holds the Google credentials. Named, never read. */
 export const CALENDAR_DROP_IN = 'burrow.service.d/calendar.conf';
 
 const ROWS: CalendarFeedId[] = ['family', 'work'];
+
+/** The integration settings key that holds each feed's iCal link. */
+export const ICAL_KEYS: Record<CalendarFeedId, string> = {
+  family: 'BURROW_CAL_FAMILY_ICAL_URL',
+  work: 'BURROW_CAL_WORK_ICAL_URL',
+};
+
+export type IcalLinkStatus = Pick<IntegrationFieldStatus, 'set' | 'source'>;
+export type IcalAction = 'save' | 'test' | 'clear';
+
+/** Pick the two iCal field states out of the integrations payload. */
+export function icalStatuses(status: IntegrationsStatus): Partial<Record<CalendarFeedId, IcalLinkStatus>> {
+  const fields = status.groups.flatMap((group) => group.fields);
+  const out: Partial<Record<CalendarFeedId, IcalLinkStatus>> = {};
+  for (const id of ROWS) {
+    const field = fields.find((entry) => entry.key === ICAL_KEYS[id]);
+    if (field) out[id] = { set: field.set, source: field.source };
+  }
+  return out;
+}
 
 export function canOpenCalendarKeeper(role: Person['role']): boolean {
   return role === 'admin';
@@ -71,6 +100,86 @@ const ACTION_LABEL: Record<CalendarFeedAction, string> = {
   resume: 'Resume',
 };
 
+function IcalLinkForm({
+  feed,
+  status,
+  busy,
+  onIcal,
+}: {
+  feed: CalendarFeedId;
+  status: IcalLinkStatus;
+  busy: string | null;
+  onIcal: (feed: CalendarFeedId, action: IcalAction, url?: string) => void;
+}) {
+  const [draft, setDraft] = useState('');
+  const working = busy !== null && busy.startsWith(`${feed}:`);
+  const anyBusy = busy !== null;
+  const source = sourceWord(status.source);
+  return (
+    <div className="cal-keeper-ical" data-cal-ical={`${feed}:form`}>
+      <label className="cal-keeper-ical-label" htmlFor={`cal-ical-${feed}`}>
+        Google iCal link
+        <span className="cal-keeper-ical-source">
+          {status.set ? `set · ${source}` : 'not set'}
+        </span>
+      </label>
+      <input
+        id={`cal-ical-${feed}`}
+        className="cal-keeper-ical-input"
+        type="password"
+        value={draft}
+        placeholder={
+          status.set
+            ? 'saved — paste a new link to replace'
+            : 'Paste the Secret address in iCal format'
+        }
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+      />
+      <p className="cal-keeper-ical-note">
+        If a link is set, this feed reads from it. OAuth stays optional and is
+        still what the wall&apos;s own adds use. The link is stored like a token
+        and is never shown again.
+      </p>
+      <div className="cal-keeper-actions">
+        <button
+          type="button"
+          className="cal-keeper-action"
+          data-cal-ical={`${feed}:test`}
+          disabled={anyBusy}
+          onClick={() => {
+            const text = draft.trim();
+            onIcal(feed, 'test', text === '' ? undefined : text);
+          }}
+        >
+          {working && busy === `${feed}:test` ? 'Testing…' : 'Test link'}
+        </button>
+        <button
+          type="button"
+          className="cal-keeper-action"
+          data-cal-ical={`${feed}:save`}
+          disabled={anyBusy || draft.trim() === ''}
+          onClick={() => onIcal(feed, 'save', draft.trim())}
+        >
+          {working && busy === `${feed}:save` ? 'Saving…' : status.set ? 'Replace link' : 'Save link'}
+        </button>
+        {status.source === 'ui' ? (
+          <button
+            type="button"
+            className="cal-keeper-action"
+            data-cal-ical={`${feed}:clear`}
+            disabled={anyBusy}
+            onClick={() => onIcal(feed, 'clear')}
+          >
+            {working && busy === `${feed}:clear` ? 'Removing…' : 'Remove saved link'}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function FeedRow({
   id,
   feed,
@@ -78,6 +187,10 @@ export function FeedRow({
   tz,
   pending,
   onAction,
+  ical,
+  icalBusy,
+  icalReset,
+  onIcal,
 }: {
   id: CalendarFeedId;
   feed: CalendarFeed | null;
@@ -85,6 +198,10 @@ export function FeedRow({
   tz: string | null;
   pending: string | null;
   onAction: (feed: CalendarFeed, action: CalendarFeedAction) => void;
+  ical?: IcalLinkStatus;
+  icalBusy?: string | null;
+  icalReset?: number;
+  onIcal?: (feed: CalendarFeedId, action: IcalAction, url?: string) => void;
 }) {
   const fallback = id === 'family' ? 'Family' : 'Work';
   return (
@@ -128,6 +245,15 @@ export function FeedRow({
           ))}
         </div>
       ) : null}
+      {ical && onIcal ? (
+        <IcalLinkForm
+          key={icalReset ?? 0}
+          feed={id}
+          status={ical}
+          busy={icalBusy ?? null}
+          onIcal={onIcal}
+        />
+      ) : null}
     </li>
   );
 }
@@ -138,12 +264,22 @@ export function CalendarKeeperView({
   pending,
   notice,
   onAction,
+  ical,
+  icalBusy,
+  icalNotice,
+  icalReset,
+  onIcal,
 }: {
   state: CalendarState;
   now: Date;
   pending: string | null;
   notice: string | null;
   onAction: (feed: CalendarFeed, action: CalendarFeedAction) => void;
+  ical?: Partial<Record<CalendarFeedId, IcalLinkStatus>>;
+  icalBusy?: string | null;
+  icalNotice?: string | null;
+  icalReset?: number;
+  onIcal?: (feed: CalendarFeedId, action: IcalAction, url?: string) => void;
 }) {
   const empty = nothingConfigured(state);
   return (
@@ -151,12 +287,15 @@ export function CalendarKeeperView({
       <Masthead title="The Calendar" sub="the Keeper's desk — two feeds, read only" />
       <div className="cal-keeper-stack">
         {notice ? <p className="cal-keeper-notice" role="status">{notice}</p> : null}
+        {icalNotice ? (
+          <p className="cal-keeper-notice" role="status" data-cal-ical-notice="true">{icalNotice}</p>
+        ) : null}
         {empty ? (
           <p className="cal-keeper-empty" data-cal-state="unconfigured">
-            Neither feed is connected yet. The Google credentials live in the env
-            drop-in <code>{CALENDAR_DROP_IN}</code> on the Burrow&apos;s own box;
-            until they are in place there is nothing here to sync, and nothing is
-            wrong.
+            Neither feed is connected yet. Paste a Google iCal link below, or put
+            the OAuth credentials in the env drop-in <code>{CALENDAR_DROP_IN}</code>{' '}
+            on the Burrow&apos;s own box; until then there is nothing here to
+            sync, and nothing is wrong.
           </p>
         ) : null}
         <ul className="cal-keeper-feeds">
@@ -168,6 +307,10 @@ export function CalendarKeeperView({
               tz={state.tz}
               pending={pending}
               onAction={onAction}
+              ical={ical?.[id]}
+              icalBusy={icalBusy ?? null}
+              icalReset={icalReset ?? 0}
+              onIcal={onIcal}
               key={id}
             />
           ))}
@@ -219,6 +362,11 @@ export function CalendarKeeper() {
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [ical, setIcal] = useState<Partial<Record<CalendarFeedId, IcalLinkStatus>>>({});
+  const [icalBusy, setIcalBusy] = useState<string | null>(null);
+  const icalBusyRef = useRef<string | null>(null);
+  const [icalNotice, setIcalNotice] = useState<string | null>(null);
+  const [icalReset, setIcalReset] = useState(0);
 
   function load(): void {
     api.calendarKeeper()
@@ -238,7 +386,16 @@ export function CalendarKeeper() {
       .finally(() => setLoaded(true));
   }
 
+  function loadIcal(): void {
+    api.adminIntegrations()
+      .then((status) => setIcal(icalStatuses(status)))
+      .catch(() => undefined);
+  }
+
   useEffect(load, []);
+  useEffect(() => {
+    loadIcal();
+  }, []);
 
   function run(feed: CalendarFeed, action: CalendarFeedAction): void {
     const key = `${feed.id}:${action}`;
@@ -258,6 +415,49 @@ export function CalendarKeeper() {
       });
   }
 
+  function runIcal(feed: CalendarFeedId, action: IcalAction, url?: string): void {
+    if (icalBusyRef.current !== null) return;
+    const key = `${feed}:${action}`;
+    icalBusyRef.current = key;
+    setIcalBusy(key);
+    setIcalNotice(null);
+    const done = () => {
+      icalBusyRef.current = null;
+      setIcalBusy(null);
+    };
+
+    if (action === 'test') {
+      api.calendarIcalTest(feed, url)
+        .then((result) => setIcalNotice(result.message))
+        .catch((error: unknown) => setIcalNotice(message(error)))
+        .finally(done);
+      return;
+    }
+
+    const saved = action === 'save'
+      ? api.adminSaveIntegrations({ set: { [ICAL_KEYS[feed]]: url ?? '' } })
+      : api.adminSaveIntegrations({ clear: [ICAL_KEYS[feed]] });
+    saved
+      .then((status) => {
+        setIcal(icalStatuses(status));
+        setIcalReset((value) => value + 1);
+        if (action === 'clear') {
+          setIcalNotice('The saved iCal link is removed.');
+          return;
+        }
+        return api.calendarFeedAction(feed, 'sync').then((updated) => {
+          setState((current) => (current ? applyFeed(current, updated) : current));
+          setIcalNotice(
+            updated.last_error
+              ? `${feedStateWord(updated)} — ${updated.last_error}`
+              : `${updated.label}: ${feedStateWord(updated)}.`,
+          );
+        });
+      })
+      .catch((error: unknown) => setIcalNotice(message(error)))
+      .finally(done);
+  }
+
   if (!state) {
     return (
       <CalendarKeeperUnavailable
@@ -275,6 +475,11 @@ export function CalendarKeeper() {
       pending={pending}
       notice={notice}
       onAction={run}
+      ical={ical}
+      icalBusy={icalBusy}
+      icalNotice={icalNotice}
+      icalReset={icalReset}
+      onIcal={runIcal}
     />
   );
 }

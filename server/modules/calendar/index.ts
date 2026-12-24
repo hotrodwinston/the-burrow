@@ -42,8 +42,10 @@ import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../.
 import * as countdowns from './countdowns.ts';
 import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
-import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
-import { startCalendar, syncFeed } from './sync.ts';
+import { ensureFeeds, feedRow, icalUrlFor, viewFeed } from './feeds.ts';
+import { GoogleError, fetchIcal } from './google.ts';
+import { ICAL_URL_HELP, googleIcalUrl, icalEvents } from './ical.ts';
+import { WINDOW_BACK_DAYS, WINDOW_FORWARD_DAYS, startCalendar, syncFeed, syncWindow } from './sync.ts';
 import { dayOf, daySpan, tz } from './time.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId } from './types.ts';
 import {
@@ -164,6 +166,53 @@ async function syncNow(ctx: Ctx) {
 }
 
 /**
+ * Test a pasted Google iCal link, or the saved one when no text is sent. It
+ * writes no settings and echoes no link: the answer is a count and a sentence,
+ * and one audit row names only the feed and the outcome.
+ */
+async function testIcal(ctx: Ctx) {
+  const input = await ctx.body<unknown>();
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw badRequest('say which feed and link to test');
+  }
+  const { feed: rawFeed, url: rawUrl } = input as { feed?: unknown; url?: unknown };
+  const feed = FEED_IDS.find((id) => id === rawFeed);
+  if (!feed) throw badRequest('feed must be family or work');
+  if (rawUrl !== undefined && typeof rawUrl !== 'string') throw badRequest('the link must be text');
+  const typed = typeof rawUrl === 'string' && rawUrl.trim() !== '';
+  const candidate = typed ? googleIcalUrl(rawUrl) : icalUrlFor(feed);
+  if (!candidate) {
+    throw badRequest(typed ? ICAL_URL_HELP : 'No iCal link is saved for that feed yet.');
+  }
+  const at = nowMs();
+  const source = typed ? 'typed' : 'saved';
+  try {
+    const text = await fetchIcal(candidate);
+    const events = icalEvents(text, syncWindow(at));
+    audit(ctx.db, ctx.actor, 'calendar.ical.test', feed, {
+      feed,
+      source,
+      outcome: 'ok',
+      events: events.length,
+    });
+    const count = events.length;
+    return {
+      ok: true,
+      feed,
+      events: count,
+      message:
+        count === 0
+          ? `The link works. No events fall in the last ${WINDOW_BACK_DAYS} or next ${WINDOW_FORWARD_DAYS} days.`
+          : `The link works. ${count} event${count === 1 ? '' : 's'} in the last ${WINDOW_BACK_DAYS} and next ${WINDOW_FORWARD_DAYS} days.`,
+    };
+  } catch (error) {
+    if (!(error instanceof GoogleError)) throw error;
+    audit(ctx.db, ctx.actor, 'calendar.ical.test', feed, { feed, source, outcome: 'failed' });
+    return { ok: false, feed, events: 0, message: error.message };
+  }
+}
+
+/**
  * Home widget and wall panel are THE SAME BUILDER as `/today`.
  *
  * Three callers, one function: the panel in the kitchen cannot drift from the
@@ -245,6 +294,7 @@ export const calendar: BurrowModule = {
     { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true, handler: pauseFeed },
     { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true, handler: resumeFeed },
     { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true, handler: syncNow },
+    { method: 'POST', path: '/ical/test', scope: 'calendar:write', admin: true, handler: testIcal },
     ...laneList(countdowns, countdowns.ROUTES),
     ...laneList(wallWrite, wallWrite.ROUTES),
   ],

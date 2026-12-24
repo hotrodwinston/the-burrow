@@ -392,9 +392,8 @@ button.home-hrow:focus-visible {
   /* Desk pass (2026-10-31). The right column is built from other modules'
      cards; on Today they take Today's own roles. The Tasks title is a section
      label like "Yours today" on the left (11 px spaced capitals, a rule, the
-     count after it), not a second 26 px page title; the Music card's label is
-     the shared card label; and every card in the column wears Today's one
-     1 px sheet border. */
+     count after it), not a second 26 px page title; every card in the column
+     wears Today's one 1 px sheet border. */
   .home-right .tasks-bar {
     flex-wrap: nowrap;
     align-items: center;
@@ -422,12 +421,9 @@ button.home-hrow:focus-visible {
     font-size: 12px;
     white-space: nowrap;
   }
-  .home-right .mu-home h2 { font-size: 11px; letter-spacing: var(--track); }
-  .home-right .tasks-phone .card,
-  .home-right .mu-home { border-width: 1px; }
-  /* The Tasks block lost its phone padding at desk (tasks.css), which had been
-     the only thing between its last card and the Music card below: keep the
-     column's own card gap there (acceptance round 1: the two cards touched). */
+  .home-right .tasks-phone .card { border-width: 1px; }
+  /* The Tasks block lost its phone padding at desk (tasks.css): keep the
+     column's own card gap under it. */
   .home-right .tasks-phone { margin-bottom: var(--sp-3); }
 }
 

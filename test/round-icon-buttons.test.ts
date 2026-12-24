@@ -64,7 +64,7 @@ function classNames(attr: ts.JsxAttribute): string[] {
   return names.filter(Boolean);
 }
 
-/** Module-level `const NAME = 'text'` bindings, so a glyph kept in a constant (Music's PLAY) is still seen. */
+/** Module-level `const NAME = 'text'` bindings, so a glyph kept in a constant is still seen. */
 function stringConstants(sourceFile: ts.SourceFile): Map<string, string> {
   const out = new Map<string, string>();
   for (const statement of sourceFile.statements) {

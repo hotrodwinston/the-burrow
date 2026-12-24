@@ -18,6 +18,7 @@ import { READY as FACES, usePersonFace, WallFacesProvider } from '../client/src/
 import { PersonMark } from '../client/src/wall/people/PersonMark.tsx';
 import { TodayCard } from '../client/src/wall/home/TodayCard.tsx';
 import { WALL_PLACES, wallPlacesToday } from '../client/src/wall/home/places.ts';
+import { WallSizeShown } from '../client/src/wall/size.ts';
 import { WallRemembrall } from '../client/src/wall/views/WallFamily.tsx';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
@@ -216,7 +217,8 @@ describe('the Today card with the faces place on', () => {
   } as unknown as CalendarDayView;
 
   test('each row wears its own faces in its place: a person, the whole family, two people', () => {
-    const html = withFaces(PEOPLE, createElement(TodayCard, { calendar, now: AT, places: ['people'] }));
+    // The taller iPad card holds all three rows; the wide card is shorter.
+    const html = withFaces(PEOPLE, createElement(WallSizeShown.Provider, { value: 'ipad' }, createElement(TodayCard, { calendar, now: AT, places: ['people'] })));
     const marks = [...html.matchAll(/data-event-faces="([^"]+)"/g)].map((m) => m[1]);
     expect(marks).toEqual(['u-cora', 'family', 'u-dell u-etta']);
     expect(html.match(/<span class="wall-place" data-place="people"><span class="wall-faces"/g)).toHaveLength(3);
@@ -251,7 +253,7 @@ describe('the Today card on the home board: the faces take room only once a face
   const rowsOf = (html: string) => (today(html).match(/data-today-row=/g) ?? []).length;
   const board = (calendar: CalendarDayView, people?: WallPerson[]) => renderToStaticMarkup(createElement(HomeBoard, {
     panel: { today: AT.toISOString(), blocks: { calendar, grocery: { needs: 1 }, ...(people ? { pensieve: { status: 'not_connected', asOf: null, slides: [], people } } : {}) } } as unknown as WallPanel,
-    now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} }, onDoor: () => {}, onRing: () => {}, pat: null,
+    now: AT, lost: null, onDoor: () => {}, onRing: () => {}, pat: null,
   }));
   const days = () => {
     const out: CalendarDayView[] = [];

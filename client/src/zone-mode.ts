@@ -269,12 +269,10 @@ export function zoneDoneLine(action: ZoneAction, view: ZoneModeView): string {
 export function zoneHouseParts(house: ZoneSession['house']) {
   const WAITING = '…';
   const symbol = (s: HousePart) => (s === 'ok' ? '✓' : s === 'failed' ? '✗' : s === 'pending' ? WAITING : '–');
-  const music = house.music === 'ok' ? 'playing' : house.music === 'failed' ? 'did not start' : house.music === 'pending' ? WAITING : house.voice === 'off' ? 'not connected' : 'none chosen yet';
   const rest = (s: HousePart, done: string) => (s === 'ok' ? done : s === 'failed' ? 'did not answer' : s === 'pending' ? WAITING : 'not connected');
   return [
     { key: 'voice', state: house.voice, symbol: symbol(house.voice), word: 'Pat', rest: rest(house.voice, 'announced it') },
     { key: 'lights', state: house.lights, symbol: symbol(house.lights), word: 'Lights', rest: rest(house.lights, 'zone blue') },
-    { key: 'music', state: house.music, symbol: symbol(house.music), word: 'Music', rest: music },
   ] as const;
 }
 

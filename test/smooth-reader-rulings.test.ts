@@ -232,7 +232,7 @@ describe('ruling (iii), odd spellings', () => {
 
   test('whatever the server would route to a never-kept address is refused, over 20,000 random spellings', () => {
     const concretes = ['/api/session', '/api/perch', '/api/panel', '/api/m/telly/state', '/api/m/telly/keeper', '/api/m/tasks/zone-mode',
-      '/api/m/prayer/session/today', '/api/m/prayer/gc', '/api/m/map/state', '/api/m/music/rooms', '/api/m/school/draft', '/api/media',
+      '/api/m/prayer/session/today', '/api/m/prayer/gc', '/api/m/map/state', '/api/m/school/draft', '/api/media',
       '/api/m/calendar/today', '/api/m/scriptorium/queue'];
     const segments = ['', '.', '..', '%2e', '%2E', '%2e%2e', 'x', '\\', '%2F', '%5C', '%252e'];
     let seed = 12345;

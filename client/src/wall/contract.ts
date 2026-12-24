@@ -3,7 +3,7 @@
  * board owns the shell and the home board, views owns what the doors open,
  * pat owns her presence. Every lane carries this file word for word.
  */
-import type { api, MapDevice } from '../api.ts';
+import type { api } from '../api.ts';
 
 export const WALL_W = 1920;
 export const WALL_H = 1080;
@@ -82,13 +82,6 @@ export interface WallViewHostProps {
    * before everything: the view's own reads always win.
    */
   panelAsked?: number;
-  /**
-   * The newest answer to a command the home board sent (the Music card's play
-   * or pause): the device as the house answered, numbered on the page's
-   * answer-order count as it arrived, so THE HOUSE shows it over any read of
-   * its own asked before it (ISC-196).
-   */
-  houseAnswer?: { device: MapDevice; at: number } | null;
   /** Read /api/panel again now; resolves once the shell holds the answer. Call it after every tick. */
   reload: () => Promise<void>;
   onHome: () => void;

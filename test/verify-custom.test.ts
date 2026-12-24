@@ -104,7 +104,7 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
       const badPrompts = join(tmp, 'PROMPTS.md');
       writeFileSync(
         badDoc,
-        'See `client/src/Home.tsx` and `client/src/Panel.tsx` and table `tasks_ledger`, `tasks_marks`, and `music_favorites`. Uses `panelRoutes` and `module.export()`.\n',
+        'See `client/src/Home.tsx` and `client/src/Panel.tsx` and table `tasks_ledger`, `tasks_marks`, and `owlery_wall_note`. Uses `panelRoutes` and `module.export()`.\n',
       );
       writeFileSync(
         badPrompts,

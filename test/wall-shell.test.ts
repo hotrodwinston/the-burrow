@@ -7,14 +7,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createAnswerOrder } from '../client/src/answer-order.ts';
-import type { MapDevice, MapPanelBlock, TasksBoard } from '../client/src/api.ts';
-import type { WallDoor, WallPanel, WallViewHostProps } from '../client/src/wall/contract.ts';
+import type { TasksBoard } from '../client/src/api.ts';
+import type { WallDoor, WallPanel } from '../client/src/wall/contract.ts';
 import { createPanelReader } from '../client/src/wall/home/reader.ts';
 import { TasksCard } from '../client/src/wall/home/TasksCard.tsx';
-import { createWallHouseMap } from '../client/src/wall/views/WallHouse.tsx';
 import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
-import { runWallMedia } from '../client/src/wall/WallPage.tsx';
 
 const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 
@@ -66,63 +63,6 @@ describe('ISC-19 saved tick: the read after a save goes out at once', () => {
     await poll;
     expect(doneOf(shown.at(-1))).toBe(4);
     expect(shown).toHaveLength(1);
-  });
-});
-
-describe('ISC-196 command answer: THE HOUSE takes the answer to a command the home board sent', () => {
-  const SPEAKER = 'media_player.fixture_kitchen';
-  const speaker = (state: string) => ({ entity_id: SPEAKER, kind: 'media', room: 'kitchen', floor: 1, x: 1, y: 1, hero: 0, room_x: null, room_y: null, display_name: 'Kitchen speaker', state }) as MapDevice;
-  const block = (state: string) => ({ dogs: { room: null, at: null, mode: 'den' }, spells: [], spellZones: [], roomArt: {}, floors: [], devices: [speaker(state)] }) as unknown as MapPanelBlock;
-
-  test('command answer: Pause on home, THE HOUSE opened before it returns with a Map read in flight, shows paused', async () => {
-    // The panel on screen was read at `panelAsked`; THE HOUSE opens from it and its own Map read goes out.
-    const panelAsked = createAnswerOrder().ask();
-    let state: MapPanelBlock | null = block('playing');
-    const reads: ((block: MapPanelBlock) => void)[] = [];
-    const house = createWallHouseMap({
-      read: () => new Promise<MapPanelBlock>((resolve) => { reads.push(resolve); }),
-      setState: (action) => { state = typeof action === 'function' ? action(state) : action; },
-      setProblem: () => {},
-      setBusy: () => {},
-      live: () => true,
-    }, panelAsked);
-    const inFlight = house.refresh();
-    expect(reads).toHaveLength(1);
-
-    // Pause comes back from the house, handed on as the shell hands it: the panel patched at its read's
-    // number, and the speaker itself numbered as it arrived.
-    // Both are set inside the callbacks below; `null as T` keeps their declared type at every later read.
-    let handed = null as WallViewHostProps['houseAnswer'];
-    let patched = null as MapPanelBlock | null;
-    await runWallMedia({
-      command: async () => ({ ok: true, entity: speaker('paused') }),
-      accepted: () => {},
-      showEntity: (entity) => { patched = block(entity.state); handed = { device: entity, at: createAnswerOrder().ask() }; },
-      setBusy: () => {},
-      setProblem: () => {},
-      reload: async () => {},
-    });
-    // The patched panel carries its read's number, older than THE HOUSE's own read, so it is refused: that alone left Playing.
-    house.fromPanel(patched!, panelAsked);
-    expect(state!.devices[0]!.state).toBe('playing');
-    house.answered(handed!.device, handed!.at);
-    expect(state!.devices[0]!.state).toBe('paused');
-
-    // The Map read asked before the answer lands later with the house as it was: it is not shown.
-    reads[0]!(block('playing'));
-    await inFlight;
-    expect(state!.devices[0]!.state).toBe('paused');
-    // A read asked after the answer is newer, and is shown.
-    house.fromPanel(block('playing'), createAnswerOrder().ask());
-    expect(state!.devices[0]!.state).toBe('playing');
-  });
-
-  test('command answer: the shell numbers the answer as it arrives and hands it to the door host, and THE HOUSE takes it', () => {
-    const page = source('client/src/wall/WallPage.tsx');
-    expect(page).toMatch(/setHouseAnswer\(\{ device: entity, at: [a-zA-Z]+\.ask\(\) \}\)/);
-    expect(page).toContain('houseAnswer={houseAnswer}');
-    expect(source('client/src/wall/views/WallViewHost.tsx')).toContain('answer={houseAnswer}');
-    expect(source('client/src/wall/views/WallHouse.tsx')).toContain('map.answered(answer.device, answer.at)');
   });
 });
 
@@ -197,7 +137,7 @@ describe('ISC-17 tasks card: every roster up to twelve lists fits the home card'
     return parseFloat(value!);
   };
 
-  test('tasks card: seven to twelve lists sit in three rows inside the card, names at 32 px, from the stylesheet\'s own numbers', () => {
+  test('tasks card: seven to twelve lists sit in one row inside the wide card, names at 32 px, from the stylesheet\'s own numbers', () => {
     const css = source('client/src/wall/wall.css');
     const card = rule(css, '.wall-tasks');
     const [padY, padX] = prop(rule(css, '.wall-card'), 'padding')!.split(/\s+/).map(parseFloat) as [number, number];
@@ -207,7 +147,11 @@ describe('ISC-17 tasks card: every roster up to twelve lists fits the home card'
     const labelLineHeight = parseFloat(/\/([\d.]+)/.exec(prop(rule(css, '.wall-label'), 'font')!)![1]!);
     const label = n(prop(rule(css, '.wall-label em'), 'font-size')) * labelLineHeight;
     const girls = rule(css, `${DENSE} .wall-girls`);
-    const [rowGap, columnGap] = prop(girls, 'gap')!.split(/\s+/).map(parseFloat) as [number, number];
+    const [, columnGap] = prop(girls, 'gap')!.split(/\s+/).map(parseFloat) as [number, number];
+    // The dense grid's auto-fit columns are at least 96 px wide: twelve fit across the wide card's content.
+    const minCol = Number(/minmax\((\d+)px/.exec(prop(girls, 'grid-template-columns')!)![1]);
+    const columns = Math.floor((contentWidth + columnGap) / (minCol + columnGap));
+    expect(columns).toBeGreaterThanOrEqual(12);
     const ring = rule(css, `${DENSE} .wall-ring`);
     const name = n(prop(rule(css, `${DENSE} .wall-girl b`), 'font-size'));
     const count = rule(css, `${DENSE} .wall-girl-count`);
@@ -217,15 +161,16 @@ describe('ISC-17 tasks card: every roster up to twelve lists fits the home card'
     const foot = rule(css, '.wall-tasks-foot');
     const footHeight = n(prop(foot, 'margin-top')) + n(prop(foot, 'padding-top')) + n(prop(foot, 'border-top'))
       + n(prop(foot, 'font-size')) * n(prop(rule(css, `${DENSE} .wall-tasks-foot`), 'line-height'));
-    const rows = 3;
-    expect(label + n(prop(girls, 'margin-top')) + rows * girl + (rows - 1) * rowGap + footHeight).toBeLessThanOrEqual(contentHeight);
+    expect(label + n(prop(girls, 'margin-top')) + girl + footHeight).toBeLessThanOrEqual(contentHeight);
+    expect(n(prop(ring, 'width'))).toBeLessThanOrEqual(minCol);
     // ISC-3: a child's name at 32 px or more, no text under 20 px; ISC-4: a ring's button at least 64 by 64.
     expect(name).toBeGreaterThanOrEqual(32);
     expect(n(prop(count, 'font-size'))).toBeGreaterThanOrEqual(20);
     expect(girl).toBeGreaterThanOrEqual(64);
-    // Ten to twelve lists go four across, so they still make three rows, and a ring fits its column.
-    expect(prop(rule(css, '.wall-tasks[data-rows="4"] .wall-girls'), 'grid-template-columns')).toBe('repeat(4, minmax(0, 1fr))');
-    expect((contentWidth - 3 * columnGap) / 4).toBeGreaterThanOrEqual(n(prop(ring, 'width')));
+    // Six lists stay one row at the full 140 px ring: auto-fit columns are at least 140 px wide.
+    const normal = rule(css, '.wall-girls');
+    const normalMin = Number(/minmax\((\d+)px/.exec(prop(normal, 'grid-template-columns')!)![1]);
+    expect(Math.floor((contentWidth + columnGap) / (normalMin + columnGap))).toBeGreaterThanOrEqual(6);
   });
 
   test('tasks card: the card names its rows from its lists, so seven to nine read 3 and ten to twelve read 4', () => {

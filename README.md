@@ -6,8 +6,8 @@ Built for **Video 577 ("We Beat Skylight Calendar")**, **The Burrow** is a local
 
 - **Run it anywhere**: starts in 30 seconds with `bun start` or `docker compose up -d` on any laptop, Mac Mini, Windows/Linux PC, Synology/Unraid NAS, Proxmox VM, or Raspberry Pi.
 - **Put it on any screen**: open `/panel` on an old iPad on the kitchen counter, an Android tablet, any web browser, a TV, or a 27-inch touchscreen monitor on the wall. Open `/` on parents' phones and laptops.
-- **Connect it from the app**: the Keeper's Desk → **Integrations** page holds every household setting — openHAB **and Home Assistant**, Music Assistant, Immich and photo caching, Google Calendar feeds and poll interval, the Ask assistant with its speech-to-text and text-to-speech endpoints and off switch, AI keys, announcements, room/dinner/timer entities, Memory pacing, house branding, timezone and the network gates — in the household database, with no env file to edit, no rebuild, and no restart (the few values read at startup are marked *restart to apply*). A value saved there wins over `.env`, and removing it hands the key back to the environment.
-- **Use whatever tools you want**: works **100% standalone out of the box** with zero `.env` keys required (using built-in demo providers and local SQLite; demo mode is on by default when integrations are unconfigured, and setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately). If you happen to run Google Calendar, openHAB, Immich, or Music Assistant, each one connects independently—or you can paste a prompt from [`PROMPTS.md`](PROMPTS.md) into Claude Code, Codex, or Cursor to swap in whatever tools you actually own.
+- **Connect it from the app**: the Keeper's Desk → **Integrations** page holds every household setting — openHAB **and Home Assistant**, Immich and photo caching, Google Calendar feeds and poll interval, the Ask assistant with its speech-to-text and text-to-speech endpoints and off switch, AI keys, announcements, room/dinner/timer entities, Memory pacing, house branding, timezone and the network gates — in the household database, with no env file to edit, no rebuild, and no restart (the few values read at startup are marked *restart to apply*). A value saved there wins over `.env`, and removing it hands the key back to the environment.
+- **Use whatever tools you want**: works **100% standalone out of the box** with zero `.env` keys required (using built-in demo providers and local SQLite; demo mode is on by default when integrations are unconfigured, and setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately). If you happen to run Google Calendar, openHAB, or Immich, each one connects independently—or you can paste a prompt from [`PROMPTS.md`](PROMPTS.md) into Claude Code, Codex, or Cursor to swap in whatever tools you actually own.
 
 ![The Burrow 1920x1080 Kitchen Wall Home Board](docs/screenshots/wall-home.png)
 
@@ -55,7 +55,7 @@ Both paths serve the wall at `http://<host>:7780/panel`.
 
 ---
 
-## What Ships in the Starter (The 8 Core Modules)
+## What Ships in the Starter (The 7 Core Modules)
 
 | Module | Wall Surface (`/panel`) | Family Portal (`/`) | Standalone vs. Connected |
 |---|---|---|---|
@@ -65,7 +65,6 @@ Both paths serve the wall at `http://<host>:7780/panel`.
 | **Memories & The Daily Burrow** (`pensieve`) | **On This Day** tilted photo card, full-screen **Memories** album viewer, and **The Daily Burrow** moving-photo newspaper screen saver | `/memories` photo memories & face chooser | Boots with synthetic photos and looping H.264 MP4 motion clips; optionally connects to Immich (`BURROW_IMMICH_*`). |
 | **Mail** (`owlery`) | Pinned yellow **Note Slip** beside today's photo + full-screen **finger-drawing Note Board** | `/mail` ink pad & family mail | 100% local SQLite (`owlery_note_sheets` & `owlery_letters`). |
 | **Rooms** (`map`) | **Rooms** card grid with a control tile per device and one card per room, plus header **Weather** and **Timers** | `/map` room & device controls | Ships with a 19-room, 2-floor sample house and demo weather; optionally connects to openHAB (`BURROW_OPENHAB_*`). |
-| **Music** (`music`) | **Music Card** on the home board with play/pause and room speaker picker | `/music` household favorites (`music_hearts`) & home speakers (`music_home_speakers`) | Boots with demo speaker queues; optionally connects to Music Assistant (`BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS`), with live speaker playback routed through Home Assistant speaker entities (`BURROW_HASS_URL` + `BURROW_HASS_TOKEN`; openHAB Player items can report state but have no Music Assistant registry). |
 | **Memory** (`scriptorium`) | **Verse / Memory Card** at bottom-right of the home board | `/memory` shared decks with per-person FSRS-6.0 spaced repetition | 100% local SQLite seeded from `data/family-verses.md` and `data/family-catechism.md`. |
 
 ### The Daily Burrow (Moving-Photo Front Page)
@@ -100,7 +99,7 @@ The real point of Video 577 isn't that you should copy our exact house—it's th
 
 1. **[`PROMPTS.md` — 6 Copy-Paste AI Customization Prompts](PROMPTS.md)**
    - **Prompt 1 (`Interview Me & Customize Our Family Portal`)**: Your AI interviews you about your family members, kids' ages, chore rewards, and screens, writes your personal roster to gitignored `data/family.local.json` (so public GitHub forks never commit real children's names, birthdays, or PINs!), and runs `bun run reset-family --yes` (or in Docker: `docker compose cp data/family.local.json burrow:/app/var/family.local.json && docker compose exec burrow bun run reset-family --yes`, or via `BURROW_FAMILY_CONFIG`).
-   - **Prompt 2 (`Swap or Remove External Integrations`)**: Replace Immich with a local photo folder, replace Google Calendar with an `.ics` URL, or remove smart-home/music cards for a simpler board.
+   - **Prompt 2 (`Swap or Remove External Integrations`)**: Replace Immich with a local photo folder, replace Google Calendar with an `.ics` URL, or remove smart-home cards for a simpler board.
    - **Prompt 3 (`Draw Our House Map from a Floorplan Image`)**: Hand your AI a photo or sketch of your floorplan to generate custom etched-ink room SVGs in `client/public/map/plan/rooms/`.
    - **Prompt 4 (`Build a Brand-New Module`)**: Add a new module through the one-line `server/modules/index.ts` contract.
    - **Prompt 5 (`Mockup a New Screen First`)**: Generate a standalone HTML mockup before editing React components.
@@ -128,15 +127,14 @@ The Burrow stores all durable data in a single local SQLite file (`var/burrow.sq
 
 | Destination | Env Keys | When Called |
 |---|---|---|
-| **None (Default Demo / Standalone Mode)** | *(none, or `BURROW_DEMO_MODE=off`)* | **Zero outbound network requests.** Calendar, Tasks, Groceries, Mail, Memories, Map, Music, and Memory run 100% locally. Demo mode is on by default when integrations are unconfigured; setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately. |
+| **None (Default Demo / Standalone Mode)** | *(none, or `BURROW_DEMO_MODE=off`)* | **Zero outbound network requests.** Calendar, Tasks, Groceries, Mail, Memories, Map, and Memory run 100% locally. Demo mode is on by default when integrations are unconfigured; setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately. |
 | **Google Calendar API** (`oauth2.googleapis.com`, `www.googleapis.com`) | `BURROW_CAL_*` | Only when configured to mirror or add events to your Google Calendar. |
 | **openHAB** (Local LAN) | `BURROW_OPENHAB_URL`, `BURROW_OPENHAB_TOKEN`, `BURROW_OPENHAB_ITEMS`, `BURROW_OPENHAB_WEATHER_ITEM` | Only when configured to read item states (`/rest/items`), send commands, and follow `/rest/events`. Home Assistant stays as a fallback via `BURROW_HASS_*`. |
-| **Music Assistant** (Local LAN) | `BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS` | Only when configured; Music Assistant is a Home Assistant integration, so live catalogue playback stays on the Home Assistant transport. |
 | **Immich** (Local LAN) | `BURROW_IMMICH_*` | Only when configured to pull On-This-Day family photos and faces from your local Immich server. |
 | **Optional AI Providers** (`server/ai.ts`: Anthropic, OpenAI, Gemini) | `BURROW_ANTHROPIC_KEY` (`ANTHROPIC_API_KEY`), `BURROW_OPENAI_KEY` (`OPENAI_API_KEY`), `BURROW_GEMINI_KEY` (`GEMINI_API_KEY`) | Only when explicitly configured and an admin triggers Memory study-question drafting or card illustration generation. |
 
 - **Reverse-Proxy & Public-Tunnel Protection (`/api/panel*` → 404)**: `/api/panel` and `/api/panel/*` unconditionally block `cf-connecting-ip` with HTTP `404` and reject reverse-proxy headers (`x-forwarded-for`, `x-real-ip`, `forwarded`, `true-client-ip`) unless `BURROW_TRUST_PROXY=1` is set for a local LAN reverse proxy.
-- **Trusted Wall Subnet Fence (`BURROW_WALL_NETS`)**: All login-free wall writes (Note pad saves, Timers, Burrow Koin requests, Calendar wall adds, Map/Music device controls, and Pat voice webhooks) and full photo album browsing are restricted to source IPs listed in `BURROW_WALL_NETS` (defaulting to loopback `127.0.0.1,::1` when unset, and supporting the `private` / `lan` shorthand for RFC1918 private networks such as `192.168.1.1/24` or `10.0.0.1/8`). See [`SECURITY.md`](SECURITY.md) for details.
+- **Trusted Wall Subnet Fence (`BURROW_WALL_NETS`)**: All login-free wall writes (Note pad saves, Timers, Burrow Koin requests, Calendar wall adds, Map device controls, and Pat voice webhooks) and full photo album browsing are restricted to source IPs listed in `BURROW_WALL_NETS` (defaulting to loopback `127.0.0.1,::1` when unset, and supporting the `private` / `lan` shorthand for RFC1918 private networks such as `192.168.1.1/24` or `10.0.0.1/8`). See [`SECURITY.md`](SECURITY.md) for details.
 
 ---
 

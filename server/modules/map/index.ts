@@ -47,7 +47,6 @@ import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { houseControlRoutes } from './controls.ts';
 import { dinnerControl, dinnerRoute, isDinnerScript } from './dinner.ts';
-import { sonosMembers } from './music.ts';
 import {
   authorizeDeviceCommand,
   authorizeUnknownDeviceCommand,
@@ -1128,10 +1127,7 @@ async function media(
   }
   const ha = await requiredHomeAssistant();
   const current = ha.getState(row.entity_id);
-  const rawMembers = current?.attributes.group_members;
-  const targets = rawMembers === undefined ? [row.entity_id] : sonosMembers(current);
-  if (!targets) throw badRequest('that speaker group is not available');
-  authorizeDeviceCommand(db, ownership, targets);
+  authorizeDeviceCommand(db, ownership, [row.entity_id]);
   let result: HACommandResult;
   if (action === 'play' || action === 'pause') {
     result = await ha.callService(

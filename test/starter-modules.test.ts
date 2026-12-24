@@ -6,13 +6,12 @@ import { MODULES } from '../server/modules/index.ts';
 const ROOT = join(import.meta.dir, '..');
 
 describe('ISC-9 starter module registry', () => {
-  test('registers exactly the 8 starter modules in canonical order', () => {
+  test('registers exactly the 7 starter modules in canonical order', () => {
     expect(MODULES.map((m) => m.id)).toEqual([
       'scriptorium',
       'owlery',
       'grocery',
       'calendar',
-      'music',
       'pensieve',
       'tasks',
       'map',

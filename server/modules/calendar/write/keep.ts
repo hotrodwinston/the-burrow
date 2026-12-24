@@ -89,6 +89,20 @@ function tracked(db: DB): Set<string> {
   return new Set(rows.map(({ google_id }) => google_id));
 }
 
+/**
+ * The iCal path cannot ask Google about one id by itself: an event the feed
+ * left out is a missing get (`events.get` 404), so its mirror row drops out
+ * without changing the wall's state.
+ */
+export function feedMissing(db: DB, listed: readonly GoogleEvent[]): Map<string, Fetched> {
+  const seen = new Set(listed.map(({ id }) => id));
+  const out = new Map<string, Fetched>();
+  for (const id of tracked(db)) {
+    if (!seen.has(id)) out.set(id, { kind: 'missing' });
+  }
+  return out;
+}
+
 function gone(db: DB, id: string): void {
   const state = wallRow(db, id)?.state;
   if (state !== 'saved' && state !== 'pending') return;

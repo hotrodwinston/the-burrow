@@ -3,7 +3,6 @@ import type { WallDoor, WallPanel } from '../contract.ts';
 import { usePensieveTurn, wallSlides } from '../../screens/PensieveWall.tsx';
 import { WallHeader } from './WallHeader.tsx';
 import { TodayCard } from './TodayCard.tsx';
-import { MusicCard } from './MusicCard.tsx';
 import { TasksCard } from './TasksCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
 import { VerseCard } from './VerseCard.tsx';
@@ -19,14 +18,14 @@ import '../wall-places.css';
 
 /**
  * The home board: the approved mockup (design/wall-home-mockup.html) carrying
- * the family's live GET /api/panel answer. Header, Today, Music, Tasks, the
+ * the family's live GET /api/panel answer. Header, Today, Tasks, the
  * photo, This week, and the dock, each in the mockup's
  * place and size on the 1920 by 1080 stage. Nothing on it scrolls.
  *
  * The board's new places (places.ts, run ISA wall-kit): the
  * weather and the Timer control in the header, the faces and the dinner on
  * Today, the balances and a countdown on Tasks, and the family's note pinned
- * beside the photo. Each is drawn only while its lane is on, and the dinner
+ * to the left of Today. Each is drawn only while its lane is on, and the dinner
  * only on a day that has one, the faces only once a face is chosen, the
  * countdown only on a day with one to come (wallPlacesToday); the shell names those that are
  * in the stage's `data-places`, and wall-places.css makes room for them only
@@ -36,7 +35,6 @@ export function HomeBoard({
   panel,
   now,
   lost,
-  music,
   onDoor,
   onRing,
   onMemories,
@@ -48,7 +46,6 @@ export function HomeBoard({
   panel: WallPanel | null;
   now: Date;
   lost: string | null;
-  music: { busy: boolean; problem: string; onMedia: (entityId: string, action: 'play' | 'pause') => void };
   onDoor: (door: WallDoor) => void;
   onRing: (id: string) => void;
   /** Open the memories viewer on the photo at this address. */
@@ -76,7 +73,6 @@ export function HomeBoard({
       <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} />
       <TodayCard calendar={blocks?.calendar} now={now} health={panel?.health?.calendar} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
-      <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} health={panel?.health?.music} />
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       {pinned.length > 0 || announceText ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} announceText={announceText} /></div> : null}

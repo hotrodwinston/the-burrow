@@ -1,7 +1,7 @@
 /**
  * THE HOUSE CLIENT, SPEAKING openHAB.
  *
- * The Burrow's modules (Map, Music, Tasks' Zone Mode, the Owlery, dinner) call
+ * The Burrow's modules (Map, Tasks' Zone Mode, the Owlery, dinner) call
  * one client through `sharedHomeAssistant()`. Those callers were written
  * against Home Assistant's entity + service model, and their entity ids
  * (`light.kitchen`, `media_player.living_room`) are stored in SQLite and
@@ -534,12 +534,6 @@ export class OpenHabClient {
     return [...out.values()];
   }
 
-  knownMusicPlayer(): string | null {
-    // Music Assistant pairing is a Home Assistant registry feature; openHAB's
-    // Player items are addressed directly, so there is no second player id.
-    return null;
-  }
-
   getSync(): HASync {
     const push = !this.stopped && this.pushReady;
     const age = this.lastSuccess === undefined ? Infinity : this.now() - this.lastSuccess;
@@ -580,11 +574,6 @@ export class OpenHabClient {
   async observeEntities(ids: string[], signal?: AbortSignal): Promise<HAState[] | undefined> {
     const states = await Promise.all(ids.map((id) => this.readEntityState(id, signal)));
     return states.some((state) => !state) ? undefined : states as HAState[];
-  }
-
-  async observeMusicRooms(_signal: AbortSignal): Promise<boolean> {
-    // No Music Assistant registry in openHAB: a music room cannot be confirmed.
-    return false;
   }
 
   // ── commands ───────────────────────────────────────────────────────────────
@@ -714,28 +703,6 @@ export class OpenHabClient {
     });
     if (!response.ok) throw new Error(`openHAB rule call failed (${response.status})`);
     return { ok: true };
-  }
-
-  async sonosService(): Promise<void> {
-    throw new Error('openHAB has no Sonos join/queue service; use a rule for speaker grouping.');
-  }
-
-  async musicPlayers(): Promise<Map<string, string>> {
-    // openHAB's Player items are the speakers; there is no Music Assistant
-    // registry to pair them with.
-    return new Map();
-  }
-
-  async musicService(): Promise<unknown> {
-    throw new Error('openHAB has no Music Assistant service; configure a rule for catalogue playback.');
-  }
-
-  async musicCatalogue(): Promise<unknown> {
-    throw new Error('openHAB has no Music Assistant catalogue; configure a rule for search.');
-  }
-
-  async sonosQueue(): Promise<unknown> {
-    throw new Error('openHAB has no speaker queue service.');
   }
 
   /**

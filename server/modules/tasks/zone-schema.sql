@@ -1,6 +1,8 @@
 -- Zone Mode (Phase 48): a timed whole-house zones sprint inside Tasks.
 -- The clock lives here so a restart resumes the same session; checks stay
 -- ordinary tasks_events marks, so nothing done during a session is lost.
+-- The music and house_music columns are retired (always NULL / 'off') and kept
+-- only so existing databases and pre-retirement exports still restore.
 CREATE TABLE tasks_zone_settings (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   minutes INTEGER NOT NULL CHECK(minutes BETWEEN 5 AND 120),

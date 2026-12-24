@@ -7,15 +7,16 @@
  * repository, nothing reaches the export, and a refresh token never leaves
  * this process.
  *
- * A feed is CONFIGURED when it has BOTH a refresh token and a calendar id.
- * Anything less is dormant: one honest line at start, `not_connected` on every
- * surface, no retries, no crash.
+ * A feed is CONFIGURED when it has an iCal link, OR both a refresh token and a
+ * calendar id. Anything less is dormant: one honest line at start,
+ * `not_connected` on every surface, no retries, no crash.
  */
 
 import type { DB } from '../../db.ts';
 import { guestVisible, maskGuest, nameFor } from '../../lib/guests.ts';
 import { getUser } from '../../actor.ts';
 import type { OAuthClient } from './google.ts';
+import { googleIcalUrl } from './ical.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId, type CalendarFeedState } from './types.ts';
 
 /** A feed whose newest successful sync is older than this is `stale`. */
@@ -31,10 +32,16 @@ export type FeedConfig = {
   refreshToken: string | null;
   calendarId: string | null;
   /**
-   * Both halves of THIS FEED's own credentials — its refresh token and its
-   * calendar id. Deliberately says nothing about the OAuth client: a feed can
-   * be configured and still have nowhere to exchange its token, and conflating
-   * the two would make one missing setting look like the other.
+   * The calendar's Secret address in iCal format, when set. A link wins over
+   * OAuth for reading; OAuth stays optional and is still the wall's write key.
+   */
+  icalUrl: string | null;
+  /**
+   * Configured when it has an iCal link, OR both halves of its own OAuth
+   * credentials — its refresh token and its calendar id. Deliberately says
+   * nothing about the OAuth client: a feed can be configured and still have
+   * nowhere to exchange its token, and conflating the two would make one
+   * missing setting look like the other.
    */
   configured: boolean;
   /** The OAuth client this feed refreshes with: its own pair, else the shared one. */
@@ -94,8 +101,14 @@ export function missingClientMessage(id: CalendarFeedId): string {
   const { own, shared } = clientEnvNames(id);
   return (
     `this feed has no Google OAuth client: set ${own[0]} and ${own[1]}, ` +
-    `or the shared ${shared[0]} and ${shared[1]}`
+    `or the shared ${shared[0]} and ${shared[1]}; or paste the calendar's ` +
+    'Secret address in iCal format instead'
   );
+}
+
+/** A feed's valid Google iCal link from the environment, or null. */
+export function icalUrlFor(id: CalendarFeedId): string | null {
+  return googleIcalUrl(envValue(`BURROW_CAL_${id.toUpperCase()}_ICAL_URL`));
 }
 
 export function pollMs(): number {
@@ -108,11 +121,13 @@ export function feedConfig(id: CalendarFeedId): FeedConfig {
   if (id === 'family') {
     const refreshToken = envValue('BURROW_CAL_FAMILY_REFRESH_TOKEN');
     const calendarId = envValue('BURROW_CAL_FAMILY_CALENDAR_ID');
+    const icalUrl = icalUrlFor(id);
     return {
       id,
       refreshToken,
       calendarId,
-      configured: !!refreshToken && !!calendarId,
+      icalUrl,
+      configured: !!icalUrl || (!!refreshToken && !!calendarId),
       client: oauthClientFor(id),
       username: null,
       labelOverride: null,
@@ -123,11 +138,13 @@ export function feedConfig(id: CalendarFeedId): FeedConfig {
   // default here, because 'primary' means "whatever this account's own calendar
   // is" and that is exactly what the work feed wants.
   const calendarId = envValue('BURROW_CAL_WORK_CALENDAR_ID') ?? 'primary';
+  const icalUrl = icalUrlFor(id);
   return {
     id,
     refreshToken,
     calendarId,
-    configured: !!refreshToken && !!calendarId,
+    icalUrl,
+    configured: !!icalUrl || (!!refreshToken && !!calendarId),
     client: oauthClientFor(id),
     username: envValue('BURROW_CAL_WORK_PERSON') ?? DEFAULT_WORK_USERNAME,
     labelOverride: envValue('BURROW_CAL_WORK_LABEL'),
@@ -204,11 +221,12 @@ export function anyConfigured(): boolean {
 
 /**
  * The feeds that can actually sync — their own credentials AND a client to
- * exchange them with. `configured` alone is not enough: a feed can hold a
- * perfectly good refresh token and have nowhere to take it.
+ * exchange them with, OR a valid iCal link. `configured` alone is not enough
+ * for the OAuth path: a feed can hold a perfectly good refresh token and have
+ * nowhere to take it.
  */
 export function liveFeeds(): FeedConfig[] {
-  return feedConfigs().filter(({ configured, client }) => configured && !!client);
+  return feedConfigs().filter(({ configured, client, icalUrl }) => configured && (!!icalUrl || !!client));
 }
 
 type FeedRow = {
@@ -423,7 +441,7 @@ export function seedFeeds(db: DB, at: number): void {
       // work feed bound to nobody keeps reporting that first — the binding is
       // the more specific error, and a client that is merely absent is named by
       // its own settings anyway.
-      const missingClient = config.configured && !config.client;
+      const missingClient = config.configured && !config.icalUrl && !config.client;
       // Seeding runs at process start, which is the human act of restarting the
       // service — so it is also the moment a `disconnected` feed gets one more
       // chance. A pause is a deliberate choice and survives; a connection and

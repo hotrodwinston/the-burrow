@@ -1,5 +1,5 @@
 /**
- * The family's note pinned beside the photo on the home board (run ISA
+ * The family's note pinned to the left of Today on the home board (run ISA
  * wall-kit F6, ISC-52, ISC-56; approved mockup beats-1-home):
  * lane E's file, in the note place (home/places.ts, WALL_PLACES.note).
  *
@@ -55,7 +55,7 @@ export function NoteSlip({ note, onOpen, board: given, kit }: NoteSlipProps) {
       onClick={onOpen}
     >
       <span className="wall-note-slip-pin" aria-hidden="true" />
-      <span className="wall-note-slip-label">THE NOTE</span>
+      <span className="wall-note-slip-label">NOTE</span>
       {has ? (
         <span className="wall-note-slip-sheet"><NoteSheet strokes={strokes} className="wall-note-slip-ink" /></span>
       ) : (

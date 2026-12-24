@@ -323,7 +323,7 @@
 /* The board's line marks: strokes in the control's own ink. */
 .wall-note-mark { display: block; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------- the slip on the home board: 228 by 270 (home/places.ts, WALL_PLACES.note) ---------- */
+/* ---------- the slip on the home board: 260 by 300 (home/places.ts, WALL_PLACES.note) ---------- */
 .wall-note-slip {
   position: relative;
   display: flex;
@@ -332,7 +332,7 @@
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 30px 14px 12px;
+  padding: 30px 14px 14px;
   overflow: clip;
   border: 0;
   border-radius: 6px;
@@ -347,12 +347,12 @@
 }
 .wall-note-slip-pin { display: none; }
 .wall-note-slip-label { color: var(--ink-2); font: 600 20px/1.2 var(--wall-serif); letter-spacing: .08em; }
-/* The note small: the board's sheet in proportion, 200 by 122. */
+/* The note small: the board's sheet in proportion, 232 by 142. */
 .wall-note-slip-sheet {
   position: relative;
   flex: none;
-  width: 200px;
-  height: 122px;
+  width: 232px;
+  height: 142px;
   margin-top: 10px;
   border-top: 1.5px solid var(--line-soft);
   border-bottom: 1.5px solid var(--line-soft);
@@ -365,8 +365,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 200px;
-  height: 122px;
+  width: 232px;
+  height: 142px;
   margin-top: 10px;
   border: 1.5px dashed var(--line-soft);
   border-radius: 4px;

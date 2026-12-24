@@ -4,7 +4,6 @@
  * header the UI gets and a token holder does not.
  */
 
-import { musicFailure, MusicRequestError } from './music-errors.ts';
 import { ANSWERED_AS_HEADER } from '../../shared/answered-as.ts';
 import {
   admit, arrived, captured, capturing, carriesOwnCredential, documentRetired, identityEpoch, refused, sending, sessionWriteEnded,
@@ -23,7 +22,6 @@ export type PanelHealth = {
   home: IntegrationHealth;
   calendar: IntegrationHealth;
   photos: IntegrationHealth;
-  music: IntegrationHealth;
 };
 
 export type AnkiStatus = {
@@ -804,15 +802,7 @@ export type MapControls = {
     sun: { state: string; elevation: number | null; azimuth: number | null; next_rising: string | null; next_setting: string | null } | null;
     weather: { state: string; temperature: number | null; unit: string | null; humidity: number | null; wind_speed: number | null; wind_unit: string | null; observed_at: string | null; source: string; stale: boolean } | null;
   };
-  music: { available: boolean; message: string | null; speakers: string[]; topology: string };
 };
-export type MapMusicItem = { selection: string; title: string; artist: string; type: 'track' | 'playlist' };
-export type MapMusicPage = { ok: true; items: MapMusicItem[]; next_offset: number | null };
-export type MapMusicResult = { ok: true; outcome: 'confirmed' | 'unknown' | 'partial'; affected: string[]; message?: string }
-  | { ok: false; message: string; reason: string; retryAfterMs?: number };
-export function isMapSpeakerCandidate(id: string): boolean {
-  return ['unnamed_room_2', 'tv_speaker', 'master_bedroom', 'kitchen', 'study', 'unnamed_room', 'unnamed_room_3'].some(name => id === `media_player.${name}`);
-}
 /** One day ahead on the wall (run ISA wall-kit F3, ISC-31): the sky in a word, the high and the low. */
 export type MapWeatherDay = { day: string; condition: string; high: number | null; low: number | null };
 /** The wall's weather (F3, ISC-30 to ISC-33): now, with its age, and the days ahead. Lane D3 fills it. */
@@ -1221,6 +1211,13 @@ export type CalendarRange = {
   synced_at: string | null;
   stale: boolean;
   feeds: CalendarFeed[];
+};
+/** Keeper only: the answer to testing a Google iCal link. Never carries the link. */
+export type CalendarIcalTest = {
+  ok: boolean;
+  feed: CalendarFeedId;
+  events: number;
+  message: string;
 };
 // ── The Telly (module `telly`) — THE SHARED CONTRACT. The server module and every client
 // lane build against exactly these shapes; change them here first, never in a lane. ──
@@ -2200,7 +2197,6 @@ export type HomeWidgets = {
   christmas?: ChristmasWidget;
   pensieve?: PensieveWidget;
   gringotts?: GringottsWidget | null;
-  music?: { room: MusicRoom | null };
   videos?: VideosWidget;
   scriptorium?: ScriptoriumWidget | AnkiWidget | StudyWidget;
   prayer?: PrayerWidget;
@@ -2236,25 +2232,6 @@ export type GringottsWidget = {
   pace: 'none' | 'over' | 'at' | 'ahead' | 'pace' | null;
   diff_dollars: number | null;
 };
-
-export type MusicItem = { id: string; type: 'track' | 'album' | 'artist' | 'playlist'; title: string; subtitle: string; art: string | null };
-export type MusicRoom = {
-  id: string; name: string; player?: string | null; state: 'Playing' | 'Paused' | 'Idle' | 'TV audio' | 'Offline'; symbol: string;
-  playable: boolean; reason: string | null; title: string; artist: string; art: string | null; position: number; duration: number;
-  volume: number; muted: boolean; shuffle: boolean; repeat: string; members: string[]; group_names: string[];
-  item?: MusicItem | null;
-};
-export type MusicRooms = { rooms: MusicRoom[]; target: string | null };
-export type MusicBrowse = { favorites: MusicItem[]; recents: MusicItem[]; playlists: MusicItem[]; message?: string | null };
-export type MusicSections = { songs: MusicItem[]; artists: MusicItem[]; albums: MusicItem[]; playlists: MusicItem[] };
-export type MusicQueueItem = { queue_item_id: string; name: string; media_item?: { name?: string; uri?: string }; item?: MusicItem | null };
-export type MusicQueue = { source: 'ma' | 'spotify'; items: number; current_index: number; current_item: MusicQueueItem | null; next_item: MusicQueueItem | null; shuffle_enabled: boolean; repeat_mode: string };
-export type MusicQuestion = { people: { room: string; name: string; title: string; tv: boolean }[]; rooms: string[]; grouped_message: string | null; requested?: string; action?: 'add' | 'replace' };
-export type MusicResult = { outcome: 'confirmed' | 'unknown'; affected: string[]; message?: string }
-  | { outcome: 'takeover'; confirmation: string; question: MusicQuestion }
-  | { ok: false; reason: string; message: string; retryAfterMs?: number };
-export type MusicPlay = { room: string; rooms?: string[]; item: MusicItem; enqueue?: 'replace' | 'play' | 'next' | 'add'; shuffle?: boolean; confirmation?: string };
-export type MusicGroup = { room: string; rooms?: string[]; ungroup?: boolean; confirmation?: string };
 
 export type VideoReactionKind = 'heart' | 'pray' | 'fire' | 'laugh';
 export type VideoPerson = Pick<Person, 'id' | 'name' | 'glyph'>;
@@ -2442,29 +2419,6 @@ export type AdminBulkAction =
   | 'clear-leeches'
   | 'unbury-all';
 
-/** One house speaker as the kitchen wall reads it (`server/modules/music/wall.ts`). */
-export type WallMusicRoom = {
-  id: string;
-  name: string;
-  state: 'Offline' | 'TV audio' | 'Playing' | 'Paused' | 'Idle';
-  playable: boolean;
-  reason: string | null;
-  title: string;
-  artist: string;
-  volume: number;
-  members: string[];
-  group_names: string[];
-};
-export type WallMusicList = { id: string; type: 'playlist' | 'album'; title: string; subtitle: string };
-export type WallMusicState = { connected: boolean; rooms: WallMusicRoom[]; lists: WallMusicList[]; home: string };
-export type WallMusicAction = 'play' | 'pause' | 'next' | 'back' | 'volume';
-/** What a wall music command answers: confirmed, sent but unconfirmed, refused for a moment, or a question first. */
-export type WallMusicResult =
-  | { outcome: 'confirmed'; affected: string[] }
-  | { outcome: 'unknown'; affected: string[]; message: string }
-  | { outcome: 'takeover'; confirmation: string; question: { people: { room: string; name: string; title: string; tv: boolean }[]; requested?: string; rooms: string[]; grouped_message: string | null } }
-  | { ok: false; reason: string; message?: string };
-
 class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string, readonly body?: unknown) {
     super(message);
@@ -2636,18 +2590,6 @@ export function reportWrite(path: string, method: string, ok: boolean,
   if (extra?.none) return;
   wrote(path, method, extra);
   if (ok) announceWrite(path, method.toUpperCase());
-}
-
-async function musicCall<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const contexts: Record<string, Parameters<typeof musicFailure>[0]> = { rooms: 'rooms', browse: 'browse', search: 'search', collection: 'collection', queue: 'queue', target: 'target', favorites: 'heart', keeper: 'keeper', 'home-speaker': 'keeper' };
-  const context = contexts[path.split('/')[4]!.split('?')[0]!] ?? 'command';
-  try { return await call<T>(path, init); }
-  catch (error) {
-    if (init.signal?.aborted) throw error;
-    if (error instanceof ApiError && (error.status >= 400 && error.status < 500 || error.status === 503)
-      && typeof (error.body as { message?: unknown } | null)?.message === 'string' && error.message.trim()) throw new MusicRequestError(error.message);
-    throw new MusicRequestError(musicFailure(context));
-  }
 }
 
 export class GuidedConflictError extends Error {
@@ -2943,18 +2885,6 @@ export const api = {
   studyVerseOrder: (slug: string) => call<StudyVerseOrder>(`${STUDY}/decks/${enc(slug)}/order`),
   studySetVerseOrder: (slug: string, input: { verse_id: string; to: number }) =>
     studyWrite<StudyVerseMoved>(`${STUDY}/decks/${enc(slug)}/order`, 'PATCH', input),
-  musicRooms: (signal?: AbortSignal) => musicCall<MusicRooms>('/api/m/music/rooms', { signal }),
-  musicBrowse: (signal?: AbortSignal) => musicCall<MusicBrowse>('/api/m/music/browse', { signal }),
-  musicSearch: (query: string, signal?: AbortSignal) => musicCall<{ sections: MusicSections; message: string | null }>(`/api/m/music/search?q=${encodeURIComponent(query)}`, { signal }),
-  musicCollection: (item: MusicItem, signal?: AbortSignal) => musicCall<{ tracks: MusicItem[]; message: string }>(`/api/m/music/collection?id=${encodeURIComponent(item.id)}&title=${encodeURIComponent(item.title)}`, { signal }),
-  musicQueue: (room: string, signal?: AbortSignal) => musicCall<{ queue: MusicQueue | null }>(`/api/m/music/queue?room=${encodeURIComponent(room)}`, { signal }),
-  musicPlay: (body: MusicPlay) => musicCall<MusicResult>('/api/m/music/play', { method: 'POST', body: JSON.stringify(body) }),
-  musicControl: (body: { room: string; action: string; value?: unknown }) => musicCall<MusicResult>('/api/m/music/control', { method: 'POST', body: JSON.stringify(body) }),
-  musicGroup: (body: MusicGroup) => musicCall<MusicResult>('/api/m/music/group', { method: 'POST', body: JSON.stringify(body) }),
-  musicTarget: (room: string) => musicCall<{ ok: true }>('/api/m/music/target', { method: 'POST', body: JSON.stringify({ room }) }),
-  musicHeart: (item: MusicItem, saved: boolean) => musicCall<{ favorites: MusicItem[] }>('/api/m/music/favorites', { method: 'POST', body: JSON.stringify({ item, saved }) }),
-  musicKeeper: () => musicCall<{ people: { id: string; name: string; room: string | null }[]; rooms: Record<string, string> }>('/api/m/music/keeper'),
-  musicHomeSpeaker: (user_id: string, room: string) => musicCall<{ ok: true }>('/api/m/music/home-speaker', { method: 'POST', body: JSON.stringify({ user_id, room }) }),
   videoShelf: (owner?: string) => call<{ videos: VideoSummary[] }>(
     '/api/m/videos/shelf' + (owner ? `?owner=${encodeURIComponent(owner)}` : ''),
   ),
@@ -3219,12 +3149,6 @@ export const api = {
   mapControls: (signal?: AbortSignal) => call<MapControls>('/api/m/map/controls', { signal }),
   mapPower: (entity_id: string, state: 'on' | 'off', signal?: AbortSignal) =>
     call<MapCommandResult & { outcome?: 'confirmed' | 'unknown' }>('/api/m/map/power', { method: 'POST', body: JSON.stringify({ entity_id, state }), signal }),
-  mapMusicLibrary: (offset = 0, signal?: AbortSignal) => call<MapMusicPage>(`/api/m/map/music/library?offset=${offset}`, { signal }),
-  mapMusicSearch: (query: string, offset = 0, signal?: AbortSignal) => call<MapMusicPage>(`/api/m/map/music/search?q=${encodeURIComponent(query)}&offset=${offset}`, { signal }),
-  mapMusicPlay: (body: { entity_id: string; selection: string; target: 'room' | 'all'; topology: string; include_tv?: boolean }, signal?: AbortSignal) =>
-    call<MapMusicResult>('/api/m/map/music/play', { method: 'POST', body: JSON.stringify(body), signal }),
-  mapMusicControl: (body: { entity_id: string; action: 'play' | 'pause'; topology: string }, signal?: AbortSignal) =>
-    call<MapMusicResult>('/api/m/map/music/control', { method: 'POST', body: JSON.stringify(body), signal }),
   mapMapping: () => call<MapMapping>('/api/m/map/mapping'),
   updateMapMapping: (patch: MapMappingPatch) =>
     call<MapMappingDevice>('/api/m/map/mapping', {
@@ -3372,6 +3296,12 @@ export const api = {
   /** Keeper only: pause clears the feed's events and stops syncing; resume syncs at once. */
   calendarFeedAction: (id: CalendarFeedId, action: 'pause' | 'resume' | 'sync') =>
     call<CalendarFeed>(`/api/m/calendar/feeds/${id}/${action}`, { method: 'POST' }),
+  /** Keeper only: test a pasted Google iCal link, or the saved one when no text is sent. */
+  calendarIcalTest: (feed: CalendarFeedId, url?: string) =>
+    call<CalendarIcalTest>('/api/m/calendar/ical/test', {
+      method: 'POST',
+      body: JSON.stringify(url ? { feed, url } : { feed }),
+    }),
   // ── The Telly (shared contract) ──
   /** One person's own budget, plus the shared television when it is actually on. */
   tellyState: () => call<TellyState>('/api/m/telly/state'),
@@ -3720,14 +3650,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ entity_id, command }),
     }),
-  /** The kitchen wall's music (run ISA burrow-wall-command-center F5): every room and everyone's hearted lists. */
-  panelMusicState: () => call<WallMusicState>('/api/panel/m/music/state'),
-  panelMusicControl: (room: string, action: WallMusicAction, value?: number) =>
-    call<WallMusicResult>('/api/panel/m/music/control', { method: 'POST', body: JSON.stringify({ room, action, value }) }),
-  panelMusicPlay: (id: string, rooms: string[] | undefined, confirmation?: string) =>
-    call<WallMusicResult>('/api/panel/m/music/play', { method: 'POST', body: JSON.stringify({ id, rooms, confirmation }) }),
-  panelMusicGroup: (room: string, rooms: string[], confirmation?: string) =>
-    call<WallMusicResult>('/api/panel/m/music/group', { method: 'POST', body: JSON.stringify({ room, rooms, confirmation }) }),
   async panelMapSnapshot(entityId: string): Promise<Blob> {
     const sent = sending(`/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`, 'GET');
     if (!sent) return never<Blob>();

@@ -27,20 +27,19 @@ function view(house: ZoneSession['house'], at = T0 + 1 * MIN): ZoneModeView {
     },
   };
 }
-const PENDING = { lights: 'pending', voice: 'pending', music: 'pending' } as ZoneSession['house'];
+const PENDING = { lights: 'pending', voice: 'pending' } as ZoneSession['house'];
 const words = (house: ZoneSession['house']) => zoneHouseParts(house).map(p => `${p.symbol} ${p.word} ${p.rest}`);
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
 
 describe('C20 a house part waiting on Home Assistant reads "…", never done', () => {
-  test('the words: each pending part says "…", with music still off when none is chosen', () => {
-    expect(words(PENDING)).toEqual(['… Pat …', '… Lights …', '… Music …']);
-    expect(words({ ...PENDING, music: 'off' } as ZoneSession['house'])).toEqual(['… Pat …', '… Lights …', '– Music none chosen yet']);
+  test('the words: each pending part says "…"', () => {
+    expect(words(PENDING)).toEqual(['… Pat …', '… Lights …']);
     for (const part of zoneHouseParts(PENDING)) {
       expect(part.state).toBe('pending');
-      expect(part.rest).not.toMatch(/announced|zone blue|playing/);
+      expect(part.rest).not.toMatch(/announced|zone blue/);
     }
     // The answered states keep their words.
-    expect(words({ lights: 'ok', voice: 'ok', music: 'off' })).toEqual(['✓ Pat announced it', '✓ Lights zone blue', '– Music none chosen yet']);
+    expect(words({ lights: 'ok', voice: 'ok' })).toEqual(['✓ Pat announced it', '✓ Lights zone blue']);
   });
 
   test('the home card shows "…" for each part and never says Pat told the house', () => {
@@ -49,7 +48,6 @@ describe('C20 a house part waiting on Home Assistant reads "…", never done', (
     const said = text(html);
     expect(said).toContain('Pat …');
     expect(said).toContain('Lights …');
-    expect(said).toContain('Music …');
     expect(said).not.toContain('announced it');
     expect(said).not.toContain('zone blue');
     expect(zoneDoneLine('start', v)).toBe('Zone mode is on.');

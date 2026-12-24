@@ -95,6 +95,7 @@ describe('the server speaks exactly the shared contract', () => {
       '/api/m/calendar/today',
       '/api/m/calendar/keeper',
       '/api/m/calendar/feeds/${id}/${action}',
+      '/api/m/calendar/ical/test',
     ]);
     expect([...new Set(paths)].sort()).toEqual([...mounted].sort());
   });

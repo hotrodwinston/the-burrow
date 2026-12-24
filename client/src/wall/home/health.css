@@ -23,16 +23,14 @@
 
 /*
  * In a label row the chip sits beside the words, and the card's own count or
- * state keeps the right edge (Today, Music). Without this the chip would sit on
- * top of the photo or the play controls.
+ * state keeps the right edge (Today). Without this the chip would sit on top
+ * of the photo or the controls.
  */
-.wall-today .wall-label,
-.wall-music .wall-label {
+.wall-today .wall-label {
   justify-content: flex-start;
   gap: 12px;
 }
-.wall-today .wall-label > em,
-.wall-music .wall-label > em {
+.wall-today .wall-label > em {
   margin-left: auto;
 }
 

@@ -65,7 +65,6 @@ describe('another day', () => {
   const YESTERDAY = ['Soccer games', 'Feed the dogs', 'All done!', 'Acts 16', 'Who came by night?', 'has read today', '11111111-2222-3333-4444-555555555555', 'On this day, 2018', 'eight years ago'];
   const home = (panel: WallPanel | null, now: Date) => renderToStaticMarkup(createElement(HomeBoard, {
     panel, now, lost: null,
-    music: { busy: false, problem: '', onMedia: () => {} },
     onDoor: () => {}, onRing: () => {}, onMemories: () => {}, pat: null,
   }));
 

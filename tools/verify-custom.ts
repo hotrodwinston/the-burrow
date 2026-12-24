@@ -350,8 +350,6 @@ export function verifyMediaClean(rootDir = REPO_ROOT): VerifyIssue[] {
 const NON_EXISTENT_TABLES = [
   'tasks_ledger',
   'tasks_marks',
-  'music_favorites',
-  'music_home_speaker',
   'owlery_wall_note',
 ] as const;
 
@@ -489,7 +487,7 @@ export function verifyAgentsDoc(
 
     // Check snake_case SQLite table identifiers
     if (
-      /^(notes|cards|verse_state|review_state|reviews|users|sessions|audit_log|agent_tokens|tasks_[a-z_]+|owlery_[a-z_]+|grocery_[a-z_]+|calendar_[a-z_]+|pensieve_[a-z_]+|map_[a-z_]+|music_[a-z_]+)$/.test(
+      /^(notes|cards|verse_state|review_state|reviews|users|sessions|audit_log|agent_tokens|tasks_[a-z_]+|owlery_[a-z_]+|grocery_[a-z_]+|calendar_[a-z_]+|pensieve_[a-z_]+|map_[a-z_]+)$/.test(
         token,
       )
     ) {

@@ -47,7 +47,6 @@ import { Calendar } from './screens/Calendar.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
 import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
 import { wallSettingsPage } from './screens/wall-settings/sections.ts';
-import { Music } from './screens/Music.tsx';
 import { Pensieve } from './screens/Pensieve.tsx';
 import './grocery.css';
 import './calendar.css';
@@ -451,8 +450,6 @@ export function App() {
       <Owlery me={me} />
     ) : path === '/map' ? (
       <Map />
-    ) : path === '/music' && me.role !== 'guest' ? (
-      <Music key={me.id} me={me} go={go} />
     ) : path === '/memories' && me.role !== 'guest' ? (
       <Pensieve key={me.id} />
     ) : path === '/tasks/family' && me.role === 'admin' ? (

@@ -11,7 +11,7 @@
  * leaves this module.
  */
 import type { DB } from './db.ts';
-import { isCalendarDemo, isDemoMode, isMapDemo, isMusicDemo, isPensieveDemo } from './demo/index.ts';
+import { isCalendarDemo, isDemoMode, isMapDemo, isPensieveDemo } from './demo/index.ts';
 
 export type IntegrationMode = 'live' | 'demo' | 'off';
 
@@ -27,7 +27,6 @@ export type PanelHealth = {
   calendar: IntegrationHealth;
   /** Pensieve photos and faces (Immich). */
   photos: IntegrationHealth;
-  music: IntegrationHealth;
 };
 
 const has = (...names: string[]): boolean =>
@@ -73,10 +72,6 @@ function photosConfigured(db: DB): boolean {
   }
 }
 
-function musicConfigured(): boolean {
-  return has('BURROW_MUSIC_ASSISTANT_URL');
-}
-
 /**
  * The wall's per-integration status. Demo mode has to be deliberately off
  * (`BURROW_DEMO_MODE=off`) before a missing provider reads as "not connected":
@@ -109,13 +104,5 @@ export function panelHealth(db: DB): PanelHealth {
         ? demo()
         : off('the photos are not connected');
 
-  const music: IntegrationHealth = isMusicDemo()
-    ? demo()
-    : musicConfigured()
-      ? live()
-      : demoOn
-        ? demo()
-        : off('the speakers are not connected');
-
-  return { home, calendar, photos, music };
+  return { home, calendar, photos };
 }

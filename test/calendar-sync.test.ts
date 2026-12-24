@@ -47,8 +47,10 @@ const ENV = [
   'BURROW_CAL_WORK_CLIENT_SECRET',
   'BURROW_CAL_FAMILY_REFRESH_TOKEN',
   'BURROW_CAL_FAMILY_CALENDAR_ID',
+  'BURROW_CAL_FAMILY_ICAL_URL',
   'BURROW_CAL_WORK_REFRESH_TOKEN',
   'BURROW_CAL_WORK_CALENDAR_ID',
+  'BURROW_CAL_WORK_ICAL_URL',
   'BURROW_CAL_WORK_PERSON',
   'BURROW_CAL_WORK_LABEL',
   'BURROW_CAL_POLL_MS',
@@ -1133,7 +1135,7 @@ describe('the dormant line names what is missing', () => {
     const db = freshDb('start-dormant');
     const lines = linesFrom(() => startCalendar(db));
     expect(lines.join('\n')).toContain('The Calendar is dormant');
-    expect(lines.join('\n')).toContain('neither feed has both a refresh token and a calendar id');
+    expect(lines.join('\n')).toContain('neither feed has a Secret iCal address, or both a refresh token and a calendar id');
     // The early return is the proof no timer was started.
     expect(lines.join('\n')).not.toContain('mirroring');
     db.close();
@@ -1184,7 +1186,7 @@ describe('the dormant line names what is missing', () => {
   test('the two dormant reasons are different sentences', () => {
     clearEnv();
     const nothing = dormantReason();
-    expect(nothing).toContain('neither feed has both a refresh token and a calendar id');
+    expect(nothing).toContain('neither feed has a Secret iCal address, or both a refresh token and a calendar id');
 
     process.env.BURROW_CAL_FAMILY_REFRESH_TOKEN = 'family-refresh';
     process.env.BURROW_CAL_FAMILY_CALENDAR_ID = 'family@group.calendar.google.com';

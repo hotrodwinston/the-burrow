@@ -28,11 +28,10 @@ function slowHouse(houseTimeoutMs = 30_000) {
   const act = async (action: string) => (await h.call('Sam', `/api/m/tasks/zone-mode/${action}`, 'POST')).json() as Promise<any>;
   return { h, answers, tick, act };
 }
-const PENDING = { lights: 'pending', voice: 'pending', music: 'pending' };
+const PENDING = { lights: 'pending', voice: 'pending' };
 
 test('C20: a house part reads pending until Home Assistant answers, and the answer replaces it', async () => {
   const { h, answers, act } = slowHouse();
-  await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { music: 'Sam anthem' });
   // Home Assistant has not answered when the control returns: nothing reads as done.
   const started = await act('start');
   expect(started.view.session.house).toEqual(PENDING);
@@ -41,21 +40,21 @@ test('C20: a house part reads pending until Home Assistant answers, and the answ
   // ... then it fails, and the failure replaces the pending.
   answers.shift()!(new Response('no', { status: 500 }));
   await zoneSettled(h.app.db);
-  expect((await h.view()).session.house).toEqual({ lights: 'failed', voice: 'failed', music: 'failed' });
+  expect((await h.view()).session.house).toEqual({ lights: 'failed', voice: 'failed' });
   // A later cue is pending again until its own answer lands, and then reads its answer.
   const extended = await act('extend');
   expect(extended.view.session.house).toEqual(PENDING);
   answers.shift()!(Response.json([]));
   await zoneSettled(h.app.db);
-  expect((await h.view()).session.house).toEqual({ lights: 'ok', voice: 'ok', music: 'ok' });
+  expect((await h.view()).session.house).toEqual({ lights: 'ok', voice: 'ok' });
 }, 20_000);
 
-test('C20: with no music chosen, music stays off while the voice and lights are pending', async () => {
+test('C20: the voice and lights stay pending until Home Assistant answers', async () => {
   const { h, answers, act } = slowHouse();
-  expect((await act('start')).view.session.house).toEqual({ lights: 'pending', voice: 'pending', music: 'off' });
+  expect((await act('start')).view.session.house).toEqual({ lights: 'pending', voice: 'pending' });
   answers.shift()!(Response.json([]));
   await zoneSettled(h.app.db);
-  expect((await h.view()).session.house).toEqual({ lights: 'ok', voice: 'ok', music: 'off' });
+  expect((await h.view()).session.house).toEqual({ lights: 'ok', voice: 'ok' });
 }, 20_000);
 
 test('C18: after Stop no queued cue of the ended session reaches the house, and Stop goes at once, ahead of them', async () => {

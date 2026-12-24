@@ -135,6 +135,8 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true },
+      // The Secret iCal address: the Keeper tests a pasted or saved link before saving it.
+      { method: 'POST', path: '/ical/test', scope: 'calendar:write', admin: true },
       // Lane D4 (Phase 56): a parent's countdowns on a phone, and Pat's one voice door.
       { method: 'GET', path: '/countdowns', scope: 'calendar:read', admin: true },
       { method: 'POST', path: '/countdowns', scope: 'calendar:write', admin: true },

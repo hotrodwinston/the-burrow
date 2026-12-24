@@ -185,7 +185,7 @@ describe('the openHAB doctor names what the wall will ask for', () => {
     expect(doctor.counts).toEqual({ requested: 3, found: 0, missing: 3 });
   });
 
-  test('the demo speaker list is not asked for unless the household named speakers', async () => {
+  test('the retired music speaker list adds no doctor requests', async () => {
     const plain = await openHabDoctor(stubDb(), { env: ENV, fetchImpl: openhabItems([]) });
     expect(plain.entities).toHaveLength(0);
 
@@ -193,10 +193,7 @@ describe('the openHAB doctor names what the wall will ask for', () => {
       env: { ...ENV, BURROW_MUSIC_SPEAKERS: 'media_player.kitchen,media_player.study' },
       fetchImpl: openhabItems([]),
     });
-    expect(named.entities.map((entity) => entity.entity_id)).toEqual([
-      'media_player.kitchen',
-      'media_player.study',
-    ]);
+    expect(named.entities).toHaveLength(0);
   });
 });
 

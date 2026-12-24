@@ -203,14 +203,14 @@ describe('routed never-stale', () => {
 
   test('/api/home loses its never-stale fields under every spelling, and the key is still the full address', async () => {
     openAs(STAMP.a);
-    const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, music: { playing: true }, scriptorium: { due: 4 } } };
+    const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, scriptorium: { due: 4 } } };
     for (const address of ['/api/./home', '/api/home/', '/api//home', '/api/%68ome', '/api/x/../home', '/api/home?fresh=1']) {
       globalThis.fetch = (async () => json(home)) as unknown as typeof fetch;
       expect(await call<unknown>(address), address).toEqual(home);
       const page = keptPage(() => call<typeof home>(address));
       expect(page, address).toBeDefined();
-      expect(JSON.stringify(page!.value), address).not.toMatch(/30 min|free|playing/);
-      expect([...page!.withheld].sort(), address).toEqual(['widgets.calendar', 'widgets.music', 'widgets.telly']);
+      expect(JSON.stringify(page!.value), address).not.toMatch(/30 min|free/);
+      expect([...page!.withheld].sort(), address).toEqual(['widgets.calendar', 'widgets.telly']);
     }
     expect(keptPage(() => api.home())).toBeUndefined();                   // '/api/home' itself was never sent: its own key
   });

@@ -28,8 +28,8 @@ const session = (h: ReturnType<typeof zoneHouse>) => h.app.db.query<any, []>('SE
 // ── F0 · cross-cutting ───────────────────────────────────────────────────────
 
 test('C1: Zone Mode adds no registry entry and moves no registry position', () => {
-  expect(MODULES[6]).toBe(tasks);
-  expect(MODULES[7]!.id).toBe('map');
+  expect(MODULES[5]).toBe(tasks);
+  expect(MODULES[6]!.id).toBe('map');
   expect(MODULES.filter(m => /zone/i.test(m.id) || /zone/i.test(m.title))).toEqual([]);
   expect(MODULES.filter(m => m.id === 'tasks')).toHaveLength(1);
   const zoneRoutes = tasks.routes.filter(r => r.path.startsWith('/zone-mode')).map(r => `${r.method} ${r.path}`);
@@ -67,7 +67,7 @@ test('C3: the zone tables export and restore through Tasks, byte-identical; none
   for (const t of ZONE_TABLES) expect(NOT_IN_THE_EXPORT[t]).toBeUndefined();
   const h = zoneHouse();
   expect(exportTasks(h.app.db).some(f => f.path === ZONE_EXPORT_PATH)).toBe(false); // never used: exports as before
-  await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { music: 'Zone anthem', lines: { finished: '{name} is DONE!' } });
+  await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { lines: { finished: '{name} is DONE!' } });
   await h.control('start');
   await h.finish('Eli');
   await h.advance(T0 + 16 * MIN);
@@ -396,25 +396,23 @@ test('C24: a signed-in grown-up cannot claim to be the wall or the voice', async
   expect((await h.control('start', 'Sam', { via: 'home' })).status).toBe(200);
 });
 
-test('C25: parents edit minutes, music and the ten lines; an empty music runs voice and lights only', async () => {
+test('C25: parents edit the minutes and the ten lines; the house runs voice and lights only', async () => {
   const h = zoneHouse();
   const defaults = await (await h.call('Sam', '/api/m/tasks/zone-mode/settings')).json() as any;
   expect(defaults.minutes).toBe(30);
-  expect(defaults.music).toBeNull();
+  expect('music' in defaults).toBe(false);
   expect(Object.keys(defaults.lines).sort()).toEqual(['buzzer', 'extend', 'fifteen', 'finished', 'five', 'one', 'restart', 'start', 'stop', 'sweep']);
-  const saved = await (await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { minutes: 25, music: 'Sam anthem', lines: { start: 'Zones! {minutes} minutes, girls.' } })).json() as any;
-  expect(saved).toMatchObject({ minutes: 25, music: 'Sam anthem', lines: { start: 'Zones! {minutes} minutes, girls.', stop: defaults.lines.stop } });
+  const saved = await (await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { minutes: 25, lines: { start: 'Zones! {minutes} minutes, girls.' } })).json() as any;
+  expect(saved).toMatchObject({ minutes: 25, lines: { start: 'Zones! {minutes} minutes, girls.', stop: defaults.lines.stop } });
   expect(await (await h.call('Alex', '/api/m/tasks/zone-mode/settings')).json()).toEqual(saved);
-  for (const bad of [{ minutes: 2 }, { minutes: 30.5 }, { lines: { start: 'Hi {who}' } }, { lines: { dinner: 'x' } }, { lines: { stop: '' } }, { colour: 'red' }, {}])
+  for (const bad of [{ minutes: 2 }, { minutes: 30.5 }, { lines: { start: 'Hi {who}' } }, { lines: { dinner: 'x' } }, { lines: { stop: '' } }, { music: 'Sam anthem' }, { colour: 'red' }, {}])
     expect((await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', bad)).status).toBe(400);
   let v = (await (await h.control('start')).json() as any).view;
   expect(Date.parse(v.session.ends_at) - Date.parse(v.session.started_at)).toBe(25 * MIN);
-  expect(h.cues().at(-1)!.variables).toEqual({ cue: 'start', message: 'Zones! 25 minutes, girls.', music: 'Sam anthem' });
-  expect(v.session.house).toEqual({ lights: 'ok', voice: 'ok', music: 'ok' });
+  expect(h.cues().at(-1)!.variables).toEqual({ cue: 'start', message: 'Zones! 25 minutes, girls.' });
+  expect(v.session.house).toEqual({ lights: 'ok', voice: 'ok' });
   await h.control('stop');
-  await h.call('Sam', '/api/m/tasks/zone-mode/settings', 'PATCH', { music: '' });
-  expect((await (await h.call('Sam', '/api/m/tasks/zone-mode/settings')).json() as any).music).toBeNull();
   v = (await (await h.control('start')).json() as any).view;
   expect(h.cues().at(-1)!.variables).toEqual({ cue: 'start', message: 'Zones! 25 minutes, girls.' });
-  expect(v.session.house).toEqual({ lights: 'ok', voice: 'ok', music: 'off' });
+  expect(v.session.house).toEqual({ lights: 'ok', voice: 'ok' });
 });

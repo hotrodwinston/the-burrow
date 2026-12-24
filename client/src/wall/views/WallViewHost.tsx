@@ -33,7 +33,7 @@ export function wallDoorBlocks(door: WallDoor): string[] {
  */
 const NO_PANEL: WallPanel = { today: '', blocks: {} };
 
-export function WallViewHost({ view, panel: given, panelAsked = 0, houseAnswer, reload, onHome, focusPerson, onMemories, under = false }: WallViewHostProps) {
+export function WallViewHost({ view, panel: given, panelAsked = 0, reload, onHome, focusPerson, onMemories, under = false }: WallViewHostProps) {
   const panel = given ?? NO_PANEL;
   return (
     <div className={`wall-view wall-view-${view}`} data-wall-view-root={view} data-wall-blocks={view === 'note' ? '' : wallDoorBlocks(view).join(' ')} inert={under}>
@@ -46,7 +46,7 @@ export function WallViewHost({ view, panel: given, panelAsked = 0, houseAnswer, 
         <WallFamily panel={panel} panelAsked={panelAsked} reload={reload} onHome={onHome} focusPerson={focusPerson} />
       ) : (
         // THE HOUSE draws its own bar, so its Home wipes the Map's ink before the board returns (ISC-2).
-        <WallHouse panel={panel} panelAsked={panelAsked} answer={houseAnswer} onHome={onHome} />
+        <WallHouse panel={panel} panelAsked={panelAsked} onHome={onHome} />
       )}
     </div>
   );

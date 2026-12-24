@@ -100,10 +100,10 @@ export const WALL_PLACES = {
   weather: { lane: 'D3', in: 'header', width: 340, height: 104 },
   /** The header, after the running timers' pills: the wide TIMER control, or 80 by 80 when timers run (ISC-95). */
   timer: { lane: 'I', in: 'header', width: 240, minWidth: 80, height: 80 },
-  /** Pinned beside the photo, on the stage itself, its pin included. */
-  note: { lane: 'E', in: 'stage', left: 1342, top: 182, width: 228, height: 270, rotate: -2.4 },
+  /** Pinned to the left of Today, on the stage itself, its pin included. */
+  note: { lane: 'E', in: 'stage', left: 44, top: 560, width: 260, height: 300, rotate: -2.4 },
   /** Over the Today card's foot, inside its padding: the dinner mark, DINNER and tonight's dish (ISC-92). */
-  dinner: { lane: 'D10', in: 'today', left: 76, top: 460, width: 636, height: 66 },
+  dinner: { lane: 'D10', in: 'today', left: 364, top: 748, width: 916, height: 66 },
   /** The Tasks card's foot, in place of "Tap your name": the nearest countdown (ISC-37). */
   countdown: { lane: 'D4', in: 'tasks', width: 496, height: 62 },
   /** Under each girl's name: her balance (ISC-79). */
@@ -125,9 +125,8 @@ export const WALL_PLACES = {
 /** The cards as wall.css draws them today, for the fit claims. */
 export const WALL_CARDS = {
   header: { left: 44, top: 26, width: 1832, height: 104 },
-  today: { left: 44, top: 152, width: 700, height: 400 },
-  music: { left: 44, top: 580, width: 700, height: 260 },
-  tasks: { left: 772, top: 152, width: 540, height: 688 },
+  today: { left: 332, top: 580, width: 980, height: 260 },
+  tasks: { left: 44, top: 152, width: 1268, height: 400 },
   /** The photo, 84 px shorter so the pinned quick actions have their own box. */
   photo: { left: 1340, top: 152, width: 536, height: 296, rotate: 1.1 },
   verse: { left: 1340, top: 560, width: 536, height: 280 },
@@ -142,19 +141,12 @@ export const WALL_CARDS = {
  */
 export const WALL_IPAD_CARDS = {
   header: { left: 44, top: 26, width: 1832, height: 104 },
-  today: { left: 44, top: 152, width: 700, height: 560 },
-  music: { left: 44, top: 740, width: 700, height: 460 },
-  tasks: { left: 772, top: 152, width: 540, height: 1048 },
+  today: { left: 332, top: 740, width: 980, height: 460 },
+  tasks: { left: 44, top: 152, width: 1268, height: 560 },
   photo: { left: 1340, top: 152, width: 536, height: 448, rotate: 1.1 },
   verse: { left: 1340, top: 688, width: 536, height: 512 },
   dock: { left: 44, top: 1228, width: 1832, height: 172 },
 } as const satisfies Record<string, WallBox>;
-
-/** The photo card while the note is pinned beside it (the mockup's narrow, taller tilt). */
-export const PHOTO_BESIDE_NOTE: WallBox = { left: 1584, top: 156, width: 292, height: 296, rotate: 1.6 };
-
-/** The iPad edition's narrow photo beside the pinned note: as tall as the wide photo card there. */
-export const PHOTO_BESIDE_NOTE_IPAD: WallBox = { left: 1584, top: 156, width: 292, height: 448, rotate: 1.6 };
 
 /**
  * The pinned quick actions: the household's first few scenes, scripts and
@@ -167,8 +159,8 @@ export const PINNED_ACTIONS: WallBox = { left: 1340, top: 460, width: 536, heigh
 /** The pinned quick actions on the iPad edition: between the photo and This week, as on the wide board. */
 export const PINNED_ACTIONS_IPAD: WallBox = { left: 1340, top: 612, width: 536, height: 64 };
 
-/** The dinner line on the iPad edition, inside Today's foot: the card's bottom 712 less its 26 px padding and the place's 66. */
-export const DINNER_IPAD: WallBox = { left: 76, top: 620, width: 636, height: 66 };
+/** The dinner line on the iPad edition, inside Today's foot: the card's bottom 1200 less its 26 px padding and the place's 66. */
+export const DINNER_IPAD: WallBox = { left: 364, top: 1108, width: 916, height: 66 };
 
 /** The Today card's room for rows with the dinner at its foot (TODAY_BUDGET less the dinner place). */
 export const TODAY_BUDGET_WITH_DINNER = TODAY_BUDGET - WALL_PLACES.dinner.height;

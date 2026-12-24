@@ -4,7 +4,7 @@ import type { TaskTransport } from '../tasks-client.ts';
 
 /**
  * ZONE MODE settings in the Tasks Keeper's desk (Phase 48, C25): how long a
- * session runs, the music, and the ten lines Pat says, in the desk's own form
+ * session runs and the ten lines Pat says, in the desk's own form
  * style (`.tasks-field`, `.tasks-main`). Parents only: the server answers 403
  * to anyone else, and this section stays closed until it has the settings.
  */
@@ -21,17 +21,15 @@ export const ZONE_LINE_LABELS: [keyof ZoneSettings['lines'], string][] = [
   ['restart', 'Started over'],
 ];
 
-type Draft = { minutes: string; music: string; lines: ZoneSettings['lines'] };
-const draftOf = (s: ZoneSettings): Draft => ({ minutes: String(s.minutes), music: s.music ?? '', lines: { ...s.lines } });
+type Draft = { minutes: string; lines: ZoneSettings['lines'] };
+const draftOf = (s: ZoneSettings): Draft => ({ minutes: String(s.minutes), lines: { ...s.lines } });
 
-/** Only what changed is sent; an empty music field is sent as null (voice and lights only). */
+/** Only what changed is sent. */
 export function zoneSettingsPatch(saved: ZoneSettings, draft: Draft): Partial<ZoneSettings> | string {
   const patch: Partial<ZoneSettings> = {};
   const minutes = Number(draft.minutes);
   if (!Number.isInteger(minutes) || minutes < 5 || minutes > 120) return 'Minutes must be a whole number from 5 to 120.';
   if (minutes !== saved.minutes) patch.minutes = minutes;
-  const music = draft.music.trim() || null;
-  if (music !== saved.music) patch.music = music;
   const lines: Partial<ZoneSettings['lines']> = {};
   for (const [key] of ZONE_LINE_LABELS) {
     const value = draft.lines[key].trim();
@@ -71,16 +69,11 @@ export function ZoneSettingsSection({ request }: { request: TaskTransport }) {
   };
   return (
     <details className="card zone-settings">
-      <summary className="label">Zone mode · minutes, music and what Pat says</summary>
+      <summary className="label">Zone mode · minutes and what Pat says</summary>
       <form className="tasks-form" onSubmit={e => { e.preventDefault(); void save(); }}>
         <label className="tasks-field">How many minutes
           <input type="number" inputMode="numeric" min={5} max={120} step={1} required value={draft.minutes} disabled={busy}
             onChange={e => { const minutes = e.currentTarget.value; setDraft(d => d && { ...d, minutes }); }} />
-        </label>
-        <label className="tasks-field">Music (a playlist name or link)
-          <input type="text" maxLength={500} value={draft.music} disabled={busy} placeholder="None yet"
-            onChange={e => { const music = e.currentTarget.value; setDraft(d => d && { ...d, music }); }} />
-          <span className="tasks-meta">Empty means voice and lights only.</span>
         </label>
         <fieldset className="tasks-field">
           <legend className="label">What Pat says</legend>

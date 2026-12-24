@@ -10,10 +10,16 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CalendarDayView, CalendarEvent, CalendarFeed } from '../client/src/api.ts';
-import { todayCard, TODAY_BUDGET } from '../client/src/wall/home/today.ts';
+import { todayCard, TODAY_BUDGET, TODAY_BUDGET_IPAD } from '../client/src/wall/home/today.ts';
 import { TodayCard } from '../client/src/wall/home/TodayCard.tsx';
+import { WallSizeShown } from '../client/src/wall/size.ts';
 
 const NOW = new Date('2026-11-21T20:30:00Z'); // 2:30 PM in the house's zone
+/** The iPad card is the taller one: these content checks use its budget and stage. */
+const TALL = TODAY_BUDGET_IPAD;
+const drawTall = (calendar: CalendarDayView) => renderToStaticMarkup(
+  createElement(WallSizeShown.Provider, { value: 'ipad' }, createElement(TodayCard, { calendar, now: NOW })),
+);
 
 function timed(id: string, startIso: string, endIso: string, title: string, label: string): CalendarEvent {
   return {
@@ -47,11 +53,11 @@ const DINNER = timed('c', '2026-11-22T00:30:00Z', '2026-11-22T02:30:00Z', 'Famil
 
 describe('wall Today · order', () => {
   test('time order, past struck and smaller, the next one marked "Next up"', () => {
-    const card = todayCard(view([MORNING, LUNCH, DINNER]), NOW);
+    const card = todayCard(view([MORNING, LUNCH, DINNER]), NOW, TALL);
     expect(card.rows.map((row) => [row.title, row.kind])).toEqual([
       ['Swim lessons', 'past'], ['Lunch with Grandma', 'past'], ['Family movie night', 'next'],
     ]);
-    const html = renderToStaticMarkup(createElement(TodayCard, { calendar: view([MORNING, LUNCH, DINNER]), now: NOW }));
+    const html = drawTall(view([MORNING, LUNCH, DINNER]));
     expect(html).toContain('data-wall-card="today"');
     expect(html.match(/data-today-row="past"/g)).toHaveLength(2);
     expect(html.match(/data-today-row="next"/g)).toHaveLength(1);
@@ -63,14 +69,14 @@ describe('wall Today · order', () => {
 
   test('an event already under way shows as underway while the first future event still carries "Next up"', () => {
     const under = timed('d', '2026-11-21T20:00:00Z', '2026-11-21T21:00:00Z', 'Piano', '2:00 PM');
-    const card = todayCard(view([MORNING, under, DINNER]), NOW);
+    const card = todayCard(view([MORNING, under, DINNER]), NOW, TALL);
     expect(card.rows.map((row) => [row.title, row.kind, row.time, row.flag])).toEqual([
       ['Swim lessons', 'past', '8:45 AM', null],
       ['Piano', 'later', 'Now', null],
       ['Family movie night', 'next', '6:30 PM', 'Next up'],
     ]);
-    expect(card.usedPx).toBeLessThanOrEqual(TODAY_BUDGET);
-    const html = renderToStaticMarkup(createElement(TodayCard, { calendar: view([MORNING, under, DINNER]), now: NOW }));
+    expect(card.usedPx).toBeLessThanOrEqual(TALL);
+    const html = drawTall(view([MORNING, under, DINNER]));
     expect(html).toContain('wall-ev-now');
     expect(html).toContain('<time>Now</time>');
     expect(html).toContain('<small>Next up</small>');
@@ -82,7 +88,7 @@ describe('wall Today · start order', () => {
     const at = new Date('2026-11-21T16:30:00Z'); // 10:30 AM in the house's zone
     const running = timed('r', '2026-11-21T15:00:00Z', '2026-11-21T17:00:00Z', 'Co-op', '9:00 AM');
     const finished = timed('f', '2026-11-21T16:00:00Z', '2026-11-21T16:15:00Z', 'Dentist call', '10:00 AM');
-    const card = todayCard(view([finished, running]), at);
+    const card = todayCard(view([finished, running]), at, TALL);
     expect(card.rows.map((row) => [row.title, row.kind])).toEqual([['Co-op', 'next'], ['Dentist call', 'past']]);
     expect(card.rows[0]!.flag).toBe('Happening now');
   });
@@ -91,7 +97,7 @@ describe('wall Today · start order', () => {
 describe('wall Today · all-day', () => {
   test('all-day events list first and are never struck through as past', () => {
     const late = new Date('2026-11-22T05:00:00Z'); // 11 PM: every timed event is past
-    const card = todayCard(view([MORNING, allDay('z', 'Thanksgiving week'), DINNER]), late);
+    const card = todayCard(view([MORNING, allDay('z', 'Thanksgiving week'), DINNER]), late, TALL);
     expect(card.rows[0]).toMatchObject({ title: 'Thanksgiving week', kind: 'allday', time: 'All day' });
     expect(card.rows.slice(1).map((row) => row.kind)).toEqual(['past', 'past']);
     const html = renderToStaticMarkup(createElement(TodayCard, { calendar: view([allDay('z', 'Thanksgiving week')]), now: late }));
@@ -101,32 +107,39 @@ describe('wall Today · all-day', () => {
 });
 
 describe('wall Today · overflow', () => {
-  test('twelve events: the next ones are kept, a "+N more" line counts the rest, and the rows fit the budget', () => {
-    const many = Array.from({ length: 12 }, (_, i) => {
-      const hour = 9 + i; // 9 AM .. 8 PM, house time (UTC-6)
-      const start = new Date(Date.UTC(2026, 10, 21, hour + 6, 0));
-      const end = new Date(start.getTime() + 30 * 60_000);
-      return timed(`m${i}`, start.toISOString(), end.toISOString(), `Thing ${i + 1}`, `${hour % 12 || 12}:00 ${hour < 12 ? 'AM' : 'PM'}`);
+  test('twenty-four events: the next ones are kept, a "+N more" line counts the rest, and the rows fit the budget', () => {
+    const many = Array.from({ length: 24 }, (_, i) => {
+      const minutes = 9 * 60 + i * 30; // 9 AM .. 8:30 PM, house time (UTC-6)
+      const hour = Math.floor(minutes / 60);
+      const minute = minutes % 60;
+      const start = new Date(Date.UTC(2026, 10, 21, hour + 6, minute));
+      const end = new Date(start.getTime() + 25 * 60_000);
+      return timed(`m${i}`, start.toISOString(), end.toISOString(), `Thing ${i + 1}`, `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`);
     });
-    const card = todayCard(view(many), NOW);
+    const card = todayCard(view(many), NOW, TALL);
     const shown = card.rows.map((row) => row.title);
     expect(shown.length).toBeGreaterThan(1);
-    expect(shown.length).toBeLessThan(12);
-    // 2:30 PM: Thing 7 (3 PM) is next, and it is always on the card.
-    expect(card.rows.find((row) => row.kind === 'next')!.title).toBe('Thing 7');
-    expect(card.hidden).toBe(12 - shown.length);
+    expect(shown.length).toBeLessThan(24);
+    // 2:30 PM: Thing 13 (3 PM) is next, and it is always on the card.
+    expect(card.rows.find((row) => row.kind === 'next')!.title).toBe('Thing 13');
+    expect(card.hidden).toBe(24 - shown.length);
     expect(card.more).toMatch(/^\+\d+ more/);
-    expect(card.usedPx).toBeLessThanOrEqual(TODAY_BUDGET);
+    expect(card.usedPx).toBeLessThanOrEqual(TALL);
     // Earlier events go before later ones do.
     const firstLaterShown = card.rows.findIndex((row) => row.kind === 'later');
     expect(firstLaterShown).toBeGreaterThan(-1);
-    const html = renderToStaticMarkup(createElement(TodayCard, { calendar: view(many), now: NOW }));
+    const html = drawTall(view(many));
     expect(html).toContain('data-today-more');
     expect(html).toContain(card.more!);
+    // The wide card is shorter: it keeps the next event and counts the rest.
+    const wide = todayCard(view(many), NOW);
+    expect(wide.usedPx).toBeLessThanOrEqual(TODAY_BUDGET);
+    expect(wide.rows.find((row) => row.kind === 'next')!.title).toBe('Thing 13');
+    expect(wide.more).toMatch(/^\+\d+ more/);
   });
 
   test('a day that fits shows no more line', () => {
-    expect(todayCard(view([MORNING, DINNER]), NOW).more).toBeNull();
+    expect(todayCard(view([MORNING, DINNER]), NOW, TALL).more).toBeNull();
   });
 });
 
@@ -196,8 +209,8 @@ describe('wall Today · stale', () => {
     expect(half.empty).toBe('Nothing on the Family calendar today');
     expect(half.notices).toEqual(['Dad · work calendar is not connected']);
     // Notices take room on the card; rows give way to them, counted on the more line.
-    const crowded = todayCard(view([MORNING, LUNCH, DINNER], [staleFamily, work], true), NOW);
-    expect(crowded.usedPx).toBeLessThanOrEqual(TODAY_BUDGET);
+    const crowded = todayCard(view([MORNING, LUNCH, DINNER], [staleFamily, work], true), NOW, TALL);
+    expect(crowded.usedPx).toBeLessThanOrEqual(TALL);
     expect(crowded.rows.find((row) => row.kind === 'next')?.title).toBe('Family movie night');
     expect(crowded.rows.length + crowded.hidden).toBe(3);
     const html = renderToStaticMarkup(createElement(TodayCard, { calendar: view([MORNING], [staleFamily, work], true), now: NOW }));

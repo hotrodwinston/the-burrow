@@ -45,7 +45,7 @@ function session(over: Partial<ZoneSession> = {}, at = T0 + 6 * MIN + 19_000): Z
       user_id, name, glyph, finished_at: open.length ? null : iso(T0 + 4 * MIN),
       open: open.map((n, i) => ({ task_id: `t-${user_id}-${i}`, name: n })), done_count, total,
     })),
-    house: { lights: 'ok', voice: 'ok', music: 'off' },
+    house: { lights: 'ok', voice: 'ok' },
     ...over,
   };
 }
@@ -180,8 +180,8 @@ describe('C27 the calls fall where the server places them, and the banner holds 
     expect(zoneStartedLine(session({ via: 'voice', started_by_name: 'Pat (voice)' }))).toBe('started 7:10 by Pat (voice)');
     expect(zoneRoom('Living Room zone')).toBe('Living Room');
     expect(zoneRoom('Front Porch Zone')).toBe('Front Porch');
-    expect(zoneHouseParts({ lights: 'ok', voice: 'ok', music: 'off' }).map(p => `${p.symbol} ${p.word} ${p.rest}`)).toEqual(['✓ Pat announced it', '✓ Lights zone blue', '– Music none chosen yet']);
-    expect(zoneHouseParts({ lights: 'failed', voice: 'off', music: 'off' }).map(p => `${p.symbol} ${p.word} ${p.rest}`)).toEqual(['– Pat not connected', '✗ Lights did not answer', '– Music not connected']);
+    expect(zoneHouseParts({ lights: 'ok', voice: 'ok' }).map(p => `${p.symbol} ${p.word} ${p.rest}`)).toEqual(['✓ Pat announced it', '✓ Lights zone blue']);
+    expect(zoneHouseParts({ lights: 'failed', voice: 'off' }).map(p => `${p.symbol} ${p.word} ${p.rest}`)).toEqual(['– Pat not connected', '✗ Lights did not answer']);
   });
 });
 
@@ -237,7 +237,6 @@ describe('C26 control gating: Start when idle, +5 / Restart / Stop while running
     expect(html).toContain('3 left'); expect(html).toContain('1 left');
     expect(html.match(/✓ done/g)).toHaveLength(2);
     expect(html).toContain('<b>Pat</b> announced it');
-    expect(html).toContain('<b>Music</b> none chosen yet');
     const buttons = [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => m[1]!.replace(/<[^>]+>/g, '').replace(/\u00a0|&nbsp;/g, ' ').trim());
     // + a parent's Done beside each girl with zones open: Maya, Leo, Nora, Maya (C47).
     expect(buttons).toEqual(['Done✓', 'Done✓', 'Done✓', 'Done✓', '+5 min', 'Restart', 'Stop']);
@@ -437,18 +436,20 @@ describe('C27 the wall scoreboard', () => {
 
 // ── C25 · settings ──────────────────────────────────────────────────────────
 
-describe('C25 the settings form sends only what changed; empty music means voice and lights only', () => {
-  const saved: ZoneSettings = { minutes: 30, music: 'Anthem', lines: { start: 'a', finished: 'b', fifteen: 'c', five: 'd', one: 'e', sweep: 'f', buzzer: 'g', extend: 'h', stop: 'i', restart: 'j' } };
-  const draft = (over: Partial<{ minutes: string; music: string; lines: ZoneSettings['lines'] }> = {}) => ({ minutes: '30', music: 'Anthem', lines: { ...saved.lines }, ...over });
+describe('C25 the settings form sends only what changed', () => {
+  const saved: ZoneSettings = { minutes: 30, lines: { start: 'a', finished: 'b', fifteen: 'c', five: 'd', one: 'e', sweep: 'f', buzzer: 'g', extend: 'h', stop: 'i', restart: 'j' } };
+  const draft = (over: Partial<{ minutes: string; lines: ZoneSettings['lines'] }> = {}) => ({ minutes: '30', lines: { ...saved.lines }, ...over });
   test('the patch', () => {
     expect(zoneSettingsPatch(saved, draft())).toEqual({});
-    expect(zoneSettingsPatch(saved, draft({ minutes: '25', music: '  ' }))).toEqual({ minutes: 25, music: null });
+    expect(zoneSettingsPatch(saved, draft({ minutes: '25' }))).toEqual({ minutes: 25 });
     expect(zoneSettingsPatch(saved, draft({ lines: { ...saved.lines, finished: '{name} is DONE!' } }))).toEqual({ lines: { finished: '{name} is DONE!' } as ZoneSettings['lines'] });
     expect(zoneSettingsPatch(saved, draft({ minutes: '4' }))).toBe('Minutes must be a whole number from 5 to 120.');
     expect(zoneSettingsPatch(saved, draft({ lines: { ...saved.lines, stop: ' ' } }))).toBe('Every line needs some words.');
   });
-  test('the form says what an empty music field means, and lives in the Tasks keeper desk', () => {
-    expect(source('client/src/screens/ZoneSettings.tsx')).toContain('Empty means voice and lights only.');
+  test('the form has minutes and lines only, and lives in the Tasks keeper desk', () => {
+    const form = source('client/src/screens/ZoneSettings.tsx');
+    expect(form).toContain('How many minutes');
+    expect(form).not.toMatch(/music/i);
     expect(source('client/src/screens/TasksKeeper.tsx')).toContain('<ZoneSettingsSection request={request}/>');
   });
 });

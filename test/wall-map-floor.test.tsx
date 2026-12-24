@@ -299,7 +299,7 @@ describe('the wall shell', () => {
   });
 
   test('the open card is drawn as a wall card: a surface, padding and 64 px buttons', () => {
-    // The music, camera and remote cards were left on an unstyled sheet: bare text, a photo at
+    // The speaker, camera and remote cards were left on an unstyled sheet: bare text, a photo at
     // full size in a scrolling box, and a Close that ran past the sheet's bottom edge.
     const css = source('client/src/wall/map/wall-map.css');
     expect(css).toMatch(/\.wall-map-card\s*\{[^}]*padding:\s*20px/);

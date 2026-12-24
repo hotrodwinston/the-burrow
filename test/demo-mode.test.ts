@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { COOKIE, createUser, mintToken, setGrants } from '../server/auth.ts';
-import { isMusicDemo } from '../server/demo/index.ts';
 import { collectExport } from '../server/export.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { PAT_HOUSE_SCOPES } from '../server/lib/pat.ts';
@@ -31,10 +30,6 @@ const INTEGRATION_KEYS = [
   'BURROW_HA_TOKEN',
   'BURROW_HASS_URL',
   'BURROW_HASS_TOKEN',
-  'BURROW_MUSIC_ASSISTANT_URL',
-  'BURROW_MUSIC_ASSISTANT_TOKEN',
-  'BURROW_MUSIC_ASSISTANT_ENTRY',
-  'BURROW_MUSIC_ASSISTANT_PROVIDER',
 ] as const;
 
 beforeEach(() => {
@@ -90,15 +85,6 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(body.blocks.grocery.needs).toBeGreaterThan(0);
       expect(body.blocks.grocery.dinner).toBeTruthy();
       expect(body.blocks.tasks.lists.length).toBe(4);
-
-      const musicRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/state', { headers: { host: 'burrow.local' } }),
-      );
-      expect(musicRes.status).toBe(200);
-      const musicBody = (await musicRes.json()) as { connected: boolean; rooms: unknown[]; lists: unknown[] };
-      expect(musicBody.connected).toBe(true);
-      expect(musicBody.rooms.length).toBeGreaterThan(0);
-      expect(musicBody.lists.length).toBeGreaterThan(0);
     } finally {
       app.db.close();
     }
@@ -313,17 +299,6 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(penRes.status).toBe(200);
       const penBody = (await penRes.json()) as { status: string };
       expect(penBody.status).toBe('ok');
-
-      // Music demo remains independent of BURROW_HA_URL (ISC-47)
-      const musicRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/state', {
-          headers: { host: 'burrow.local' },
-        }),
-      );
-      expect(musicRes.status).toBe(200);
-      const musicBody = (await musicRes.json()) as { connected: boolean; rooms: unknown[]; lists: unknown[] };
-      expect(musicBody.connected).toBe(true);
-      expect(musicBody.rooms.length).toBeGreaterThan(0);
 
       // And Daily Burrow front page carries populated demo weather in zero-key pensieve demo mode (ISC-47)
       const panelRes = await app.fetch(
@@ -584,27 +559,4 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     }
   });
 
-  test('partial config: setting only BURROW_MUSIC_ASSISTANT_URL and BURROW_MUSIC_ASSISTANT_TOKEN without BURROW_HASS_URL/BURROW_HA_URL keeps isMusicDemo() active (ISC-55, F06)', async () => {
-    process.env.BURROW_MUSIC_ASSISTANT_URL = 'http://127.0.0.1:18095';
-    process.env.BURROW_MUSIC_ASSISTANT_TOKEN = 'test-ma-token';
-
-    const app = createApp(join(tmp, 'music-partial.sqlite'));
-    seed(app.db);
-    try {
-      expect(isMusicDemo()).toBe(true);
-
-      const musicRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/music/state', {
-          headers: { host: 'burrow.local' },
-        }),
-      );
-      expect(musicRes.status).toBe(200);
-      const musicBody = (await musicRes.json()) as { connected: boolean; rooms: unknown[]; lists: unknown[] };
-      expect(musicBody.connected).toBe(true);
-      expect(musicBody.rooms.length).toBeGreaterThan(0);
-      expect(musicBody.lists.length).toBeGreaterThan(0);
-    } finally {
-      app.db.close();
-    }
-  });
 });

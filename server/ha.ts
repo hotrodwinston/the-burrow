@@ -1,5 +1,4 @@
 import { HttpError } from './lib/http.ts';
-import { musicIdType } from './lib/music-identity.ts';
 import { isTimerIntent, type TimerIntent } from './modules/map/timer-start.ts';
 import { OpenHabClient, openHabConfig } from './openhab.ts';
 
@@ -13,72 +12,6 @@ export const HA_RECONNECT_MAX_MS = 60_000;
 export const HA_SUBSCRIPTION_ACK_TIMEOUT_MS = 5_000;
 export const HA_HEARTBEAT_INTERVAL_MS = 15_000;
 export const HA_HEARTBEAT_TIMEOUT_MS = 5_000;
-export const DEFAULT_SONOS_SPEAKERS = [
-  'starter_kitchen',
-  'starter_dining_room',
-  'starter_living_room',
-  'starter_study',
-  'starter_playroom',
-  'starter_primary_bedroom',
-  'starter_kids_room_1',
-  'starter_kids_room_2',
-].map((id) => `media_player.${id}`);
-
-export function configuredSonosSpeakers(raw = process.env.BURROW_MUSIC_SPEAKERS): string[] {
-  const trimmed = raw?.trim();
-  if (trimmed) {
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      try {
-        const parsed = JSON.parse(trimmed) as unknown;
-        if (Array.isArray(parsed)) {
-          const keys = parsed
-            .filter((item): item is string => typeof item === 'string' && /^media_player\.[a-z0-9_]+$/.test(item.trim()))
-            .map((item) => item.trim());
-          if (keys.length > 0) return keys;
-        } else if (parsed && typeof parsed === 'object') {
-          const keys = Object.entries(parsed as Record<string, unknown>)
-            .filter(([k, v]) => /^media_player\.[a-z0-9_]+$/.test(k) && typeof v === 'string' && v.trim().length > 0)
-            .map(([k]) => k);
-          if (keys.length > 0) return keys;
-        }
-      } catch {
-        // Fall through
-      }
-    } else {
-      const keys = trimmed
-        .split(',')
-        .map((part) => part.split('=')[0]?.trim() ?? '')
-        .filter((id) => /^media_player\.[a-z0-9_]+$/.test(id));
-      if (keys.length > 0) return keys;
-    }
-  }
-  return [...DEFAULT_SONOS_SPEAKERS];
-}
-
-function speakerListProxy(): string[] {
-  return new Proxy([] as string[], {
-    get(_target, prop) {
-      const active = configuredSonosSpeakers();
-      const val = Reflect.get(active, prop, active);
-      return typeof val === 'function' ? val.bind(active) : val;
-    },
-    has(_target, prop) {
-      return Reflect.has(configuredSonosSpeakers(), prop);
-    },
-    ownKeys() {
-      return Reflect.ownKeys(configuredSonosSpeakers());
-    },
-    getOwnPropertyDescriptor(_target, prop) {
-      if (prop === 'length') {
-        return { value: configuredSonosSpeakers().length, writable: true, enumerable: false, configurable: false };
-      }
-      return Object.getOwnPropertyDescriptor(configuredSonosSpeakers(), prop);
-    },
-  });
-}
-
-export const HA_SONOS_SPEAKERS = speakerListProxy();
-export const MUSIC_SONOS_SPEAKERS = speakerListProxy();
 export type HASync = { mode: 'push' | 'poll' | 'offline'; fresh: boolean; last_success: string | null };
 
 /** Stream bounds apply even when an upstream omits or lies about Content-Length. */
@@ -148,7 +81,6 @@ const ALLOWED_SERVICES = new Map<string, ReadonlySet<string>>([
   ['light', new Set(['turn_on', 'turn_off', 'toggle'])],
   ['switch', new Set(['turn_on', 'turn_off', 'toggle'])],
   ['media_player', new Set(['media_play', 'media_pause', 'media_play_pause', 'turn_on', 'turn_off', 'volume_set', 'volume_mute', 'media_next_track', 'media_previous_track', 'media_seek', 'shuffle_set', 'repeat_set'])],
-  ['music_assistant', new Set(['play_media', 'get_queue'])],
   ['scene', new Set(['turn_on'])],
   ['script', new Set(['turn_on'])],
   ['automation', new Set(['trigger'])],
@@ -163,14 +95,6 @@ function validServiceData(
   const data = value ?? {};
   if (Object.getPrototypeOf(data) !== Object.prototype) return false;
   const keys = Object.keys(data).toSorted();
-  if (domain === 'music_assistant') {
-    if (service === 'get_queue') return keys.length === 0;
-    return keys.join() === 'enqueue,media_id,media_type'
-      && typeof data.media_id === 'string' && musicIdType(data.media_id) !== null
-      && ['track', 'album', 'artist', 'playlist'].includes(String(data.media_type))
-      && musicIdType(data.media_id) === data.media_type
-      && typeof data.enqueue === 'string' && ['play', 'replace', 'next', 'add'].includes(data.enqueue);
-  }
   if (domain === 'media_player' && service === 'media_seek') return keys.join() === 'seek_position' && typeof data.seek_position === 'number' && Number.isFinite(data.seek_position) && data.seek_position >= 0 && data.seek_position <= 86400;
   if (domain === 'media_player' && service === 'shuffle_set') return keys.join() === 'shuffle' && typeof data.shuffle === 'boolean';
   if (domain === 'media_player' && service === 'repeat_set') return keys.join() === 'repeat' && typeof data.repeat === 'string' && ['off', 'all', 'one'].includes(data.repeat);
@@ -242,10 +166,6 @@ export function forecastDays(entityId: string, answer: unknown): HAForecastDay[]
   return days;
 }
 
-export class MusicServiceError extends Error {
-  constructor(readonly status: number) { super('Speaker did not accept the music command.'); }
-}
-
 export class HomeAssistantClient {
   private readonly authority: string;
   private readonly token: string;
@@ -282,10 +202,6 @@ export class HomeAssistantClient {
   private pushReady = false;
   private started = false;
   private stopped = true;
-  private readonly registryRequests = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
-  private musicPairing: { expires: number; pairs: Map<string, string> } | undefined;
-  private pairingRead: Promise<Map<string, string>> | undefined;
-
   constructor(baseUrl: string, token: string, options: HAClientOptions = {}) {
     const parsed = new URL(baseUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
@@ -328,9 +244,6 @@ export class HomeAssistantClient {
   stop(): void {
     this.syncHealthy = false;
     this.pushReady = false;
-    this.musicPairing = undefined;
-    for (const pending of this.registryRequests.values()) { clearTimeout(pending.timer); pending.reject(new Error('House registry socket stopped.')); }
-    this.registryRequests.clear();
     if (
       this.stopped
       && this.reconnectTimer === undefined
@@ -374,10 +287,6 @@ export class HomeAssistantClient {
   getStates(): HAState[] {
     return [...this.cache.values()];
   }
-  knownMusicPlayer(id: string): string | null {
-    return this.musicPairing?.pairs.get(id) ?? null;
-  }
-
   getSync(): HASync {
     const push = !this.stopped && this.pushReady && this.activeSubscriptionId !== undefined;
     const age = this.lastSuccess === undefined ? Infinity : this.now() - this.lastSuccess;
@@ -421,7 +330,6 @@ export class HomeAssistantClient {
   ): Promise<HACommandResult> {
     if (
       !ALLOWED_SERVICES.get(domain)?.has(service)
-      || domain === 'music_assistant' // MA uses only the resolved player lane below.
       || !HA_ENTITY_ID.test(entityId)
       || !entityId.startsWith(`${domain}.`)
       || !validServiceData(domain, service, opts?.data)
@@ -469,7 +377,6 @@ export class HomeAssistantClient {
     } catch { return { ok: true }; }
   }
 
-  /** Shared ledger: one deliberate multi-step music operation consumes one actor slot. */
   /**
    * Run one house script with a small set of text variables (Zone Mode's cue lane).
    *
@@ -559,107 +466,11 @@ export class HomeAssistantClient {
 
   }
 
-  /** Internal Sonos-only transport. Callers reserve the shared ledger before the first step. */
-  async sonosService(entityId: string, service: 'join' | 'unjoin' | 'play_media' | 'media_play' | 'media_pause', data: Record<string, unknown> = {}, signal?: AbortSignal): Promise<void> {
-    if (!MUSIC_SONOS_SPEAKERS.includes(entityId) || !['join', 'unjoin', 'play_media', 'media_play', 'media_pause'].includes(service)) throw new Error('Invalid Sonos command');
-    if (service === 'join' && (Object.keys(data).join() !== 'group_members' || !Array.isArray(data.group_members) || data.group_members.some(id => typeof id !== 'string' || !MUSIC_SONOS_SPEAKERS.includes(id)))) throw new Error('Invalid Sonos group');
-    if (service === 'play_media' && (typeof data.media_content_id !== 'string' || !/^spotify:(track|playlist):[A-Za-z0-9]{22}$/.test(data.media_content_id))) throw new Error('Invalid Spotify item');
-    const response = await this.request(`/api/services/media_player/${service}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...data, entity_id: entityId }),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000),
-    });
-    if (!response.ok) throw new Error('Speaker did not accept the command');
-  }
-
-  /** Registry reads use the authenticated house socket, never a second transport.
-   * The next Music poll refreshes after sixty seconds (including newly returned players).
-   * Ambiguous identifiers fail closed rather than guessing an entity name.
-   */
-  async musicPlayers(force = false): Promise<Map<string, string>> {
-    if (!force && this.musicPairing && this.musicPairing.expires > this.now()) return new Map(this.musicPairing.pairs);
-    if (this.pairingRead) return this.pairingRead;
-    const lifecycle = this.lifecycle;
-    this.pairingRead = (async () => {
-      const [rawEntities, rawDevices] = await Promise.all([
-        this.registryRequest('config/entity_registry/list_for_display'), this.registryRequest('config/device_registry/list'),
-      ]);
-      const entries = Array.isArray(rawEntities) ? rawEntities : (rawEntities as { entities?: unknown })?.entities;
-      if (this.stopped || this.lifecycle !== lifecycle) throw new Error('House registry session changed.');
-      if (!Array.isArray(entries) || !Array.isArray(rawDevices)) throw new Error('House registries were refused or malformed.');
-      // HA's display registry uses compact keys ei/pl/di, unlike its full registry.
-      const entities = entries.filter(e => e && typeof e === 'object').map(e => ({ entity_id: e.ei ?? e.entity_id, platform: e.pl ?? e.platform, device_id: e.di ?? e.device_id }));
-      const identifiers = new Map<string, string[]>();
-      for (const device of rawDevices) if (device && typeof device.id === 'string' && Array.isArray(device.identifiers)) {
-        identifiers.set(device.id, device.identifiers.filter((pair: unknown) => Array.isArray(pair) && ['sonos', 'music_assistant'].includes(pair[0]) && typeof pair[1] === 'string' && pair[1].startsWith('RINCON_')).map((pair: string[]) => pair[1]!));
-      }
-      const pairs = new Map<string, string>();
-      for (const id of MUSIC_SONOS_SPEAKERS) {
-        const room = entities.find(e => e.entity_id === id && e.platform === 'sonos');
-        const rings = identifiers.get(room?.device_id) ?? [];
-        const candidates = entities.filter(e => e.platform === 'music_assistant' && /^media_player\.[a-z0-9_]+$/.test(e.entity_id) && (identifiers.get(e.device_id) ?? []).some(r => rings.includes(r)));
-        if (candidates.length === 1) pairs.set(id, candidates[0].entity_id);
-      }
-      this.musicPairing = { expires: this.now() + 60_000, pairs };
-      return new Map(pairs);
-    })();
-    try { return await this.pairingRead; } finally { this.pairingRead = undefined; }
-  }
-
-  private async registryRequest(type: 'config/entity_registry/list_for_display' | 'config/device_registry/list'): Promise<unknown> {
-    // Bootstrap may have returned just before the socket's subscription acknowledgement.
-    for (let n = 0; n < 50 && this.activeSubscriptionId === undefined && !this.stopped; n++) await new Promise(resolve => setTimeout(resolve, 20));
-    if (!this.socket || this.activeSubscriptionId === undefined || this.stopped) throw new Error('House registries need the connected house socket.');
-    const id = ++this.subscriptionId;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.registryRequests.delete(id); reject(new Error('House registry read timed out.')); }, 3000);
-      this.registryRequests.set(id, { resolve, reject, timer });
-      this.socket!.send(JSON.stringify({ id, type }));
-    });
-  }
-
-  /** Music operations reserve once on all affected Sonos entities before dispatch.
-   * MA entity ids are resolved here; caller input never supplies them.
-   */
-  async musicService(sonosId: string, domain: 'media_player' | 'music_assistant', service: string, data: Record<string, unknown> = {}, signal?: AbortSignal): Promise<unknown> {
-    if (!MUSIC_SONOS_SPEAKERS.includes(sonosId) || !ALLOWED_SERVICES.get(domain)?.has(service) || !validServiceData(domain, service, data)) throw new Error('Invalid music command');
-    const entityId = domain === 'music_assistant' ? (await this.musicPlayers()).get(sonosId) : sonosId;
-    if (!entityId) throw new Error('This room has no Music Assistant player.');
-    // A captured cold MA artist play takes 4751 ms before HA accepts it.
-    // Other Music operations and the Map keep their existing deadlines.
-    const timeoutMs = domain === 'music_assistant' && service === 'play_media' ? 12000 : 2000;
-    const response = await this.request(`/api/services/${domain}/${service}${service === 'get_queue' ? '?return_response' : ''}`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data, entity_id: entityId }),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) throw new MusicServiceError(response.status);
-    return JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 1_048_576)));
-  }
-
-  async musicCatalogue(service: 'get_library' | 'search', data: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
-    if (!['get_library', 'search'].includes(service)) throw new Error('Invalid catalogue operation');
-    const response = await this.request(`/api/services/music_assistant/${service}?return_response`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000),
-    });
-    if (!response.ok) throw new Error('Music catalogue unavailable');
-    return JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 1_048_576)));
-  }
-
-  async sonosQueue(entityId: string, signal?: AbortSignal): Promise<unknown> {
-    if (!HA_SONOS_SPEAKERS.includes(entityId)) throw new Error('Invalid Sonos queue');
-    const response = await this.request('/api/services/sonos/get_queue?return_response', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entity_id: entityId }), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new Error('Speaker queue unavailable');
-    return JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 1_048_576)));
-  }
-
   /**
    * The days ahead from one weather entity: the wall's forecast (run ISA
    * wall-kit ISC-105, named to Alex 2026-11-22 as
-   * `weather.get_forecasts`). A door of its own, as `sonosQueue` is, and never
-   * an entry in ALLOWED_SERVICES: only a `weather.<slug>` entity, only the
+   * `weather.get_forecasts`). A door of its own, and never an entry in
+   * ALLOWED_SERVICES: only a `weather.<slug>` entity, only the
    * `daily` forecast, a body of exactly those two keys, and `return_response`,
    * which Home Assistant requires for a call that only returns data (without it
    * the call is a 400). Its answer is checked before anyone reads it
@@ -705,17 +516,6 @@ export class HomeAssistantClient {
     if (states.some(s => !s)) return undefined;
     for (const state of states as HAState[]) if ((this.entityEpochs.get(state.entity_id) ?? 0) <= epoch) this.cacheState(state);
     return ids.map(id => this.cache.get(id)!);
-  }
-
-  /** Music preflight isolates a missing room; confirmation still requires every affected entity. */
-  async observeMusicRooms(signal: AbortSignal): Promise<boolean> {
-    const epoch = this.stateEpoch;
-    const states = await Promise.all(MUSIC_SONOS_SPEAKERS.map(id => this.readEntityState(id, signal)));
-    if (signal.aborted) return false;
-    for (const [index, id] of MUSIC_SONOS_SPEAKERS.entries()) {
-      if ((this.entityEpochs.get(id) ?? 0) <= epoch) this.cacheState(states[index] ?? { entity_id: id, state: 'unavailable', attributes: {} });
-    }
-    return true;
   }
 
   async snapshot(entityId: string): Promise<Response> {
@@ -864,13 +664,6 @@ export class HomeAssistantClient {
       }
 
       if (message.type === 'result') {
-        const registry = message.id === undefined ? undefined : this.registryRequests.get(message.id);
-        if (registry) {
-          this.registryRequests.delete(message.id!); clearTimeout(registry.timer);
-          if (message.success === true) registry.resolve((message as { result?: unknown }).result);
-          else registry.reject(new Error('House registry permission was refused.'));
-          return;
-        }
         if (
           this.pendingSubscriptionId !== undefined
           && message.id === this.pendingSubscriptionId
@@ -925,9 +718,6 @@ export class HomeAssistantClient {
   private disconnectSocket(socket: WebSocket): void {
     if (this.socket !== socket) return;
     this.socket = undefined;
-    this.musicPairing = undefined;
-    for (const pending of this.registryRequests.values()) { clearTimeout(pending.timer); pending.reject(new Error('House registry socket disconnected.')); }
-    this.registryRequests.clear();
     this.pendingSubscriptionId = undefined;
     this.activeSubscriptionId = undefined;
     this.clearSubscriptionAckTimeout();

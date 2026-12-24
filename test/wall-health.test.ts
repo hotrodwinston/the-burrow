@@ -17,7 +17,6 @@ const ENV_KEYS = [
   'BURROW_CAL_FAMILY_REFRESH_TOKEN',
   'BURROW_IMMICH_URL',
   'BURROW_IMMICH_KEY',
-  'BURROW_MUSIC_ASSISTANT_URL',
 ];
 
 const saved = new Map<string, string | undefined>();
@@ -47,7 +46,6 @@ describe('the wall knows whether its data is live, sample, or missing', () => {
       home: { mode: 'demo', note: 'sample data' },
       calendar: { mode: 'demo', note: 'sample data' },
       photos: { mode: 'demo', note: 'sample data' },
-      music: { mode: 'demo', note: 'sample data' },
     });
   });
 
@@ -57,7 +55,6 @@ describe('the wall knows whether its data is live, sample, or missing', () => {
     expect(health.home.mode).toBe('off');
     expect(health.calendar.mode).toBe('off');
     expect(health.photos.mode).toBe('off');
-    expect(health.music.mode).toBe('off');
   });
 
   test('a configured house and calendar read as live', () => {
@@ -70,7 +67,6 @@ describe('the wall knows whether its data is live, sample, or missing', () => {
     expect(health.home).toEqual({ mode: 'live' });
     expect(health.calendar).toEqual({ mode: 'live' });
     expect(health.photos.mode).toBe('off');
-    expect(health.music.mode).toBe('off');
   });
 
   test('no secret or base URL ever reaches the panel', () => {

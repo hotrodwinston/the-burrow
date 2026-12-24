@@ -8,9 +8,9 @@ import { house, cleanupTasks } from './fixtures/tasks.ts';
 afterEach(cleanupTasks);
 
 // Gringotts ISA D8: gringotts took 11, shifting tasks to 15 and copywork to 16.
-test('successor to chores-schema: tasks occupies index 6 immediately before map',()=>{
-  expect(MODULES[6]).toBe(tasks);
-  expect(MODULES[7]!.id).toBe('map');
+test('successor to chores-schema: tasks occupies index 5 immediately before map',()=>{
+  expect(MODULES[5]).toBe(tasks);
+  expect(MODULES[6]!.id).toBe('map');
   expect(MODULES.some(m=>m.id==='chores')).toBe(false);
   const {app}=house();
   expect(app.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'chores_%'").all()).toEqual([]);

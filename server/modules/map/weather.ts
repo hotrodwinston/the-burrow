@@ -18,11 +18,16 @@
  *   old or unsynced one is marked `stale` with the time it was taken, and a
  *   forecast older than two hours is no forecast.
  * - With no weather entity named (`BURROW_WEATHER_ENTITY`, e.g.
- *   `weather.forecast_home`) the feature is dormant: no key on the panel, no
+ *   `weather.forecast_home`) the house path is dormant: no key on the panel, no
  *   read of the house.
+ * - OpenWeatherMap (`BURROW_OWM_API_KEY` and `BURROW_OWM_CITY`, see `owm.ts`)
+ *   is a direct source: when both are set it wins over the house path, with no
+ *   openHAB, Home Assistant or weather entity needed. The current reading and
+ *   the 5 day forecast are kept in memory, read again every OWM_EVERY_MS, and
+ *   age out by the same two-hour rule.
  *
- * No table, no route, nothing exported: the forecast is the house's copy,
- * read again within minutes of a restart.
+ * No table, no route, nothing exported: the forecast is the house's copy (or
+ * OpenWeatherMap's), read again within minutes of a restart.
  */
 
 import type { DB } from '../../db.ts';
@@ -35,6 +40,7 @@ import {
 } from '../../ha.ts';
 import { demoWeatherForecastDays, isMapDemo } from '../../demo/index.ts';
 import { houseTimeZone } from '../calendar/time.ts';
+import { fetchOwm, owmConfig, type OwmConfig, type OwmNow } from './owm.ts';
 
 export const READY: boolean = true;
 
@@ -59,6 +65,8 @@ export const WEATHER_MAX_AGE_MS = 2 * 60 * 60 * 1_000;
 export const FORECAST_EVERY_MS = 30 * 60 * 1_000;
 /** After a failed forecast read, the next try waits this long. */
 export const FORECAST_RETRY_MS = 5 * 60 * 1_000;
+/** How often OpenWeatherMap is read again while the wall is being read (its model updates every 10 minutes). */
+export const OWM_EVERY_MS = 10 * 60 * 1_000;
 /** The most days ahead the wall is handed, today included (the Month page's ten). */
 export const FORECAST_DAYS = 10;
 
@@ -84,47 +92,48 @@ export function weatherEntity(env: Record<string, string | undefined> = process.
   return null;
 }
 
-// ---------------------------------------------------------------- the forecast, kept in memory
+// ---------------------------------------------------------------- held answers, kept in memory
 
-type Held = { entity: string; days: HAForecastDay[]; fetchedAt: number | null; triedAt: number | null; ok: boolean; reading?: Promise<void> };
-const held = new WeakMap<HomeAssistantClient, Held>();
+type Held<T> = { key: string; value: T | null; fetchedAt: number | null; triedAt: number | null; ok: boolean; reading?: Promise<void> };
 
-function heldFor(client: HomeAssistantClient, entity: string): Held {
-  let entry = held.get(client);
-  if (!entry || entry.entity !== entity) {
-    entry = { entity, days: [], fetchedAt: null, triedAt: null, ok: false };
-    held.set(client, entry);
-  }
-  return entry;
-}
+const newHeld = <T>(key: string): Held<T> => ({ key, value: null, fetchedAt: null, triedAt: null, ok: false });
 
-/** Whether the forecast is due a read at `at`: never read, older than FORECAST_EVERY_MS, or FORECAST_RETRY_MS after a failure. */
-export function forecastDue(client: HomeAssistantClient, entity: string, at: number): boolean {
-  const entry = heldFor(client, entity);
+/** Never read, older than `every`, or FORECAST_RETRY_MS after a failure. */
+function due<T>(entry: Held<T>, at: number, every: number): boolean {
   if (entry.reading) return false;
   if (entry.triedAt === null) return true;
-  return at - entry.triedAt >= (entry.ok ? FORECAST_EVERY_MS : FORECAST_RETRY_MS);
+  return at - entry.triedAt >= (entry.ok ? every : FORECAST_RETRY_MS);
 }
 
 /**
- * Read the forecast once now. One read at a time per house client; a failure
- * keeps what was held (it ages out after two hours) and is tried again after
- * FORECAST_RETRY_MS. Never throws.
+ * Read once now. One read at a time per entry; a failure keeps what was held
+ * (it ages out after two hours) and is tried again after FORECAST_RETRY_MS.
+ * Never throws.
  */
-export function readForecast(client: HomeAssistantClient, entity: string, at: () => number = Date.now): Promise<void> {
-  const entry = heldFor(client, entity);
+function load<T>(entry: Held<T>, read: () => Promise<T>, at: () => number): Promise<void> {
   if (entry.reading) return entry.reading;
   entry.triedAt = at();
-  entry.reading = client.weatherForecasts(entity)
-    .then((days) => { entry.days = days; entry.fetchedAt = at(); entry.ok = true; })
+  entry.reading = read()
+    .then((value) => { entry.value = value; entry.fetchedAt = at(); entry.ok = true; })
     .catch(() => { entry.ok = false; })
     .finally(() => { entry.reading = undefined; });
   return entry.reading;
 }
 
+const houseForecast = new WeakMap<HomeAssistantClient, Held<HAForecastDay[]>>();
+
+function heldFor(client: HomeAssistantClient, entity: string): Held<HAForecastDay[]> {
+  let entry = houseForecast.get(client);
+  if (!entry || entry.key !== entity) {
+    entry = newHeld(entity);
+    houseForecast.set(client, entry);
+  }
+  return entry;
+}
+
 /** The forecast read in flight for this client, or a settled promise; for tests. */
 export function forecastSettled(client: HomeAssistantClient): Promise<void> {
-  return held.get(client)?.reading ?? Promise.resolve();
+  return houseForecast.get(client)?.reading ?? Promise.resolve();
 }
 
 // ---------------------------------------------------------------- the view, pure
@@ -132,6 +141,23 @@ export function forecastSettled(client: HomeAssistantClient): Promise<void> {
 const finite = (v: unknown): number | null => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 200 ? v : null;
 const unitText = (v: unknown): string | null => typeof v === 'string' && v.length > 0 && v.length <= 8 ? v : null;
 const iso = (v: unknown): string | null => typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
+
+/** A reading's age against the wall's clock; no time, from the future, or over two hours old is stale. */
+function readingStale(observed: string | null, at: Date, fresh = true): boolean {
+  const age = observed === null ? Infinity : at.getTime() - Date.parse(observed);
+  return !fresh || observed === null || age > WEATHER_MAX_AGE_MS || age < -60_000;
+}
+
+function makeReading(
+  condition: string,
+  temperature: number | null,
+  unit: string | null,
+  observed: string | null,
+  at: Date,
+  fresh = true,
+): NonNullable<WeatherView['now']> {
+  return { condition, temperature, unit, observed_at: observed, stale: readingStale(observed, at, fresh) };
+}
 
 /**
  * The reading now, from the entity's state. No state, or a sky Home Assistant
@@ -141,15 +167,7 @@ const iso = (v: unknown): string | null => typeof v === 'string' && Number.isFin
  */
 export function readingNow(state: HAState | undefined, houseFresh: boolean, at: Date): WeatherView['now'] {
   if (!state || !isWeatherCondition(state.state)) return null;
-  const observed = iso(state.last_updated);
-  const age = observed === null ? Infinity : at.getTime() - Date.parse(observed);
-  return {
-    condition: state.state,
-    temperature: finite(state.attributes.temperature),
-    unit: unitText(state.attributes.temperature_unit),
-    observed_at: observed,
-    stale: !houseFresh || observed === null || age > WEATHER_MAX_AGE_MS || age < -60_000,
-  };
+  return makeReading(state.state, finite(state.attributes.temperature), unitText(state.attributes.temperature_unit), iso(state.last_updated), at, houseFresh);
 }
 
 /**
@@ -174,34 +192,76 @@ export function daysAhead(days: readonly HAForecastDay[], fetchedAt: number | nu
   return out.sort((a, b) => a.day.localeCompare(b.day));
 }
 
-/** The wall's weather from what the house client holds, or undefined while dormant. */
-export function weatherFrom(client: HomeAssistantClient | undefined, entity: string | null, at: Date): WeatherView | undefined {
-  if (!client || !entity) return undefined;
-  const entry = heldFor(client, entity);
-  const forecast = daysAhead(entry.days, entry.fetchedAt, at);
+/** The wall's weather from a reading and held days; forecast_at only while the days are fresh. */
+function view(now: WeatherView['now'], days: readonly HAForecastDay[], fetchedAt: number | null, at: Date): WeatherView {
+  const forecast = daysAhead(days, fetchedAt, at);
   return {
-    now: readingNow(client.getState(entity), client.getSync().fresh, at),
+    now,
     forecast,
-    forecast_at: forecast.length && entry.fetchedAt !== null ? new Date(entry.fetchedAt).toISOString() : null,
+    forecast_at: forecast.length && fetchedAt !== null ? new Date(fetchedAt).toISOString() : null,
   };
 }
 
+/** The wall's weather from what the house client holds, or undefined while dormant. */
+function weatherFrom(client: HomeAssistantClient | undefined, entity: string | null, at: Date): WeatherView | undefined {
+  if (!client || !entity) return undefined;
+  const entry = heldFor(client, entity);
+  return view(readingNow(client.getState(entity), client.getSync().fresh, at), entry.value ?? [], entry.fetchedAt, at);
+}
+
+// ---------------------------------------------------------------- OpenWeatherMap, kept in memory
+
+type OwmAnswer = { now: OwmNow; days: HAForecastDay[] };
+let owmHeld: Held<OwmAnswer> | null = null;
+
+function owmHeldFor(config: OwmConfig): Held<OwmAnswer> {
+  const key = `${config.units}\u0000${config.city}\u0000${config.key}`;
+  if (!owmHeld || owmHeld.key !== key) owmHeld = newHeld(key);
+  return owmHeld;
+}
+
+/** The OpenWeatherMap read in flight, or a settled promise; for tests. */
+export function owmSettled(): Promise<void> {
+  return owmHeld?.reading ?? Promise.resolve();
+}
+
+/** Forget what OpenWeatherMap gave and which settings it was for; for tests. */
+export function resetOwmWeather(): void {
+  owmHeld = null;
+}
+
+/** The wall's weather straight from OpenWeatherMap, or undefined while unconfigured. */
+function owmWeather(at: Date): WeatherView | undefined {
+  const config = owmConfig();
+  if (!config) return undefined;
+  const entry = owmHeldFor(config);
+  if (due(entry, at.getTime(), OWM_EVERY_MS)) void load(entry, () => fetchOwm(config, houseDayOf), () => at.getTime());
+  const held = entry.value;
+  const now = held ? makeReading(held.now.condition, held.now.temperature, held.now.unit, held.now.observed_at, at) : null;
+  return view(now, held?.days ?? [], entry.fetchedAt, at);
+}
+
 /**
- * The wall panel's `weather`; undefined adds no key. Each read asks the
- * forecast again when it is due, without waiting for it: this read answers
- * with what is held, and the next one carries the new days.
+ * The wall panel's `weather`; undefined adds no key. When OpenWeatherMap is
+ * configured it wins and the house is not asked; otherwise each read asks the
+ * house's forecast again when it is due, without waiting for it: this read
+ * answers with what is held, and the next one carries the new days.
  */
 export function panelWeather(_db: DB, client: HomeAssistantClient | undefined, at: Date): WeatherView | undefined {
+  const direct = owmWeather(at);
+  if (direct) return direct;
   const entity = weatherEntity();
   if (!client || !entity) return undefined;
+  const entry = heldFor(client, entity);
   if (isMapDemo() && !process.env.BURROW_WEATHER_ENTITY?.trim()) {
-    const entry = heldFor(client, entity);
-    entry.days = demoWeatherForecastDays(at.getTime());
+    entry.value = demoWeatherForecastDays(at.getTime());
     entry.fetchedAt = at.getTime();
     entry.triedAt = at.getTime();
     entry.ok = true;
   }
   // One clock for the whole read: the panel's own instant.
-  if (forecastDue(client, entity, at.getTime())) void readForecast(client, entity, () => at.getTime());
+  if (due(entry, at.getTime(), FORECAST_EVERY_MS)) {
+    void load(entry, () => client.weatherForecasts(entity), () => at.getTime());
+  }
   return weatherFrom(client, entity, at);
 }

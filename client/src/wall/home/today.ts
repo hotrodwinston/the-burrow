@@ -41,7 +41,7 @@ export type TodayView = {
 };
 
 /**
- * Height in CSS px each kind of line takes inside the 700 by 400 card, from the
+ * Height in CSS px each kind of line takes inside the Today card, from the
  * mockup's type (line-height 1.12, 15 px padding above and below, a 1.5 px
  * rule), rounded up, so the Pi's P052 face fits too: measured in Chrome with
  * P052 on 2026-11-21.
@@ -51,10 +51,10 @@ export const TODAY_MORE_PX = 44;
 export const TODAY_NOTICE_PX = 34;
 /** The notices' own top padding, once. */
 export const TODAY_NOTICES_PAD_PX = 8;
-/** The card's height less its padding and its label: 400 - 2 x 26 - 26. */
-export const TODAY_BUDGET = 322;
-/** The iPad edition's taller card, the same sum: 560 - 2 x 26 - 26. */
-export const TODAY_BUDGET_IPAD = 482;
+/** The card's height less its padding and its label: 260 - 2 x 26 - 26. */
+export const TODAY_BUDGET = 182;
+/** The iPad edition's taller card, the same sum: 460 - 2 x 26 - 26. */
+export const TODAY_BUDGET_IPAD = 382;
 
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, hour: 'numeric', minute: '2-digit' });
 

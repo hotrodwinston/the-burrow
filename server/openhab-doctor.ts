@@ -13,13 +13,12 @@
  * unreachable rather than as an error page.
  */
 import type { DB } from './db.ts';
-import { configuredSonosSpeakers } from './ha.ts';
 import { now } from './lib/ids.ts';
 import { defaultItemFor, deriveItemEntities, itemFor, openHabConfig, openHabItemMap } from './openhab.ts';
 import { weatherEntity } from './modules/map/weather.ts';
 
 /** Where the wall's need for an entity comes from. */
-export type DoctorSource = 'device' | 'spell' | 'weather' | 'speaker';
+export type DoctorSource = 'device' | 'spell' | 'weather';
 /** Where the item name came from: the house's own map, the item's name/type/label, or the convention. */
 export type DoctorMapping = 'explicit' | 'derived' | 'convention';
 
@@ -101,12 +100,6 @@ function requested(db: DB, env: Record<string, string | undefined>): Omit<Doctor
   }
   const sky = weatherEntity(env);
   if (sky) add(sky, 'weather', 'The weather');
-  // Only speakers the household actually named: the default demo eight would
-  // otherwise read as eight missing items on every real openHAB install.
-  const speakers = env.BURROW_MUSIC_SPEAKERS?.trim();
-  if (speakers) {
-    for (const speaker of configuredSonosSpeakers(speakers)) add(speaker, 'speaker', speaker);
-  }
   return wanted;
 }
 

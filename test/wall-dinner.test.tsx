@@ -77,7 +77,7 @@ const panelOf = (today: Date, dinner: { day: string; dish: string }[] | undefine
   blocks: { grocery: dinner ? { needs: 2, dinner } : { needs: 2 } },
 } as unknown as WallPanel);
 const board = (panel: WallPanel | null) => html(createElement(HomeBoard, {
-  panel, now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} },
+  panel, now: AT, lost: null,
   onDoor: () => {}, onRing: () => {}, pat: null, places: ['dinner'],
 }));
 
@@ -173,7 +173,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
             // card's foot, the Today card is the live card's.
             for (const countdowns of [undefined, [{ id: 'c1', label: 'Made-up trip', date: TOMORROW, days_left: 1, words: 'Tomorrow', auto: false }]]) {
               // E's note is joined too: no Owlery block, no note, and a note, whose place is pinned on the
-              // stage beside the photo, never in the Today card; the Today card is the live card's.
+              // stage to the left of Today, never in the Today card; the Today card is the live card's.
               for (const owlery of [undefined, { flights: [], broadcasts: [], note: null }, { flights: [], broadcasts: [], note: MADE_UP_NOTE }]) {
               // Lane H (adding an event at the wall) is joined too: dormant with no wall key (no `adds`), and with
               // the wall's key set, `adds` on the block and every other event one the wall added (`added_by`);
@@ -189,7 +189,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
                 const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}) }, grocery, ...(map ? { map } : {}), ...(owlery ? { owlery } : {}), ...(tasks ? { tasks } : {}) } } as unknown as WallPanel;
                 // The board as built: every joined lane on, dinner's among them, and no dinner tonight.
                 const built = html(createElement(HomeBoard, {
-                  panel, now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} }, onDoor: () => {}, onRing: () => {}, pat: null,
+                  panel, now: AT, lost: null, onDoor: () => {}, onRing: () => {}, pat: null,
                 }));
                 const earning = Boolean(tasks?.lists.some((list) => list.koin));
                 const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;

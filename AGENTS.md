@@ -19,12 +19,11 @@ The one load-bearing idea across the entire database is: **shared household cont
 - **The Calendar (`calendar`)**: shared household schedule (`calendar_events`) and durable countdowns (`calendar_countdowns`, `calendar_countdown_hidden`), with automatic 60-day birthday and holiday countdowns.
 - **Memories & The Daily Burrow (`pensieve`)**: On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo front page (`The Daily Burrow`).
 - **Rooms (`map`)**: a light Material room dashboard — one card per room, grouped by floor, with a control tile per device (`server/modules/map/rooms.ts`, `server/modules/map/plan-v2.ts`), quick actions (`map_spells`), timers, and header weather. The client no longer draws the floorplan SVGs; the Keeper's placement editor and `verify-custom`'s room/SVG parity check still use `client/public/map/plan/rooms/<id>.svg`.
-- **Music (`music`)**: shared household favorites (`music_hearts`) and per-person default speakers (`music_home_speakers`).
 
 ### Configurable Family Profile & Zero-Key Demo Mode
 
 - **Personal Family Profile (`data/family.local.json`) vs. Demo Defaults (`data/family.json`)**: `data/family.json` ships the tracked demo family (`houseName`: `"The Burrow"`, `dailyTitle`: `"The Daily Burrow"`, `coinName`: `"Burrow Koin"`, and sample members). When customizing for a real family, **always write personal family rosters to `data/family.local.json`** (which is gitignored and preferred automatically by `server/seed.ts` so public GitHub forks never commit real children's names, birthdays, or PINs!). After writing `data/family.local.json`, run `bun run reset-family --yes` to checkpoint WAL frames, archive any existing `var/burrow.sqlite`, and reseed cleanly (avoiding append-only `tasks_koin` trigger conflicts).
-- **In-Memory Demo Providers**: when `.env` credentials for Google Calendar, Immich, openHAB, or Music Assistant are unset, each module falls back independently to an in-memory demo provider so `/panel` and `/` work out of the box in 30 seconds.
+- **In-Memory Demo Providers**: when `.env` credentials for Google Calendar, Immich, or openHAB are unset, each module falls back independently to an in-memory demo provider so `/panel` and `/` work out of the box in 30 seconds.
 - **The house client speaks openHAB**: modules call `sharedHomeAssistant()` and receive either `HomeAssistantClient` (fallback, `BURROW_HASS_*`) or `OpenHabClient` (`server/openhab.ts`, `BURROW_OPENHAB_*`), which implements the same public methods over openHAB's item/command REST API and `/rest/events` SSE. Entity ids stay Home Assistant-shaped internally; `itemFor()` maps them to openHAB item names (explicit `BURROW_OPENHAB_ITEMS`, else a documented PascalCase convention), while `entityIdForItem()` names an incoming item from its own name when that reads as an id and otherwise from its **type and label** — a Dimmer is `light.<label>`, a Contact a door/motion sensor, a Number:Temperature a temperature.
 - **Hard Rule for Demo Providers**: demo providers must **never** write fake events, photos, or smart-home states into durable SQLite tables. They compute and serve demo responses in memory only, so setting a live `.env` key switches that single integration to live data cleanly.
 
@@ -69,8 +68,8 @@ When adding or removing a module, update this exact checklist:
 
 The kitchen wall (`/panel`) is a fixed **1920×1080** stage (`WALL_W = 1920`, `WALL_H = 1080` in `client/src/wall/contract.ts`). Whether displayed on a 27-inch wall monitor, a TV, or an iPad/tablet scaled to fit, its internal coordinate system is locked:
 
-- **Zero Scrollbars Ever**: at `1920×1080`, `document.documentElement.scrollWidth` must equal `1920` and `scrollHeight` must equal `1080`. Content inside cards must budget its row counts (like `TODAY_BUDGET` in `client/src/wall/home/places.ts`) rather than overflowing the stage.
-- **Fixed Card & Place Boxes (`client/src/wall/home/places.ts`)**: `WALL_CARDS` (`header`, `today`, `music`, `tasks`, `photo`, `verse`, `dock`) and `WALL_PLACES` (`weather`, `timer`, `note`, `dinner`, `countdown`, `koin`, `people`) define exact pixel bounding boxes so features never collide.
+- **Zero Scrollbars Ever**: at `1920×1080`, `document.documentElement.scrollWidth` must equal `1920` and `scrollHeight` must equal `1080`. Content inside cards must budget its row counts (like `TODAY_BUDGET` in `client/src/wall/home/today.ts`) rather than overflowing the stage.
+- **Fixed Card & Place Boxes (`client/src/wall/home/places.ts`)**: `WALL_CARDS` (`header`, `today`, `tasks`, `photo`, `verse`, `dock`) and `WALL_PLACES` (`weather`, `timer`, `note`, `dinner`, `countdown`, `koin`, `people`) define exact pixel bounding boxes so features never collide.
 - **Arm's-Length Touch Ergonomics**:
   - Interactive touch targets on the wall must be at least **`64×64px`**.
   - Readable body text on wall cards must be at least **`20px`**.

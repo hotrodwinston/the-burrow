@@ -20,9 +20,9 @@ curl -H "Authorization: Bearer $BURROW_TOKEN" "$BURROW_URL/api/m/grocery/state"
 
 **Never put a token in a URL.** Examples below assume `BURROW_URL` is set.
 
-Every starter module (`scriptorium`, `owlery`, `grocery`, `calendar`, `music`,
+Every starter module (`scriptorium`, `owlery`, `grocery`, `calendar`,
 `pensieve`, `tasks`, `map`) is mounted at `/api/m/<id>`; the house's own routes
-live directly under `/api`. This document lists the routes for the eight starter
+live directly under `/api`. This document lists the routes for the seven starter
 modules, including the human-only and LAN panel doors.
 
 ---
@@ -63,7 +63,6 @@ curl -X POST "$BURROW_URL/api/admin/tokens" \
     "owlery:read","owlery:write",
     "grocery:read","grocery:write",
     "calendar:read","calendar:write",
-    "music:read","music:write",
     "pensieve:read","pensieve:write",
     "tasks:read","tasks:write",
     "map:read","map:write"]}'
@@ -75,7 +74,7 @@ names, scopes, bindings and use timestamps without secrets;
 
 A token that should pass one module's grown-up gate also carries that module's
 keeper-by-proxy scope — `scriptorium:keeper`, `owlery:keeper`, `grocery:keeper`,
-`calendar:keeper`, `music:keeper`, `pensieve:keeper`, `tasks:keeper`,
+`calendar:keeper`, `pensieve:keeper`, `tasks:keeper`,
 `map:keeper`. Each opens exactly the module it names. A token's requested scopes
 are fixed at mint: add a new module by re-minting the house token, not by
 assuming the old token inherits its scopes.
@@ -290,24 +289,6 @@ the wall's writes. They are the wall's own routes, not an agent's.
 
 ---
 
-## Music — `/api/m/music`
-
-Scopes `music:read` / `music:write`. Connects to Music Assistant / Home Assistant
-media players when configured, or uses the in-memory demo provider in zero-key
-mode.
-
-| Route | Body / query |
-|-------|--------------|
-| `GET /state` | rooms, active playback, saved hearts (`music_hearts`), and per-person default home speaker (`music_home_speakers`) |
-| `GET /library` | `?offset=`; playlists from the catalogue |
-| `GET /search` | `?q=&offset=`; search tracks and playlists |
-| `POST /heart` | toggle a favorite playlist or track in `music_hearts` |
-| `PUT /home-speaker` | set the caller's default speaker in `music_home_speakers` |
-| `POST /play` | start playback on a room or group |
-| `POST /control` | play, pause, next, previous, volume, shuffle, repeat |
-
----
-
 ## Memories — `/api/m/pensieve`
 
 Scopes `pensieve:read` / `pensieve:write`. Serves On-This-Day family photo
@@ -354,18 +335,14 @@ two-floor in-memory sample house in zero-key demo mode.
 | Route | Body |
 |-------|------|
 | `GET /state` | two-floor house geometry, entities (`map_entities`), spells (`map_spells`), and weather |
-| `GET /controls` | device capabilities, current state, spells, environment, music topology and control holders |
-| `POST /controls/claim` | `{ device_ids, client_id, kind: switch\|remote\|music\|book, anchor_id?, control_token? }`; acquire a control lease |
+| `GET /controls` | device capabilities, current state, spells, environment and control holders |
+| `POST /controls/claim` | `{ device_ids, client_id, kind: switch\|remote\|book, anchor_id?, control_token? }`; acquire a control lease |
 | `POST /controls/renew` | `{ client_id, control_token }`; renew the caller's lease |
 | `POST /controls/release` | `{ client_id, control_token }`; release the caller's lease |
 | `POST /power` | `{ entity_id, state: on\|off, client_id?, control_token? }`; light or switch |
 | `POST /light` | `{ entity_id, state?, brightness?, rgb_color?, color_temp_kelvin?, client_id?, control_token? }` |
 | `POST /media/settings` | `{ entity_id, client_id?, control_token?, power?: on\|off, volume_level?: 0..1, is_volume_muted?: boolean }` |
 | `GET /artwork/:entityId` | artwork bytes for a visible media device |
-| `GET /music/library` | `?offset=`; paged playlists with selection tokens |
-| `GET /music/search` | `?q=&offset=`; tracks and playlists with selection tokens; query 1–120 characters |
-| `POST /music/play` | `{ entity_id, topology, selection, target: room\|all, include_tv?, client_id?, control_token? }` |
-| `POST /music/control` | `{ entity_id, topology, action: play\|pause, include_tv?, client_id?, control_token? }` |
 | `POST /toggle` | `{ entity_id }` — lights and switches only |
 | `POST /media` | `{ entity_id, action: play\|pause }` — the media PLAYER, not a file upload |
 | `POST /remote` | `{ entity_id, command: up\|down\|left\|right\|select\|menu\|home\|play_pause }` |
@@ -397,7 +374,7 @@ and LAN only; requests carrying untrusted reverse-proxy headers (`cf-connecting-
 |-------|-----------------|
 | `POST /api/session` | sign in with `{ username, secret }`; creates a person's cookie |
 | `DELETE /api/session` | end that cookie session |
-| `GET /api/panel` | ambient house panel payload (`tz`, `branding`, and all 8 module blocks) |
+| `GET /api/panel` | ambient house panel payload (`tz`, `branding`, and all 7 module blocks) |
 | `ANY /api/panel/m/grocery/…` | grocery panel API prefix; LAN only |
 | `GET /api/panel/m/calendar/month?month=YYYY-MM` | the kitchen wall's whole month; LAN only, writes nothing |
 | `GET /api/panel/m/calendar/week?from=YYYY-MM-DD` | the kitchen wall's Week page: seven days from `from`; LAN only, writes nothing |
@@ -406,7 +383,6 @@ and LAN only; requests carrying untrusted reverse-proxy headers (`cf-connecting-
 | `ANY /api/panel/m/tasks/…` | Tasks board and PIN-session API prefix; LAN only |
 | `ANY /api/panel/m/map/…` | Map and Timer panel API prefix; LAN only |
 | `ANY /api/panel/m/owlery/…` | Wall Note Board read/write API prefix; writes gated by `BURROW_WALL_NETS` |
-| `ANY /api/panel/m/music/…` | Wall Music player state and controls; LAN only |
 
 ---
 

@@ -699,6 +699,55 @@
   outline-offset: 2px;
 }
 
+.cal-keeper-ical {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.cal-keeper-ical-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.cal-keeper-ical-source {
+  color: var(--ink-2);
+  font-size: 11px;
+  letter-spacing: .04em;
+  text-transform: none;
+}
+
+.cal-keeper-ical-input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.cal-keeper-ical-input:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+.cal-keeper-ical-note {
+  margin: var(--sp-2) 0 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 /* ---------------- the narrow lane ----------------
    Seven columns must each clear 44px on a 320px phone: 7 × 44 = 308, so the
    page rail shrinks to 4px and the grid's own 1px border is all that is left

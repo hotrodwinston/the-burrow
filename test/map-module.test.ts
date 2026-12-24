@@ -197,10 +197,6 @@ describe("Marauder's Map registry contract", () => {
       { method: 'POST', path: '/light', scope: 'map:write', admin: undefined },
       { method: 'POST', path: '/media/settings', scope: 'map:write', admin: undefined },
       { method: 'GET', path: '/artwork/:entityId', scope: 'map:read', admin: undefined },
-      { method: 'GET', path: '/music/library', scope: 'map:read', admin: undefined },
-      { method: 'GET', path: '/music/search', scope: 'map:read', admin: undefined },
-      { method: 'POST', path: '/music/play', scope: 'map:write', admin: undefined },
-      { method: 'POST', path: '/music/control', scope: 'map:write', admin: undefined },
       {
         method: 'GET',
         path: '/state',

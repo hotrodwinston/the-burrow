@@ -3,8 +3,8 @@
  *
  * The Burrow keeps the clock and the truth; Home Assistant runs the house.
  * Every moment is ONE call to the script named by `BURROW_ZONE_MODE_SCRIPT`
- * (`script.turn_on` with `{ cue, message, music }`), the dinner call's shape:
- * HA owns the speakers, Pat's voice, the light effect and the music.
+ * (`script.turn_on` with `{ cue, message }`), the dinner call's shape:
+ * HA owns the speakers, Pat's voice and the light effect.
  *
  * The clock is in the database: a session row holds its end, and every moment
  * that has ever been claimed holds a row keyed so it can fire only once. One
@@ -37,7 +37,7 @@ export type HouseResult = 'ok' | 'failed' | 'off';
  */
 export type HousePart = HouseResult | 'pending';
 export type ZoneLines = Record<ZoneCue, string>;
-export type ZoneSettings = { minutes: number; music: string | null; lines: ZoneLines };
+export type ZoneSettings = { minutes: number; lines: ZoneLines };
 export type ZoneAction = 'start' | 'stop' | 'restart' | 'extend';
 export type ZoneRefusal = 'already_running' | 'not_running' | 'no_zones' | 'not_allowed' | 'not_locked';
 /**
@@ -83,7 +83,7 @@ export type ZoneModeView = {
     started_by_name: string;
     via: ZoneVia;
     girls: { user_id: string; name: string; glyph: string; finished_at: string | null; open: { task_id: string; name: string }[]; done_count: number; total: number }[];
-    house: { lights: HousePart; voice: HousePart; music: HousePart };
+    house: { lights: HousePart; voice: HousePart };
   };
   /**
    * `ends_at` is where the clock stood when it ended, so a swept screen can say
@@ -201,9 +201,9 @@ export function startZoneClock(db: DB, options: ZoneClockOptions = {}): void {
   rt.armed = true;
   // A claim left pending was cut off by the stop; it did not reach the house,
   // and the running session's house parts say so instead of an older answer.
-  // (The lock cues drive no light, voice or music, so they never mark those parts.)
+  // (The lock cues drive no light or voice, so they never mark those parts.)
   db.query(`UPDATE tasks_zone_sessions SET house_lights=CASE house_lights WHEN 'off' THEN 'off' ELSE 'failed' END,
-    house_voice=CASE house_voice WHEN 'off' THEN 'off' ELSE 'failed' END, house_music=CASE house_music WHEN 'off' THEN 'off' ELSE 'failed' END
+    house_voice=CASE house_voice WHEN 'off' THEN 'off' ELSE 'failed' END
     WHERE ended_at IS NULL AND id IN (SELECT session_id FROM tasks_zone_moments WHERE result='pending' AND cue NOT IN ('lock','unlock'))`).run();
   // The house is put back in step with the NEWEST session only (review rounds 2 and 3,
   // C15): if it ended and its ending never reached the house, that ending is sent
@@ -221,7 +221,7 @@ export function startZoneClock(db: DB, options: ZoneClockOptions = {}): void {
     const ending = db.query<{ key: string; cue: ZoneCue }, [string]>(
       `SELECT key, cue FROM tasks_zone_moments WHERE result='pending' AND session_id=? AND cue IN (${
         newest.ended_at ? "'sweep','buzzer','stop'" : "'start','restart'"}) ORDER BY due_at DESC, key DESC LIMIT 1`).get(newest.id);
-    if (ending) resend.push({ session_id: newest.id, key: ending.key, cue: ending.cue, message: '', music: newest.ended_at ? null : newest.music });
+    if (ending) resend.push({ session_id: newest.id, key: ending.key, cue: ending.cue, message: '' });
   }
   // The lock follows the newest session that ever TOOK a lock, not simply the newest
   // session: a later session started with the lock switched off took no lock, so it
@@ -252,7 +252,7 @@ function lockOwed(db: DB, s: ZoneSessionRow): Cue | null {
   const last = db.query<{ key: string; result: string }, [string, string]>(
     'SELECT key, result FROM tasks_zone_moments WHERE session_id=? AND cue=? ORDER BY due_at DESC, key DESC LIMIT 1').get(s.id, cue);
   if (last?.result === 'ok') return null;
-  return { session_id: s.id, key: last?.key ?? (cue === 'lock' ? `${s.round}:lock` : 'unlock'), cue, message: '', music: null };
+  return { session_id: s.id, key: last?.key ?? (cue === 'lock' ? `${s.round}:lock` : 'unlock'), cue, message: '' };
 }
 
 export function stopZoneClock(db: DB): void {
@@ -279,16 +279,16 @@ export async function zoneSettled(db: DB): Promise<void> {
 // ── rows ─────────────────────────────────────────────────────────────────────
 
 export type ZoneSessionRow = {
-  id: string; day: string; part: ZonePart; minutes: number; music: string | null; round: number;
+  id: string; day: string; part: ZonePart; minutes: number; round: number;
   started_at: string; ends_at: string; started_by: string | null; started_label: string; via: ZoneVia;
   ended_at: string | null; outcome: ZoneOutcome | null; ended_by: string | null; ended_label: string | null;
-  ended_via: string | null; house_lights: HouseResult; house_voice: HouseResult; house_music: HouseResult;
+  ended_via: string | null; house_lights: HouseResult; house_voice: HouseResult;
   /** The house lock (F6): null when this session never took it. */
   lock_state: 'locked' | 'lifted' | null; locked_at: string | null; lock_lifted_at: string | null;
   lock_reason: ZoneLockReason | null; lock_lifted_by: string | null; lock_lifted_label: string | null;
 };
 type GirlRow = { session_id: string; user_id: string; finished_at: string | null };
-type Cue = { session_id: string; key: string; cue: HouseCue; message: string; music: string | null };
+type Cue = { session_id: string; key: string; cue: HouseCue; message: string };
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const ms = (value: string) => Date.parse(value);
@@ -312,9 +312,9 @@ function claim(db: DB, id: string, key: string, cue: HouseCue, dueAt: number, re
 // ── settings ─────────────────────────────────────────────────────────────────
 
 export function zoneSettings(db: DB): ZoneSettings {
-  const row = db.query<{ minutes: number; music: string | null; lines: string }, []>('SELECT minutes,music,lines FROM tasks_zone_settings WHERE id=1').get();
-  if (!row) return { minutes: DEFAULT_ZONE_MINUTES, music: null, lines: { ...DEFAULT_ZONE_LINES } };
-  return { minutes: row.minutes, music: row.music, lines: { ...DEFAULT_ZONE_LINES, ...JSON.parse(row.lines) } };
+  const row = db.query<{ minutes: number; lines: string }, []>('SELECT minutes,lines FROM tasks_zone_settings WHERE id=1').get();
+  if (!row) return { minutes: DEFAULT_ZONE_MINUTES, lines: { ...DEFAULT_ZONE_LINES } };
+  return { minutes: row.minutes, lines: { ...DEFAULT_ZONE_LINES, ...JSON.parse(row.lines) } };
 }
 
 const PLACEHOLDER = /\{([^}]*)\}/g;
@@ -323,20 +323,15 @@ function validLine(value: unknown): value is string {
   return [...value.matchAll(PLACEHOLDER)].every(m => ['name', 'minutes', 'open'].includes(m[1]!));
 }
 
-/** Parents edit minutes, music and the ten lines; an empty music runs voice and lights only (C25). */
+/** Parents edit the minutes and the ten lines (C25). */
 export function saveZoneSettings(db: DB, body: Record<string, unknown>, at: number): ZoneSettings {
-  if (!Object.keys(body).length || Object.keys(body).some(k => !['minutes', 'music', 'lines'].includes(k)))
-    throw badRequest('change minutes, music or lines');
+  if (!Object.keys(body).length || Object.keys(body).some(k => !['minutes', 'lines'].includes(k)))
+    throw badRequest('change minutes or lines');
   const next = zoneSettings(db);
   if (body.minutes !== undefined) {
     if (!Number.isInteger(body.minutes) || Number(body.minutes) < 5 || Number(body.minutes) > 120)
       throw badRequest('minutes must be a whole number from 5 to 120');
     next.minutes = Number(body.minutes);
-  }
-  if (body.music !== undefined) {
-    if (body.music !== null && (typeof body.music !== 'string' || body.music.length > 500))
-      throw badRequest('music is a playlist name or link, or empty');
-    next.music = typeof body.music === 'string' && body.music.trim() ? body.music.trim() : null;
   }
   if (body.lines !== undefined) {
     const lines = body.lines;
@@ -348,9 +343,9 @@ export function saveZoneSettings(db: DB, body: Record<string, unknown>, at: numb
       next.lines[key as ZoneCue] = value.trim();
     }
   }
-  db.query(`INSERT INTO tasks_zone_settings(id,minutes,music,lines,updated_at) VALUES (1,?,?,?,?)
-    ON CONFLICT(id) DO UPDATE SET minutes=excluded.minutes,music=excluded.music,lines=excluded.lines,updated_at=excluded.updated_at`)
-    .run(next.minutes, next.music, JSON.stringify(next.lines), iso(at));
+  db.query(`INSERT INTO tasks_zone_settings(id,minutes,music,lines,updated_at) VALUES (1,?,NULL,?,?)
+    ON CONFLICT(id) DO UPDATE SET minutes=excluded.minutes,music=NULL,lines=excluded.lines,updated_at=excluded.updated_at`)
+    .run(next.minutes, JSON.stringify(next.lines), iso(at));
   return next;
 }
 
@@ -426,7 +421,7 @@ export function zoneSchedule(s: Pick<ZoneSessionRow, 'round' | 'minutes' | 'star
 function momentCue(db: DB, s: ZoneSessionRow, m: Moment, settings: ZoneSettings): Cue {
   const minutes = Math.max(1, Math.round((ms(s.ends_at) - m.at) / 60_000));
   const line = settings.lines[m.cue];
-  return { session_id: s.id, key: m.key, cue: m.cue, message: render(line, { minutes, open: openText(db, s, m.at) }), music: s.music };
+  return { session_id: s.id, key: m.key, cue: m.cue, message: render(line, { minutes, open: openText(db, s, m.at) }) };
 }
 
 type Who = { person: string | null; label: string; via: string };
@@ -442,7 +437,7 @@ function endSession(db: DB, s: ZoneSessionRow, at: number, outcome: ZoneOutcome,
   db.query('UPDATE tasks_zone_sessions SET ended_at=?,outcome=?,ended_by=?,ended_label=?,ended_via=? WHERE id=? AND ended_at IS NULL')
     .run(iso(at), outcome, who?.person ?? null, who?.label ?? null, who?.via ?? (outcome === 'buzzer' ? 'clock' : 'mark'), s.id);
   const cue: ZoneCue = outcome === 'swept' ? 'sweep' : outcome === 'buzzer' ? 'buzzer' : 'stop';
-  const cues: Cue[] = claim(db, s.id, 'end', cue, at) ? [{ session_id: s.id, key: 'end', cue, message, music: s.music }] : [];
+  const cues: Cue[] = claim(db, s.id, 'end', cue, at) ? [{ session_id: s.id, key: 'end', cue, message }] : [];
   if (outcome !== 'buzzer') cues.push(...liftLock(db, s.id, at, outcome === 'swept' ? 'swept' : 'stopped', lifter));
   return cues;
 }
@@ -460,13 +455,13 @@ function liftLock(db: DB, id: string, at: number, reason: ZoneLockReason, by: Li
   const lifted = db.query(`UPDATE tasks_zone_sessions SET lock_state='lifted',lock_lifted_at=?,lock_reason=?,lock_lifted_by=?,lock_lifted_label=?
     WHERE id=? AND lock_state='locked'`).run(iso(at), reason, by?.person ?? null, by?.label ?? null, id).changes > 0;
   if (!lifted || reason === 'superseded') return [];
-  return claim(db, id, 'unlock', 'unlock', at) ? [{ session_id: id, key: 'unlock', cue: 'unlock', message: '', music: null }] : [];
+  return claim(db, id, 'unlock', 'unlock', at) ? [{ session_id: id, key: 'unlock', cue: 'unlock', message: '' }] : [];
 }
 
 /** The lock cue of one round, sent right after that round's start or restart. */
 function lockCue(db: DB, id: string, round: number, at: number): Cue[] {
   const key = `${round}:lock`;
-  return claim(db, id, key, 'lock', at) ? [{ session_id: id, key, cue: 'lock', message: '', music: null }] : [];
+  return claim(db, id, key, 'lock', at) ? [{ session_id: id, key, cue: 'lock', message: '' }] : [];
 }
 
 /** The C9 rule over every girl of the session: each of her zones for its part is done and not sent back. */
@@ -512,7 +507,7 @@ function settle(db: DB, s: ZoneSessionRow, at: number, settings: ZoneSettings, l
   if (!allDone) {
     for (const user of fresh) {
       claim(db, s.id, `finish:${user}`, 'finished', at);
-      cues.push({ session_id: s.id, key: `finish:${user}`, cue: 'finished', message: finishedLine(user), music: s.music });
+      cues.push({ session_id: s.id, key: `finish:${user}`, cue: 'finished', message: finishedLine(user) });
     }
     return { cues, swept: false };
   }
@@ -602,7 +597,7 @@ async function callHouse(rt: Runtime, cue: Cue, flight: InFlight): Promise<House
       const house = await rt.house(signal);
       if (signal.aborted || !house) return 'failed';
       flight.sent = true;
-      const result = await house.runScript(script, { cue: cue.cue, message: cue.message, ...(cue.music ? { music: cue.music } : {}) }, signal);
+      const result = await house.runScript(script, { cue: cue.cue, message: cue.message }, signal);
       return result.ok ? 'ok' : 'failed';
     })().catch((): HouseResult => 'failed');
     // A house that ignores its signal still cannot hold the queue past the abort.
@@ -641,10 +636,9 @@ function skip(db: DB, cue: Cue): void {
 function land(db: DB, cue: Cue, result: HouseResult): void {
   try {
     db.query("UPDATE tasks_zone_moments SET result=? WHERE session_id=? AND key=? AND result='pending'").run(result, cue.session_id, cue.key);
-    // The lock cues drive no light, voice or music: their answer lives on their moment only.
+    // The lock cues drive no light or voice: their answer lives on their moment only.
     if (isLockCue(cue)) return;
-    const music: HouseResult = result === 'off' || !cue.music ? 'off' : result;
-    db.query('UPDATE tasks_zone_sessions SET house_lights=?,house_voice=?,house_music=? WHERE id=?').run(result, result, music, cue.session_id);
+    db.query('UPDATE tasks_zone_sessions SET house_lights=?,house_voice=? WHERE id=?').run(result, result, cue.session_id);
   } catch { /* the database closed under a late reply */ }
 }
 
@@ -753,11 +747,11 @@ export function zoneControl(db: DB, action: ZoneAction, caller: ZoneCaller): Zon
         for (const old of held) liftLock(db, old.id, at, 'superseded', caller);
       }
       db.query(`INSERT INTO tasks_zone_sessions(id,day,part,minutes,music,round,started_at,ends_at,started_by,started_label,via,house_lights,house_voice,house_music,lock_state,locked_at)
-        VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?)`).run(id, day, part, settings.minutes, settings.music, iso(at), iso(at + settings.minutes * 60_000),
-        caller.person, caller.label, caller.via, part0, part0, script && settings.music ? 'failed' : 'off', lockIt ? 'locked' : null, lockIt ? iso(at) : null);
+        VALUES (?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?)`).run(id, day, part, settings.minutes, null, iso(at), iso(at + settings.minutes * 60_000),
+        caller.person, caller.label, caller.via, part0, part0, 'off', lockIt ? 'locked' : null, lockIt ? iso(at) : null);
       for (const g of girls) db.query('INSERT INTO tasks_zone_girls(session_id,user_id,finished_at) VALUES (?,?,NULL)').run(id, g.id);
       claim(db, id, '0:start', 'start', at);
-      cues.push({ session_id: id, key: '0:start', cue: 'start', message: render(settings.lines.start, { minutes: settings.minutes }), music: settings.music });
+      cues.push({ session_id: id, key: '0:start', cue: 'start', message: render(settings.lines.start, { minutes: settings.minutes }) });
       if (lockIt) cues.push(...lockCue(db, id, 0, at));
       return { ok: true, session_id: id };
     }
@@ -771,7 +765,7 @@ export function zoneControl(db: DB, action: ZoneAction, caller: ZoneCaller): Zon
       const round = s.round + 1;
       db.query('UPDATE tasks_zone_sessions SET round=?,started_at=?,ends_at=? WHERE id=?').run(round, iso(at), iso(at + s.minutes * 60_000), s.id);
       claim(db, s.id, `${round}:restart`, 'restart', at);
-      cues.push({ session_id: s.id, key: `${round}:restart`, cue: 'restart', message: render(settings.lines.restart, { minutes: s.minutes }), music: s.music });
+      cues.push({ session_id: s.id, key: `${round}:restart`, cue: 'restart', message: render(settings.lines.restart, { minutes: s.minutes }) });
       // A held lock is sent again after the restart's own cue; one a parent lifted stays lifted.
       if (s.lock_state === 'locked') cues.push(...lockCue(db, s.id, round, at));
       return { ok: true, session_id: s.id };
@@ -779,7 +773,7 @@ export function zoneControl(db: DB, action: ZoneAction, caller: ZoneCaller): Zon
     const end = ms(s.ends_at) + ZONE_EXTEND_MS, key = `${s.round}:extend@${iso(end)}`;
     db.query('UPDATE tasks_zone_sessions SET ends_at=? WHERE id=?').run(iso(end), s.id);
     claim(db, s.id, key, 'extend', at);
-    cues.push({ session_id: s.id, key, cue: 'extend', message: render(settings.lines.extend, { minutes: Math.max(1, Math.round((end - at) / 60_000)) }), music: s.music });
+    cues.push({ session_id: s.id, key, cue: 'extend', message: render(settings.lines.extend, { minutes: Math.max(1, Math.round((end - at) / 60_000)) }) });
     return { ok: true, session_id: s.id };
   }).immediate();
   fire(db, cues);
@@ -859,13 +853,13 @@ export function zoneAfterMark(db: DB, actor: Actor): void {
 /**
  * The house parts a screen is shown: while any cue of the session is still out
  * to the house or waiting its turn, every part it drives reads `pending`; once
- * the last answer lands, that answer (C20). Music is driven only when the
- * session has music.
+ * the last answer lands, that answer (C20).
  */
-function houseView(db: DB, s: ZoneSessionRow): { lights: HousePart; voice: HousePart; music: HousePart } {
-  const stored = { lights: s.house_lights, voice: s.house_voice, music: s.house_music };
-  if (!zoneScript() || !db.query("SELECT 1 FROM tasks_zone_moments WHERE session_id=? AND result='pending' AND cue NOT IN ('lock','unlock')").get(s.id)) return stored;
-  return { lights: 'pending', voice: 'pending', music: s.music ? 'pending' : stored.music };
+function houseView(db: DB, s: ZoneSessionRow): { lights: HousePart; voice: HousePart } {
+  if (!zoneScript() || !db.query("SELECT 1 FROM tasks_zone_moments WHERE session_id=? AND result='pending' AND cue NOT IN ('lock','unlock')").get(s.id)) {
+    return { lights: s.house_lights, voice: s.house_voice };
+  }
+  return { lights: 'pending', voice: 'pending' };
 }
 
 export function zoneView(db: DB, canControl: boolean): ZoneModeView {
@@ -919,21 +913,23 @@ function lockView(db: DB, at: number): ZoneLockView {
 // ── export and restore (through the Tasks module, C3) ────────────────────────
 
 export const ZONE_EXPORT_PATH = 'tasks/zone-mode.json';
-const SESSION_KEYS = ['id', 'day', 'part', 'minutes', 'music', 'round', 'started_at', 'ends_at', 'started_by', 'started_label', 'via',
+const SESSION_KEYS = ['id', 'day', 'part', 'minutes', 'round', 'started_at', 'ends_at', 'started_by', 'started_label', 'via',
+  'ended_at', 'outcome', 'ended_by', 'ended_label', 'ended_via', 'house', 'girls', 'moments'];
+const OLD_SESSION_KEYS = ['id', 'day', 'part', 'minutes', 'music', 'round', 'started_at', 'ends_at', 'started_by', 'started_label', 'via',
   'ended_at', 'outcome', 'ended_by', 'ended_label', 'ended_via', 'house', 'girls', 'moments'];
 
 /** Written only once Zone Mode holds something, so a house that never used it exports as before. */
 export function exportZone(db: DB, name: (id: string) => string): { path: string; content: string } | null {
-  const settings = db.query<{ minutes: number; music: string | null; lines: string; updated_at: string }, []>('SELECT minutes,music,lines,updated_at FROM tasks_zone_settings WHERE id=1').get();
+  const settings = db.query<{ minutes: number; lines: string; updated_at: string }, []>('SELECT minutes,lines,updated_at FROM tasks_zone_settings WHERE id=1').get();
   const sessions = db.query<ZoneSessionRow, []>('SELECT * FROM tasks_zone_sessions ORDER BY started_at,id').all();
   if (!settings && !sessions.length) return null;
   const data = {
-    settings: settings ? { minutes: settings.minutes, music: settings.music, lines: JSON.parse(settings.lines), updated_at: settings.updated_at } : null,
+    settings: settings ? { minutes: settings.minutes, lines: JSON.parse(settings.lines), updated_at: settings.updated_at } : null,
     sessions: sessions.map(s => ({
-      id: s.id, day: s.day, part: s.part, minutes: s.minutes, music: s.music, round: s.round,
+      id: s.id, day: s.day, part: s.part, minutes: s.minutes, round: s.round,
       started_at: s.started_at, ends_at: s.ends_at, started_by: s.started_by ? name(s.started_by) : null, started_label: s.started_label, via: s.via,
       ended_at: s.ended_at, outcome: s.outcome, ended_by: s.ended_by ? name(s.ended_by) : null, ended_label: s.ended_label, ended_via: s.ended_via,
-      house: { lights: s.house_lights, voice: s.house_voice, music: s.house_music },
+      house: { lights: s.house_lights, voice: s.house_voice },
       girls: db.query<GirlRow, [string]>('SELECT * FROM tasks_zone_girls WHERE session_id=? ORDER BY user_id').all(s.id)
         .map(g => ({ user: name(g.user_id), finished_at: g.finished_at })).sort((a, b) => a.user.localeCompare(b.user)),
       moments: db.query<{ key: string; cue: string; due_at: string; result: string }, [string]>('SELECT key,cue,due_at,result FROM tasks_zone_moments WHERE session_id=? ORDER BY key').all(s.id),
@@ -967,22 +963,26 @@ export function restoreZone(db: DB, content: string, person: (value: unknown) =>
   const root = data as { settings: unknown; sessions: unknown[] };
   if (root.settings !== null) {
     const st = root.settings;
-    if (!obj(st) || !keys(st, ['minutes', 'music', 'lines', 'updated_at']) || !Number.isInteger(st.minutes) || Number(st.minutes) < 5 || Number(st.minutes) > 120
-      || !(st.music === null || str(st.music, 500)) || !isoish(st.updated_at) || !obj(st.lines)
+    if (!obj(st) || !(keys(st, ['minutes', 'lines', 'updated_at']) || keys(st, ['minutes', 'music', 'lines', 'updated_at']))
+      || ('music' in st && !(st.music === null || str(st.music, 500))) || !Number.isInteger(st.minutes) || Number(st.minutes) < 5 || Number(st.minutes) > 120
+      || !isoish(st.updated_at) || !obj(st.lines)
       || Object.entries(st.lines).some(([k, v]) => !(ZONE_CUES as readonly string[]).includes(k) || !validLine(v))) fail();
-    const s = st as { minutes: number; music: string | null; lines: Record<string, string>; updated_at: string };
-    db.query('INSERT INTO tasks_zone_settings(id,minutes,music,lines,updated_at) VALUES (1,?,?,?,?)').run(s.minutes, s.music, JSON.stringify(s.lines), s.updated_at);
+    const s = st as { minutes: number; lines: Record<string, string>; updated_at: string };
+    db.query('INSERT INTO tasks_zone_settings(id,minutes,music,lines,updated_at) VALUES (1,?,NULL,?,?)').run(s.minutes, JSON.stringify(s.lines), s.updated_at);
   }
   const parts = ['ok', 'failed', 'off'] as const;
   for (const raw of root.sessions) {
-    if (!obj(raw) || !(keys(raw, SESSION_KEYS) || keys(raw, [...SESSION_KEYS, 'lock'])) || !str(raw.id, 100) || typeof raw.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.day)
+    if (!obj(raw) || !(keys(raw, SESSION_KEYS) || keys(raw, [...SESSION_KEYS, 'lock']) || keys(raw, OLD_SESSION_KEYS) || keys(raw, [...OLD_SESSION_KEYS, 'lock']))
+      || ('music' in raw && !(raw.music === null || str(raw.music, 500)))
+      || !str(raw.id, 100) || typeof raw.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.day)
       || !one(raw.part, ['morning', 'evening', 'anytime'] as const) || !Number.isInteger(raw.minutes) || Number(raw.minutes) < 5 || Number(raw.minutes) > 120
-      || !(raw.music === null || str(raw.music, 500)) || !Number.isInteger(raw.round) || Number(raw.round) < 0
+      || !Number.isInteger(raw.round) || Number(raw.round) < 0
       || !isoish(raw.started_at) || !isoish(raw.ends_at) || !str(raw.started_label, 200) || !one(raw.via, ['home', 'wall', 'voice', 'agent'] as const)
       || !(raw.ended_at === null || isoish(raw.ended_at)) || !(raw.outcome === null || one(raw.outcome, ['swept', 'buzzer', 'stopped'] as const))
       || (raw.ended_at === null) !== (raw.outcome === null)
       || !(raw.ended_label === null || str(raw.ended_label, 200)) || !(raw.ended_via === null || one(raw.ended_via, ['home', 'wall', 'voice', 'agent', 'mark', 'clock'] as const))
-      || !obj(raw.house) || !keys(raw.house, ['lights', 'voice', 'music']) || !one(raw.house.lights, parts) || !one(raw.house.voice, parts) || !one(raw.house.music, parts)
+      || !obj(raw.house) || !(keys(raw.house, ['lights', 'voice']) || keys(raw.house, ['lights', 'voice', 'music'])) || !one(raw.house.lights, parts) || !one(raw.house.voice, parts)
+      || ('music' in raw.house && !one(raw.house.music, parts))
       || !Array.isArray(raw.girls) || !Array.isArray(raw.moments)) fail();
     const s = raw as Record<string, unknown> & { house: Record<string, string>; girls: unknown[]; moments: unknown[] };
     // The house lock (F6), present only on a session that took it.
@@ -999,9 +999,9 @@ export function restoreZone(db: DB, content: string, person: (value: unknown) =>
     }
     db.query(`INSERT INTO tasks_zone_sessions(id,day,part,minutes,music,round,started_at,ends_at,started_by,started_label,via,ended_at,outcome,ended_by,ended_label,ended_via,house_lights,house_voice,house_music,
       lock_state,locked_at,lock_lifted_at,lock_reason,lock_lifted_by,lock_lifted_label)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(String(s.id), String(s.day), String(s.part), Number(s.minutes), s.music as string | null, Number(s.round),
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(String(s.id), String(s.day), String(s.part), Number(s.minutes), null, Number(s.round),
       String(s.started_at), String(s.ends_at), who(s.started_by), String(s.started_label), String(s.via), s.ended_at as string | null, s.outcome as string | null,
-      who(s.ended_by), s.ended_label as string | null, s.ended_via as string | null, s.house.lights!, s.house.voice!, s.house.music!,
+      who(s.ended_by), s.ended_label as string | null, s.ended_via as string | null, s.house.lights!, s.house.voice!, 'off',
       lock?.state ?? null, lock?.locked_at ?? null, lock?.lifted_at ?? null, lock?.reason ?? null, lock?.lifted_by ?? null, lock?.lifted_label ?? null);
     for (const g of s.girls) {
       if (!obj(g) || !keys(g, ['user', 'finished_at']) || !(g.finished_at === null || isoish(g.finished_at))) fail();

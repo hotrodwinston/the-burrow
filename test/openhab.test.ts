@@ -205,8 +205,6 @@ describe('the client against a fake openHAB', () => {
     await client.start();
     await expect(client.weatherForecasts('weather.forecast_home')).rejects.toThrow(/forecast/);
     await expect(client.snapshot('camera.front')).rejects.toThrow(/camera/);
-    expect(await client.musicPlayers()).toEqual(new Map());
-    expect(await client.observeMusicRooms(new AbortController().signal)).toBe(false);
     client.stop();
   });
 });

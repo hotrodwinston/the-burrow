@@ -154,12 +154,16 @@ function withDeadline<T>(work: Promise<T>, ms: number, onExpire: () => void): Pr
 /**
  * One call to Google, headers AND body, inside ONE budget.
  *
- * Reading the body outside the timeout is how a feed wedges: `response.json()`
- * on a half-open connection never settles, so `runSync` never settles, its
- * `inFlight` entry is never cleared, and every later tick and Keeper action for
- * that feed joins the same dead promise until the service is restarted.
+ * Reading the body outside the timeout is how a feed wedges: a body read on a
+ * half-open connection never settles, so `runSync` never settles, its
+ * `inFlight` entry is never cleared, and every later tick and Keeper action
+ * for that feed joins the same dead promise until the service is restarted.
  */
-async function request(url: string, init: RequestInit): Promise<GoogleReply> {
+async function timedRead<T>(
+  url: string,
+  init: RequestInit,
+  read: (response: Response) => Promise<T>,
+): Promise<{ ok: boolean; status: number; value: T }> {
   const controller = new AbortController();
   const budget = requestTimeout;
   const started = Date.now();
@@ -169,12 +173,12 @@ async function request(url: string, init: RequestInit): Promise<GoogleReply> {
       budget,
       () => controller.abort(),
     );
-    const body = await withDeadline(
-      readJson(response),
+    const value = await withDeadline(
+      read(response),
       Math.max(1, budget - (Date.now() - started)),
       () => controller.abort(),
     );
-    return { ok: response.ok, status: response.status, body };
+    return { ok: response.ok, status: response.status, value };
   } catch (error) {
     throw new GoogleError(
       'retry',
@@ -194,6 +198,11 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
   } catch {
     return {};
   }
+}
+
+async function request(url: string, init: RequestInit): Promise<GoogleReply> {
+  const { ok, status, value } = await timedRead(url, init, readJson);
+  return { ok, status, body: value };
 }
 
 function retryable(status: number): boolean {
@@ -247,6 +256,37 @@ export function assertReadOnlyScope(scope: unknown): string {
     );
   }
   return scope;
+}
+
+/** A runaway or hostile iCal body is refused rather than held in memory. */
+export const ICAL_MAX_CHARS = 5_000_000;
+
+/**
+ * Download a Google Calendar iCal link — a GET, and the only reader for the
+ * pasted-link path. The link itself is a secret: no error here ever prints it.
+ */
+export async function fetchIcal(url: string): Promise<string> {
+  const { ok, status, value: text } = await timedRead(url, { method: 'GET' }, (response) => response.text());
+  if (!ok) {
+    if (retryable(status)) {
+      throw new GoogleError('retry', `Google is busy (${status})`, status);
+    }
+    if (status === 400 || status === 401 || status === 403 || status === 404 || status === 410) {
+      throw new GoogleError(
+        'auth',
+        `Google refused this iCal link (${status}) — paste a fresh Secret address from Google Calendar`,
+        status,
+      );
+    }
+    throw new GoogleError('other', `the iCal link answered ${status}`, status);
+  }
+  if (text.length > ICAL_MAX_CHARS) {
+    throw new GoogleError('other', 'the iCal feed is too large');
+  }
+  if (!text.includes('BEGIN:VCALENDAR')) {
+    throw new GoogleError('other', 'the link did not return an iCal calendar');
+  }
+  return text;
 }
 
 export type AccessGrant = { token: string; scope: string };

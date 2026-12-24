@@ -51,7 +51,7 @@ function agentActor(scopes: string[], boundTo: string | null): Actor {
 describe('the keeper-by-proxy vocabulary', () => {
   test('(a) every registered module carries a hand-written keeper scope', () => {
     // Audit the audit: a non-empty corpus before a single verdict.
-    expect(MODULES.length).toBe(8);
+    expect(MODULES.length).toBe(7);
     const missing = MODULES.filter(
       (module) => !KEEPER_SCOPES.includes(`${module.id}:keeper`),
     );

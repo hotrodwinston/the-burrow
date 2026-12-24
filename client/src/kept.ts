@@ -72,9 +72,8 @@ const NEVER_KEPT: readonly AddressRule[] = [
   { prefix: '/api/m/prayer/session/pray-for/' },                               // a read sent as POST that deals cards
   { prefix: '/api/m/prayer/folders/', suffix: '/deck' },                       // a prayer folder's own deck (#151): it deals on read
   { path: '/api/m/prayer/gc' }, { prefix: '/api/m/prayer/gc/' },               // the parents' GC list
-  { path: '/api/m/map/state' }, { path: '/api/m/map/controls' }, { prefix: '/api/m/map/music/' },  // live devices, catalogue
+  { path: '/api/m/map/state' }, { path: '/api/m/map/controls' },  // live devices
   { prefix: '/api/m/map/snapshot/' }, { prefix: '/api/m/map/stream/' },        // camera frames
-  { path: '/api/m/music/rooms' },                                              // the speakers' play state
   { path: '/api/m/school/draft' },                                             // a School draft (its rev)
   { prefix: '/api/m/videos/uploads/' }, { path: '/api/media' }, { prefix: '/api/media/' },   // upload offsets, media
   { prefix: '/api/m/tasks/tasks/', suffix: '/audio' }, { prefix: '/api/m/school/narrations/', suffix: '/audio' },
@@ -122,8 +121,8 @@ export function keepable(address: string): boolean {
 }
 
 /** Fields deleted from a stored answer before it is kept, by routed path. Only '/api/home' has any. */
-export const WITHHELD: { readonly '/api/home': readonly ['widgets.telly', 'widgets.calendar', 'widgets.music'] } =
-  Object.freeze({ '/api/home': Object.freeze(['widgets.telly', 'widgets.calendar', 'widgets.music'] as const) });
+export const WITHHELD: { readonly '/api/home': readonly ['widgets.telly', 'widgets.calendar'] } =
+  Object.freeze({ '/api/home': Object.freeze(['widgets.telly', 'widgets.calendar'] as const) });
 
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
@@ -590,7 +589,7 @@ function parsed(entry: Entry): { readonly ok: true; readonly value: unknown } | 
 
 /** The kept copy of the ONE GET that `read` would send, parsed fresh for this caller, or undefined.
  *  `read` is exactly `() => api.<member>(args)` or `() => christmasApi.<member>(args)` for a DIRECT GET member (its
- *  body returns `call`/`musicCall`/`guidedCall`/`tasksRequest` unchanged; §7.4 rule S4), so the stored answer IS the
+ *  body returns `call`/`guidedCall`/`tasksRequest` unchanged; §7.4 rule S4), so the stored answer IS the
  *  value `read` resolves to. Any selection or second read happens outside kept() (§7.7). Runs `read` in capture
  *  mode: `call` records its address and sends nothing. Undefined when: the store is closed; the address is not
  *  keepable; no copy; the copy was dropped by a write; the copy is from another house day.
@@ -880,8 +879,6 @@ const AGGREGATES: readonly string[] = [
 /** §4.1 rule 3, by module word. A row is added only with a write-effect matrix row or an inventory pair as proof. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   margins: ['/api/m/devotions/'],
-  map: ['/api/m/music/'],
-  music: ['/api/m/map/'],
   scriptorium: ['/api/admin/illuminator'],
 };
 
@@ -1093,9 +1090,6 @@ export type QuietRead = { readonly address: string; readonly onPaths?: readonly 
 export const QUIET_PENDING: readonly QuietRead[] = Object.freeze([
   { address: '/api/m/tasks/zone-mode' },                   // ZoneHome on Today: a footprint box (§7.6)
   { address: '/api/panel' },                               // Family's Quill row: a footprint box (§3.3)
-  { address: '/api/m/music/rooms', onPaths: ['/'] },       // Today's music card: it mounts only from a FRESH /api/home
-                                                           // answer and draws from it before its first poll (Music.tsx:244-246);
-                                                           // on /music the same poll is the door's content and stays counted
 ]);
 
 /** The visit's counted GETs so far (origin 'page', not the shell's or the stickers' reads), split by the gate. */
