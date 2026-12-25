@@ -85,6 +85,8 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_IMMICH_KEY', label: 'Immich API key', kind: 'text', help: 'Immich → Account settings → API keys.' },
       { key: 'BURROW_PENSIEVE_CACHE_MB', label: 'Photo cache size (MB)', kind: 'text', help: 'How much of the photo library is kept on disk. Default 2048.' },
       { key: 'BURROW_PENSIEVE_POLL_MS', label: 'Photo refresh interval (ms)', kind: 'text', help: 'Milliseconds between library refreshes. Default 900000 (15 minutes), floored at 300000.', restart: true },
+      { key: 'BURROW_PENSIEVE_FALLBACK', label: 'Fallback when no On This Day photos', kind: 'text', help: 'Opt-in. off (default) keeps the empty card. recent shows the newest uploads. album shows the album named below. On This Day photos always win when they exist.' },
+      { key: 'BURROW_PENSIEVE_FALLBACK_ALBUM', label: 'Fallback album id or link', kind: 'text', help: 'Used when the fallback is album. Paste the Immich album id or its link (…/albums/<id>). A shared album works when the API key can read it.' },
       { key: 'BURROW_FFMPEG', label: 'ffmpeg path', kind: 'text', help: 'Path to ffmpeg for Live Photo motion, e.g. /usr/bin/ffmpeg. The Docker image has ffmpeg and sets this automatically; set it when running outside Docker.' },
     ],
   },

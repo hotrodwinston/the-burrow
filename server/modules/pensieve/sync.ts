@@ -14,8 +14,8 @@
 
 import type { DB } from '../../db.ts';
 import { dayOf, shiftDay, startOfDay, tz } from '../calendar/time.ts';
-import { ImmichError, immichConfig, listPeople, searchMetadataAll, timelineBuckets, type ImmichConfig, type TimelineBucket } from './immich.ts';
-import { assetPeople, rankImages, rankYear, storedItems, type PensieveStatus, type StoredItem, type StoredPerson } from './items.ts';
+import { ImmichError, immichConfig, listPeople, searchMetadata, searchMetadataAll, timelineBuckets, type ImmichConfig, type TimelineBucket } from './immich.ts';
+import { assetPeople, rankImages, rankYear, storedItems, uuid, type PensieveStatus, type StoredItem, type StoredPerson } from './items.ts';
 import { sweepOrphans } from './cache.ts';
 import { isPensieveDemo } from '../../demo/index.ts';
 
@@ -40,12 +40,48 @@ export function pollMs(): number {
 export type StoredYear = { year: number; count: number; videos: number; items: StoredItem[]; live?: StoredItem[] };
 /** One year of the whole library, from Immich's month buckets (C42). */
 export type LibraryYear = { year: number; count: number };
+/** The opt-in fallback shown when a day has no earlier-year photos: recent uploads or a chosen album. */
+export type FallbackKind = 'recent' | 'album';
 /**
  * A good sync: today's memories, and every year the library holds, newest
  * first. `library` rides with the day because the same bucket read finds
- * both; a set stored before it existed reads as an empty library.
+ * both; a set stored before it existed reads as an empty library. `fallback`
+ * is set only when the years hold the fallback photos instead of memories.
  */
-export type TodayPayload = { total: number; years: StoredYear[]; library?: LibraryYear[] };
+export type TodayPayload = { total: number; years: StoredYear[]; library?: LibraryYear[]; fallback?: FallbackKind };
+
+/** Which fallback the house chose, and the album when it chose one. */
+export type FallbackChoice = { kind: 'recent' } | { kind: 'album'; albumId: string };
+
+/** Most assets asked for the fallback: enough for several years of slides without pulling the library. */
+export const FALLBACK_SIZE = 100;
+
+const FALLBACK_ALBUM_UUID = /\/albums\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i;
+
+/** An Immich album id, from the id itself or an album link (`.../albums/<id>`); null for anything else. */
+export function albumIdFrom(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  const exact = uuid(text);
+  if (exact) return exact;
+  const match = FALLBACK_ALBUM_UUID.exec(text);
+  return match ? match[1]!.toLowerCase() : null;
+}
+
+/**
+ * The opt-in fallback from the environment, or null when it is off (the
+ * default). Read on each sync, so a value saved on the settings page reaches
+ * the next poll without a restart.
+ */
+export function fallbackChoice(env: Readonly<Record<string, string | undefined>> = process.env): FallbackChoice | null {
+  const mode = (env.BURROW_PENSIEVE_FALLBACK ?? '').trim().toLowerCase();
+  if (mode === 'recent') return { kind: 'recent' };
+  if (mode === 'album') {
+    const albumId = albumIdFrom(env.BURROW_PENSIEVE_FALLBACK_ALBUM);
+    return albumId ? { kind: 'album', albumId } : null;
+  }
+  return null;
+}
 
 type SyncRow = {
   kind: 'today' | 'people';
@@ -181,12 +217,48 @@ export function libraryYears(buckets: readonly TimelineBucket[], thisYear: numbe
 }
 
 /**
+ * Fallback assets as years, newest year first. Each year keeps only what it
+ * shows, so the count is the kept count and no "+N more" asks for another day.
+ */
+function fallbackYears(items: readonly StoredItem[]): StoredYear[] {
+  const byYear = new Map<number, StoredItem[]>();
+  for (const item of items) {
+    const list = byYear.get(item.year);
+    if (list) list.push(item);
+    else byYear.set(item.year, [item]);
+  }
+  return [...byYear]
+    .sort(([a], [b]) => b - a)
+    .map(([year, all]) => {
+      const kept = rankYear(all);
+      const live = rankImages(all.filter((item) => item.kind === 'image' && Boolean(item.livePhotoVideoId))).slice(0, 24);
+      return {
+        year,
+        count: kept.length,
+        videos: kept.filter((item) => item.kind === 'video').length,
+        items: kept,
+        ...(live.length ? { live } : {}),
+      };
+    });
+}
+
+/** The fallback photos: the newest uploads in the library, or the chosen album's, newest first. */
+async function pullFallback(cfg: ImmichConfig, choice: FallbackChoice, signal?: AbortSignal): Promise<StoredYear[]> {
+  const items = storedItems(await searchMetadata(cfg, {
+    ...(choice.kind === 'album' ? { albumIds: [choice.albumId] } : {}),
+    size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc',
+  }, signal));
+  return fallbackYears(items);
+}
+
+/**
  * Every earlier year's assets on `day` (a local date), as D1 decided, and the
  * library's whole year list from the same bucket read (C42).
  *
  * The current year is not a memory, so it is left out of the day. A month
  * bucket in Immich is keyed by the asset's local date, which is the date this
- * asks for.
+ * asks for. When a day has no such photos and the house opted in to a
+ * fallback, the newest uploads or the chosen album's photos stand in instead.
  */
 export async function pullToday(cfg: ImmichConfig, day: string, zone = tz(), signal?: AbortSignal): Promise<TodayPayload> {
   const thisYear = Number(day.slice(0, 4));
@@ -205,7 +277,13 @@ export async function pullToday(cfg: ImmichConfig, day: string, zone = tz(), sig
     return { year, count: items.length, videos, items: rankYear(items), ...(live.length ? { live } : {}) };
   });
   const kept = found.filter((year): year is StoredYear => year !== null);
-  return { total: kept.reduce((sum, year) => sum + year.count, 0), years: kept, library: libraryYears(buckets, thisYear) };
+  const library = libraryYears(buckets, thisYear);
+  if (kept.length > 0) return { total: kept.reduce((sum, year) => sum + year.count, 0), years: kept, library };
+  const choice = fallbackChoice();
+  if (!choice) return { total: 0, years: [], library };
+  const fallback = await pullFallback(cfg, choice, signal);
+  const total = fallback.reduce((sum, year) => sum + year.count, 0);
+  return { total, years: fallback, library, ...(fallback.length ? { fallback: choice.kind } : {}) };
 }
 
 /** Named, unhidden people, in Immich's own order. */

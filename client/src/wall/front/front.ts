@@ -206,7 +206,9 @@ const MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, month: 
  */
 export function leadCaption(slide: PensieveSlide, now: Date): { who: string | null; when: string } {
   const who = slide.people.length ? inWords(slide.people) : null;
-  const when = [`${MONTH_DAY.format(now)}, ${slide.year}`, agoWords(slide.year, now), slide.place].filter(Boolean).join(' · ');
+  const when = slide.fallback
+    ? [String(slide.year), slide.place].filter(Boolean).join(' · ')
+    : [`${MONTH_DAY.format(now)}, ${slide.year}`, agoWords(slide.year, now), slide.place].filter(Boolean).join(' · ');
   return { who, when };
 }
 

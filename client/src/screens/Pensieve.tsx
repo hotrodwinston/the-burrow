@@ -16,6 +16,7 @@ import { saysGone } from '../read-failure.ts';
 import {
   agoWords,
   durationLabel,
+  fallbackTitle,
   formatAsOf,
   itemWords,
   librarySubtitle,
@@ -540,9 +541,9 @@ function SheetLine({ children, status }: { children: ReactNode; status?: Pensiev
 }
 
 /** What an opened chapter says while its whole day loads, or when it could not (C33 words). */
-function dayLine(open: DayOpen): string | null {
+function dayLine(open: DayOpen, fallback = false): string | null {
   if (open.items === null) return 'Looking for the rest…';
-  if (open.failed) return 'The rest of this day could not be opened just now.';
+  if (open.failed) return fallback ? 'The rest of these photos could not be opened just now.' : 'The rest of this day could not be opened just now.';
   if (open.status === 'not_connected') return statusLine('not_connected', false);
   if (open.status === 'offline') return 'The house photo server is not answering right now, so these are the photos the page already had.';
   return null;
@@ -580,12 +581,15 @@ export function PensieveChapters({
   const stale = staleLine(today.status, today.asOf, now);
   const total = years.reduce((sum, entry) => sum + entry.count, 0);
   const videos = years.reduce((sum, entry) => sum + entry.videos, 0);
+  const heading = fallbackTitle(today.fallback) ?? 'On this day';
   const count = years.length > 0
-    ? `${yearsOfThisDay(years.length, monthDayOf(years[0]!.items[0]?.takenAt))} · ${photosAndVideos(total, videos)}`
+    ? today.fallback
+      ? photosAndVideos(total, videos)
+      : `${yearsOfThisDay(years.length, monthDayOf(years[0]!.items[0]?.takenAt))} · ${photosAndVideos(total, videos)}`
     : undefined;
   return (
-    <section aria-label="On this day">
-      <SectionHead title="On this day" count={count} />
+    <section aria-label={heading}>
+      <SectionHead title={heading} count={count} />
       {line ? <SheetLine status={today.status}>{line}</SheetLine> : null}
       {stale && !line ? <p className="pv-stale" role="status">These are the photos {stale}: the house photo server has not answered since.</p> : null}
       {years.length > 0 ? (
@@ -599,7 +603,7 @@ export function PensieveChapters({
             const shown = open ? rest : rest.slice(0, 3);
             // A day that could not be opened keeps its "+N more" so it can be tried again.
             const hidden = open && !dayRetryable(open) ? 0 : Math.max(0, entry.count - 1 - shown.length);
-            const line = open ? dayLine(open) : null;
+            const line = open ? dayLine(open, Boolean(today.fallback)) : null;
             const who = namesLine(lead.people);
             return (
               <section className="pv-sheet pv-chap" id={`pv-year-${entry.year}`} key={entry.year} aria-label={String(entry.year)}>
@@ -612,7 +616,7 @@ export function PensieveChapters({
                   <img src={lead.preview} alt="" loading="lazy" decoding="async" />
                   <VideoBadge item={lead} />
                   <span className="pv-cap">
-                    <b>{who || `This day in ${entry.year}`}</b>
+                    <b>{who || (today.fallback ? `Photos from ${entry.year}` : `This day in ${entry.year}`)}</b>
                     {lead.place ? <span>{lead.place}</span> : null}
                   </span>
                   <span className="pv-vh">Open the photo</span>

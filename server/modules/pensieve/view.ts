@@ -13,13 +13,13 @@ import { dayOf, tz } from '../calendar/time.ts';
 import { immichConfig, searchMetadata, searchMetadataPage, searchSmart, type ImmichConfig } from './immich.ts';
 import { agoWords, rankImages, renderItem, storedItems, uuid, type PensieveItem, type PensieveStatus, type StoredItem } from './items.ts';
 import { familyPerson, mappedNames, mappedUsers, mappingRows } from './mapping.ts';
-import { pullDay, statusOf, storedPeople, storedToday, yearWindow, type LibraryYear } from './sync.ts';
+import { pullDay, statusOf, storedPeople, storedToday, yearWindow, type FallbackKind, type LibraryYear } from './sync.ts';
 import { demoPensieveStoredView, isPensieveDemo } from '../../demo/index.ts';
 
 export type PensieveYear = { year: number; ago: string; count: number; videos: number; items: PensieveItem[] };
-export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[] };
+export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[]; fallback?: FallbackKind };
 export type PensievePerson = { id: string; name: string; immichName: string; userId: string | null; face: string };
-export type PensieveSlide = { year: number; ago: string; people: string[]; place: string | null; src: string };
+export type PensieveSlide = { year: number; ago: string; people: string[]; place: string | null; src: string; fallback?: FallbackKind };
 /** Every year the library holds, newest first; `first` and `last` are its oldest and newest (C42). */
 export type PensieveLibrary = { status: PensieveStatus; asOf: string | null; first: number | null; last: number | null; years: LibraryYear[] };
 /** One page of one year, newest first (C42). */
@@ -42,16 +42,18 @@ type StoredView = {
   years: { year: number; ago: string; count: number; videos: number; items: StoredItem[]; live?: StoredItem[] }[];
   total: number;
   library: LibraryYear[];
+  fallback: FallbackKind | null;
 };
 
 /** The stored set, or null when there is none to show (unconfigured counts as none unless demo mode is active). */
 function storedView(db: DB): StoredView | null {
   if (!immichConfig()) {
-    return isPensieveDemo(db) ? demoPensieveStoredView() : null;
+    return isPensieveDemo(db) ? { ...demoPensieveStoredView(), fallback: null } : null;
   }
   const stored = storedToday(db);
   if (!stored) return null;
   const thisYear = Number(stored.day.slice(0, 4));
+  const fallback = stored.payload.fallback === 'recent' || stored.payload.fallback === 'album' ? stored.payload.fallback : null;
   return {
     day: stored.day,
     asOf: stored.asOf,
@@ -64,6 +66,7 @@ function storedView(db: DB): StoredView | null {
       ago: agoWords(thisYear - year.year),
     })),
     library: Array.isArray(stored.payload.library) ? stored.payload.library : [],
+    fallback,
   };
 }
 
@@ -76,6 +79,7 @@ export function todayView(db: DB, at: number, viewerId: string | null): Pensieve
     asOf: stored.asOf,
     date: stored.day,
     total: stored.total,
+    ...(stored.fallback ? { fallback: stored.fallback } : {}),
     years: stored.years.map((year) => ({
       year: year.year, ago: year.ago, count: year.count, videos: year.videos, items: year.items.map((item) => renderItem(item, names)),
     })),
@@ -101,7 +105,10 @@ export function widgetView(db: DB, at: number, viewerId: string | null) {
   const named = candidates.filter((entry) => entry.item.people.length > 0);
   const kept = new Set([...named, ...candidates.filter((entry) => entry.item.people.length === 0)].slice(0, WIDGET_YEARS));
   const years = candidates.filter((entry) => kept.has(entry));
-  return { status: today.status, asOf: today.asOf, total: today.total, dayYears: today.years.map((year) => year.year), years };
+  return {
+    status: today.status, asOf: today.asOf, total: today.total, dayYears: today.years.map((year) => year.year), years,
+    ...(today.fallback ? { fallback: today.fallback } : {}),
+  };
 }
 
 /** The library's year list (C42), from the last good sync: no Immich call on a read. */
@@ -181,6 +188,11 @@ export async function dayView(db: DB, rawYear: unknown, at: number, viewerId: st
   const { year, known } = libraryYear(stored, rawYear);
   const date = stored?.day ?? dayOf(at, tz());
   const thisYear = Number(date.slice(0, 4));
+  if (stored?.fallback) {
+    const held = stored.years.find((one) => one.year === year);
+    if (!held) throw notFound('no such year');
+    return { status: statusOf(stored.asOf, at), date, year, ago: agoWords(thisYear - year), items: rendered(db, held.items, viewerId) };
+  }
   if (known && year >= thisYear) throw notFound('no such year');
   const empty = (status: PensieveStatus): PensieveDay => ({ status, date, year, ago: agoWords(thisYear - year), items: [] });
   const cfg = immichConfig();
@@ -216,7 +228,7 @@ function slidesFromStored(stored: StoredView, names: ReadonlyMap<string, string>
     for (const { year, images } of perYear) {
       const image = images[round];
       if (!image || slides.length >= MAX_SLIDES) continue;
-      slides.push({ year: year.year, ago: year.ago, people: wallPeople(image, names), place: image.place, src: `${WALL_MOUNT}/asset/${image.id}/preview` });
+      slides.push({ year: year.year, ago: year.ago, people: wallPeople(image, names), place: image.place, src: `${WALL_MOUNT}/asset/${image.id}/preview`, ...(stored.fallback ? { fallback: stored.fallback } : {}) });
       ids.add(image.id);
     }
   }
@@ -244,7 +256,7 @@ function liveSlidesFromStored(stored: StoredView, names: ReadonlyMap<string, str
       if (!image) continue;
       progressed = true;
       if (ids.has(image.id) || slides.length >= MAX_SLIDES) continue;
-      slides.push({ year: year.year, ago: year.ago, people: wallPeople(image, names), place: image.place, src: `${WALL_MOUNT}/asset/${image.id}/preview` });
+      slides.push({ year: year.year, ago: year.ago, people: wallPeople(image, names), place: image.place, src: `${WALL_MOUNT}/asset/${image.id}/preview`, ...(stored.fallback ? { fallback: stored.fallback } : {}) });
       ids.add(image.id);
     }
     if (!progressed) break;
@@ -346,7 +358,7 @@ export function wallFirstName(label: string): string {
 export type PensieveWallPhoto = { id: string; people: string[]; place: string | null; src: string; thumb: string };
 /** One year of this day on the wall. `photos` counts every photo of the year's day, which may be more than `items` holds. */
 export type PensieveWallYear = { year: number; ago: string; photos: number; items: PensieveWallPhoto[] };
-export type PensieveWallDay = { status: PensieveStatus; asOf: string | null; date: string; years: PensieveWallYear[] };
+export type PensieveWallDay = { status: PensieveStatus; asOf: string | null; date: string; years: PensieveWallYear[]; fallback?: FallbackKind };
 
 function wallPhoto(item: StoredItem, names: ReadonlyMap<string, string>): PensieveWallPhoto {
   return {
@@ -385,7 +397,7 @@ export function memoriesView(db: DB, at: number): PensieveWallDay {
       items: images.map((item) => wallPhoto(item, names)),
     });
   }
-  return { status: statusOf(stored.asOf, at), asOf: stored.asOf, date: stored.day, years };
+  return { status: statusOf(stored.asOf, at), asOf: stored.asOf, date: stored.day, years, ...(stored.fallback ? { fallback: stored.fallback } : {}) };
 }
 
 /** Every photo of one year's day, for the wall: more than the twelve the stored set keeps (wall memories ISA, ISC-31). */
@@ -448,6 +460,17 @@ export async function wallDayView(db: DB, rawYear: unknown, at: number): Promise
   const cfg = immichConfig();
   const year = yearParam(rawYear);
   const held = year === null ? undefined : stored?.years.find((one) => one.year === year && one.items.some((item) => item.kind === 'image'));
+  if (stored && stored.fallback && year !== null && held) {
+    const names = mappedNames(db, null);
+    const seen = new Set<string>();
+    const images: StoredItem[] = [];
+    for (const item of [...held.items, ...(held.live ?? [])]) {
+      if (item.kind !== 'image' || seen.has(item.id)) continue;
+      seen.add(item.id);
+      images.push(item);
+    }
+    return { status: statusOf(stored.asOf, at), date: stored.day, year, ago: held.ago, items: images.map((item) => wallPhoto(item, names)) };
+  }
   if (stored && !cfg && isPensieveDemo(db) && year !== null && held) {
     const names = mappedNames(db, null);
     return {

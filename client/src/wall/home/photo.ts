@@ -1,12 +1,12 @@
-import type { PensievePanelBlock } from '../../api.ts';
-import { statusLine } from '../../pensieve.ts';
+import type { PensieveFallback, PensievePanelBlock } from '../../api.ts';
+import { fallbackTitle, statusLine } from '../../pensieve.ts';
 import { PENSIEVE_TURN_MS, wallSlides } from '../../screens/PensieveWall.tsx';
 
 /** The photo card turns on the Pensieve's own interval (ISC-23). */
 export const PHOTO_TURN_MS = PENSIEVE_TURN_MS;
 
 export type PhotoView =
-  | { kind: 'photo'; src: string; caption: string; ago: string }
+  | { kind: 'photo'; src: string; caption: string; ago: string; fallback?: PensieveFallback }
   | { kind: 'empty'; line: string };
 
 /**
@@ -20,7 +20,8 @@ export function photoCard(block: PensievePanelBlock | null | undefined, index: n
   if (slides.length === 0) return { kind: 'empty', line: statusLine(block.status, false) ?? 'No photos from this day yet.' };
   const at = ((index % slides.length) + slides.length) % slides.length;
   const slide = slides[at]!;
-  return { kind: 'photo', src: slide.src, caption: `On this day, ${slide.year}`, ago: slide.ago };
+  const caption = fallbackTitle(slide.fallback) ?? `On this day, ${slide.year}`;
+  return { kind: 'photo', src: slide.src, caption, ago: slide.ago, ...(slide.fallback ? { fallback: slide.fallback } : {}) };
 }
 
 /** A photo that would not open is tried again this long after it failed. */

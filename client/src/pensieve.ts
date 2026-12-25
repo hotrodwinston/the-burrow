@@ -1,4 +1,4 @@
-import type { PensieveItem, PensieveLibrary, PensieveStatus, PensieveWidget } from './api.ts';
+import type { PensieveFallback, PensieveItem, PensieveLibrary, PensieveStatus, PensieveWidget } from './api.ts';
 
 /**
  * PENSIEVE — the words the three surfaces share (run ISA burrow-pensieve, F5).
@@ -68,6 +68,20 @@ export function statusLine(status: PensieveStatus, hasPhotos: boolean): string |
   if (status === 'not_connected') return 'Memories cannot reach the house photo server yet.';
   if (status === 'offline' && !hasPhotos) return 'The house photo server is not answering right now.';
   if (!hasPhotos) return 'No photos from this day yet.';
+  return null;
+}
+
+/** The stand-in's title when a day has no earlier-year photos: "Recent photos" or "From the album". */
+export function fallbackTitle(fallback: PensieveFallback | null | undefined): string | null {
+  if (fallback === 'recent') return 'Recent photos';
+  if (fallback === 'album') return 'From the album';
+  return null;
+}
+
+/** The stand-in's words for an eyebrow or heading: "recent photos" or "from the album". */
+export function fallbackWords(fallback: PensieveFallback | null | undefined): string | null {
+  if (fallback === 'recent') return 'recent photos';
+  if (fallback === 'album') return 'from the album';
   return null;
 }
 
@@ -185,11 +199,16 @@ export function pensieveHomeRow(widget: PensieveWidget, now: Date = new Date()):
   const span = dayYears.length > 1 ? `, ${dayYears[0]} to ${dayYears.at(-1)}` : `, ${dayYears[0]}`;
   const stale = staleLine(widget.status, widget.asOf, now);
   const who = namesLine(lead.item.people);
+  const fallback = fallbackTitle(widget.fallback);
   return {
     kind: 'photos',
-    title: `On this day · ${lead.year}, ${lead.ago}${who ? ` · ${who}` : ''}`,
+    title: fallback
+      ? `${fallback} · ${lead.year}${who ? ` · ${who}` : ''}`
+      : `On this day · ${lead.year}, ${lead.ago}${who ? ` · ${who}` : ''}`,
     strip: strip.map((entry) => ({ year: entry.year, ago: entry.ago, thumb: entry.item.thumb })),
     more: Math.max(0, widget.total - strip.length),
-    meta: `${yearsOfThisDay(dayYears.length, monthDayOf(lead.item.takenAt))}${span}${stale ? ` · ${stale}` : ''}`,
+    meta: fallback
+      ? `${widget.fallback === 'album' ? 'photos from the chosen album' : 'the newest uploads from Immich'}${stale ? ` · ${stale}` : ''}`
+      : `${yearsOfThisDay(dayYears.length, monthDayOf(lead.item.takenAt))}${span}${stale ? ` · ${stale}` : ''}`,
   };
 }

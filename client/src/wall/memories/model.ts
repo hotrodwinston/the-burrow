@@ -9,7 +9,7 @@
  * A photo is known by its id, never by its place in a list, so a list that
  * grows or is replaced under the viewer keeps the photo that is showing.
  */
-import type { PensieveSlide, PensieveWallDay, PensieveWallYearDay } from '../../api.ts';
+import type { PensieveFallback, PensieveSlide, PensieveWallDay, PensieveWallYearDay } from '../../api.ts';
 import { pensieveSrc } from '../../pensieve.ts';
 
 export type MemoryPhoto = {
@@ -26,7 +26,7 @@ export type MemoryPhoto = {
 /** One year of the day. `photos` is every photo of that year's day, which may be more than `items` holds. */
 export type MemoryYear = { year: number; ago: string; photos: number; items: MemoryPhoto[] };
 /** What the viewer holds: the day's stored photos, or, until that read lands or when it is refused, the wall's own slides. */
-export type MemorySet = { source: 'day' | 'slides'; date: string | null; years: MemoryYear[] };
+export type MemorySet = { source: 'day' | 'slides'; date: string | null; years: MemoryYear[]; fallback?: PensieveFallback };
 
 const WALL_PHOTO = /^\/api\/panel\/m\/pensieve\/asset\/([0-9a-f-]{36})\/(?:preview|thumb)$/i;
 
@@ -62,7 +62,8 @@ export function slidePhoto(slide: PensieveSlide): MemoryPhoto | null {
 /** The set the viewer opens on at once, with no wait: the slides the wall already holds. */
 export function slidesSet(slides: readonly PensieveSlide[]): MemorySet {
   const photos = slides.map(slidePhoto).filter((photo): photo is MemoryPhoto => photo !== null);
-  return { source: 'slides', date: null, years: byYear(photos) };
+  const fallback = slides.find((slide) => slide.fallback)?.fallback;
+  return { source: 'slides', date: null, years: byYear(photos), ...(fallback ? { fallback } : {}) };
 }
 
 /** The day read as a set. A photo whose addresses are not the wall's own routes for its own id is dropped, never drawn. */
@@ -76,7 +77,7 @@ export function daySet(day: PensieveWallDay): MemorySet {
       photos.push({ id: item.id.toLowerCase(), year: year.year, ago: year.ago, people: item.people, place: item.place, src: item.src, thumb: item.thumb });
     }
   }
-  return { source: 'day', date: day.date, years: byYear(photos, counts) };
+  return { source: 'day', date: day.date, years: byYear(photos, counts), ...(day.fallback ? { fallback: day.fallback } : {}) };
 }
 
 /**

@@ -19,6 +19,7 @@
  */
 import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api, type PensieveSlide, type PensieveWallDay, type PensieveWallYearDay } from '../../api.ts';
+import { fallbackTitle } from '../../pensieve.ts';
 import { createAnswerOrder, type AnswerOrder } from '../../answer-order.ts';
 import { WallDoorIcon } from '../views/WallViewBar.tsx';
 import {
@@ -70,6 +71,12 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
   const photos = allPhotos(set);
   const current: MemoryPhoto | null = photos.find((photo) => photo.id === currentId) ?? photos[0] ?? null;
   const date = dayWords(set.date);
+  const fallback = set.fallback;
+  const fallbackHeading = fallbackTitle(fallback);
+  const heading = fallbackHeading?.toUpperCase() ?? 'ON THIS DAY';
+  const dialogLabel = fallbackHeading ?? "On this day: the day's photos";
+  const subline = fallback ? 'from Memories' : date ? `${date} · from Memories` : 'from Memories';
+  const yearsLabel = fallback ? 'Years with photos' : 'Years with photos from this day';
   const bar = (
     <header className="wall-mem-bar">
       <button type="button" className="wall-home-btn" data-mem-close="" aria-label="Close: back to where you were" onClick={onClose}>
@@ -78,8 +85,8 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
       </button>
       <div className="wall-view-name">
         <div>
-          <h1>ON THIS DAY</h1>
-          <p>{date ? `${date} · from Memories` : 'from Memories'}</p>
+          <h1>{heading}</h1>
+          <p>{subline}</p>
         </div>
       </div>
       {current ? (
@@ -93,14 +100,15 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
 
   if (!current) {
     return (
-      <section className="wall-memories" role="dialog" aria-modal="true" aria-label="On this day: the day's photos" data-wall-memories={set.source}>
+      <section className="wall-memories" role="dialog" aria-modal="true" aria-label={dialogLabel} data-wall-memories={set.source}>
         {bar}
-        <p className="wall-mem-empty" role="status">No photos from this day yet.</p>
+        <p className="wall-mem-empty" role="status">{fallback ? 'No photos to show yet.' : 'No photos from this day yet.'}</p>
       </section>
     );
   }
 
   const year = set.years.find((one) => one.year === current.year)!;
+  const moreFrom = fallback ? `from ${year.year}` : 'from this day';
   const yearOf = (wanted: number) => set.years.find((one) => one.year === wanted)!;
   const showYear = (wanted: number) => {
     const firstOf = yearOf(wanted).items[0];
@@ -131,10 +139,10 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
   const fetching = moreState?.get(year.year);
 
   return (
-    <section className="wall-memories" role="dialog" aria-modal="true" aria-label="On this day: the day's photos" data-wall-memories={set.source}>
+    <section className="wall-memories" role="dialog" aria-modal="true" aria-label={dialogLabel} data-wall-memories={set.source}>
       {bar}
 
-      <nav className="wall-mem-years" aria-label="Years with photos from this day">
+      <nav className="wall-mem-years" aria-label={yearsLabel}>
         <p className="wall-mem-years-label">Years</p>
         {rail.newer ? (
           <button type="button" className="wall-mem-year wall-mem-year-step" data-mem-years="newer" onClick={() => showYear(rail.newer!.year)}>
@@ -225,7 +233,7 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
         ) : null}
         <div className="wall-mem-rule" />
         <p className="wall-mem-set">
-          <b>This day in {current.year}</b>
+          <b>{fallback ? `Photos from ${current.year}` : `This day in ${current.year}`}</b>
           <span>{year.items.length < 100 ? 'photo ' : ''}{place} of {year.items.length}</span>
         </p>
         {more > 0 && onMore ? (
@@ -234,7 +242,7 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
           </button>
         ) : more > 0 ? (
           <p className="wall-mem-more" data-mem-more={more}>
-            {more === 1 ? '1 more photo from this day is' : `${more} more photos from this day are`} on the Memories page.
+            {more === 1 ? `1 more photo ${moreFrom} is` : `${more} more photos ${moreFrom} are`} on the Memories page.
           </p>
         ) : null}
         <div className="wall-mem-thumbs">

@@ -84,8 +84,9 @@ function Photo({ view, onOpen, onError }: {
     </>
   );
   if (!onOpen) return photo;
+  const openLabel = view.fallback ? 'Open the photos.' : 'Open the photos from this day.';
   return (
-    <button type="button" className="wall-photo-open" data-photo-open="" aria-label={`${view.caption}, ${view.ago}. Open the photos from this day.`} disabled={!loaded} onClick={() => onOpen(view.src)}>
+    <button type="button" className="wall-photo-open" data-photo-open="" aria-label={`${view.caption}, ${view.ago}. ${openLabel}`} disabled={!loaded} onClick={() => onOpen(view.src)}>
       {photo}
     </button>
   );

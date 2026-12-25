@@ -25,6 +25,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { CalendarCountdown } from '../../api.ts';
 import type { WallPanel } from '../contract.ts';
+import { fallbackTitle } from '../../pensieve.ts';
 import { houseDay } from '../home/header.ts';
 import { taskRings, tasksPartLine } from '../home/tasks.ts';
 import { EventPeople } from '../people/EventPeople.tsx';
@@ -229,9 +230,15 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const countdown = comingCountdowns(blocks?.calendar?.countdowns, day)[0] ?? null;
   const board = blocks?.tasks;
   const rings = board ? taskRings(board) : [];
+  const fallbackSlides = blocks?.pensieve?.slides.some((slide) => slide.fallback) ?? false;
+  const leadTitle = lead
+    ? lead.shown.slide.fallback
+      ? fallbackTitle(lead.shown.slide.fallback)
+      : leadHeadline(lead.shown.slide.year, now)
+    : 'No Live Photos Today';
   const headline = (
     <div className="wall-front-hl">
-      <span className="wall-front-headline">{lead ? leadHeadline(lead.shown.slide.year, now) : 'No Live Photos Today'}</span>
+      <span className="wall-front-headline">{leadTitle}</span>
       {lead ? <span className="wall-front-byline">from the family album</span> : null}
     </div>
   );
@@ -288,7 +295,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
               <LeadPhoto shown={lead.shown} coming={lead.coming} held={motionHeld} onOpen={onOpen} onClipFailed={onClipFailed} />
             ) : (
               <div className="wall-front-nophoto" data-front-nophoto="">
-                <p>No Live Photos from this day in earlier years</p>
+                <p>{fallbackSlides ? 'No Live Photos to show today' : 'No Live Photos from this day in earlier years'}</p>
               </div>
             )}
 

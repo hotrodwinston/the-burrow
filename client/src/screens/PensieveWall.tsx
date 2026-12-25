@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PensievePanelBlock, PensieveSlide } from '../api.ts';
-import { namesLine, pensieveSrc, staleLine, statusLine } from '../pensieve.ts';
+import { fallbackTitle, fallbackWords, namesLine, pensieveSrc, staleLine, statusLine } from '../pensieve.ts';
 import '../pensieve.css';
 
 /** One memory at a time; the next one after thirty seconds (wall mockup A). */
@@ -68,6 +68,10 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
   const at = ((index % slides.length) + slides.length) % slides.length;
   const current = slides[at]!;
   const who = namesLine(current.people);
+  const eyebrow = current.fallback ? `Memories · ${fallbackWords(current.fallback)}` : 'Memories · on this day';
+  const openLabel = current.fallback
+    ? `${fallbackTitle(current.fallback)}, ${current.year}, ${current.ago}. Open the photos.`
+    : `On this day, ${current.year}, ${current.ago}. Open the day's photos.`;
   const ready = loaded?.has(current.src) === true;
   const photos = slides.map((slide, position) => (
     <img
@@ -89,7 +93,7 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
             className="pv-one pv-open"
             data-pensieve-open=""
             disabled={!ready}
-            aria-label={`On this day, ${current.year}, ${current.ago}. Open the day's photos.`}
+            aria-label={openLabel}
             onClick={() => onOpen(current.src)}
           >
             {photos}
@@ -97,7 +101,7 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
           </button>
         ) : <div className="pv-one">{photos}</div>}
         <div className="pv-capside" aria-live="off">
-          <p className="pv-eyebrow">Memories · on this day</p>
+          <p className="pv-eyebrow">{eyebrow}</p>
           <div className="pv-yr">{current.year}</div>
           <div className="pv-k">{current.ago}</div>
           <div className="pv-t">{who || 'The Family'}</div>
@@ -105,7 +109,7 @@ export function PensieveWallPane({ block, index, now = new Date(), onOpen, loade
           {stale ? <div className="pv-wall-asof">{stale}</div> : null}
         </div>
       </div>
-      <ul className="pv-yearrow" aria-label="Years with photos from this day">
+      <ul className="pv-yearrow" aria-label={current.fallback ? 'Years with photos' : 'Years with photos from this day'}>
         {wallYears(slides).map((year) => (
           <li key={year} className={year === current.year ? 'on' : undefined} aria-current={year === current.year ? 'true' : undefined}>
             {year}

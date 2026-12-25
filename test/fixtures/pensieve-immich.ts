@@ -25,6 +25,7 @@ export type FakeAsset = {
   duration?: string;
   exifInfo?: Record<string, unknown>;
   people?: FakePerson[];
+  albumIds?: string[];
 };
 export type Seen = { method: string; path: string; search: string; key: string | null; range: string | null; body: unknown; url: string };
 
@@ -175,9 +176,10 @@ export function fakeImmich(options: Options) {
         return Response.json([...counts].map(([timeBucket, count]) => ({ timeBucket, count })));
       }
       if (req.method === 'POST' && path === '/api/search/metadata') {
-        const b = body as { takenAfter?: string; takenBefore?: string; personIds?: string[]; size?: number; page?: number; order?: string; withPeople?: boolean; withExif?: boolean };
+        const b = body as { takenAfter?: string; takenBefore?: string; personIds?: string[]; albumIds?: string[]; size?: number; page?: number; order?: string; withPeople?: boolean; withExif?: boolean };
         let items = options.assets.filter((a) => (!b.takenAfter || a.fileCreatedAt >= b.takenAfter) && (!b.takenBefore || a.fileCreatedAt <= b.takenBefore)
-          && (!b.personIds || b.personIds.every((id) => (a.people ?? []).some((p) => p.id === id))));
+          && (!b.personIds || b.personIds.every((id) => (a.people ?? []).some((p) => p.id === id)))
+          && (!b.albumIds || b.albumIds.some((id) => (a.albumIds ?? []).includes(id))));
         items = items.sort((x, y) => (b.order === 'desc' ? y.fileCreatedAt.localeCompare(x.fileCreatedAt) : x.fileCreatedAt.localeCompare(y.fileCreatedAt)));
         // Paged as Immich pages: `page` from 1, and `nextPage` as a string while there is more.
         const size = b.size ?? 250;

@@ -2149,7 +2149,9 @@ export type PensieveLibrary = {
 export type PensieveYearPage = { status: PensieveStatus; year: number; page: number; items: PensieveItem[]; nextPage: number | null };
 /** "+N more": every photo and video of one year on the day the chapters show. */
 export type PensieveDay = { status: PensieveStatus; date: string; year: number; ago: string; items: PensieveItem[] };
-export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[] };
+/** Opt-in stand-in when a day has no earlier-year photos: recent uploads or a chosen Immich album. */
+export type PensieveFallback = 'recent' | 'album';
+export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[]; fallback?: PensieveFallback };
 export type PensievePerson = { id: string; name: string; immichName: string; userId: string | null; face: string };
 export type PensieveSearch = { query: string; status: PensieveStatus; items: PensieveItem[] };
 export type PensievePeople = { status: PensieveStatus; people: PensievePerson[] };
@@ -2166,9 +2168,10 @@ export type PensieveWidget = {
   total: number;
   dayYears: number[];
   years: { year: number; ago: string; item: PensieveItem }[];
+  fallback?: PensieveFallback;
 };
 /** The kitchen wall: images only, each `src` a panel route for today's set. */
-export type PensieveSlide = { year: number; ago: string; people: string[]; place: string | null; src: string };
+export type PensieveSlide = { year: number; ago: string; people: string[]; place: string | null; src: string; fallback?: PensieveFallback };
 /**
  * One family member wherever the wall shows a person (run ISA wall-kit F1, ISC-10, ISC-12):
  * `names` are the first name and the nicknames a parent listed, `face` a wall route to their photo or null for the letter.
@@ -2192,7 +2195,7 @@ export type PensievePanelBlock = {
 export type PensieveWallPhoto = { id: string; people: string[]; place: string | null; src: string; thumb: string };
 /** One year of this day on the wall. `photos` counts every photo of the year's day, which may be more than `items` holds. */
 export type PensieveWallYear = { year: number; ago: string; photos: number; items: PensieveWallPhoto[] };
-export type PensieveWallDay = { status: PensieveStatus; asOf: string | null; date: string; years: PensieveWallYear[] };
+export type PensieveWallDay = { status: PensieveStatus; asOf: string | null; date: string; years: PensieveWallYear[]; fallback?: PensieveFallback };
 /** Every photo of one year's day, for the wall's "+N more". */
 export type PensieveWallYearDay = { status: PensieveStatus; date: string; year: number; ago: string; items: PensieveWallPhoto[] };
 
