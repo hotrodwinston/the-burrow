@@ -4,8 +4,8 @@
    approved mockups beats-1-home.html, beats-2-week.html).
 
    .wall-dinner fills the home board's dinner place (home/places.ts,
-   WALL_PLACES.dinner: 636 by 66, its top 12 px the place's rule and
-   padding), so its own box is 636 by 54 and nothing here may grow it.
+   WALL_PLACES.dinner: 640 by 66, its top 12 px the place's rule and
+   padding), so its own box is 640 by 54 and nothing here may grow it.
    .wall-day-dinner is one line in the box another lane gives it.
 
    Every box clips. The home board's dish steps down to 24 px and then

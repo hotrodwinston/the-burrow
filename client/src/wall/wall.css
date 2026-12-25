@@ -117,7 +117,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 }
 
 /* ---------- today ---------- */
-.wall-today { left: 332px; top: 580px; width: 980px; height: 260px; display: flex; flex-direction: column; }
+.wall-today { left: 44px; top: 560px; width: 704px; height: 332px; display: flex; flex-direction: column; }
 .wall-ev {
   flex: none; display: flex; align-items: baseline; gap: 24px; padding: 15px 0;
   border-bottom: 1.5px solid var(--surface-3);
@@ -165,7 +165,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 }
 
 /* ---------- tasks ---------- */
-.wall-tasks { left: 44px; top: 152px; width: 1268px; height: 400px; display: flex; flex-direction: column; }
+.wall-tasks { left: 44px; top: 152px; width: 1268px; height: 380px; display: flex; flex-direction: column; }
 .wall-girls { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 22px 4px; margin-top: 24px; }
 .wall-girl {
   appearance: none; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent;
@@ -212,9 +212,10 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-tasks-foot { line-height: 1.2; }
 
 /* ---------- photo ---------- */
-/* 84 px shorter than the approved board: the pinned quick actions have their
-   own 64 px strip between the photo and This week (pinned.css, PINNED_ACTIONS). */
-.wall-photo { left: 1340px; top: 152px; width: 536px; height: 296px; padding: 14px; transform: rotate(1.1deg); }
+/* The photo fills the right column down to the dock. While the pinned quick
+   actions show, pinned.css gives them their 64 px strip at the foot and the
+   photo ends 12 px above it. */
+.wall-photo { left: 1340px; top: 152px; width: 536px; height: 740px; padding: 14px; transform: rotate(1.1deg); }
 .wall-photo::before { display: none; }
 .wall-pic {
   position: absolute; inset: 14px 14px 74px; overflow: hidden; border-radius: 3px;
@@ -246,7 +247,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-photo-open:disabled .wall-photo-word { visibility: hidden; }
 
 /* ---------- this week: the verse and Today's Bread ---------- */
-.wall-verse { left: 1340px; top: 560px; width: 536px; height: 280px; padding: 22px 28px; display: flex; flex-direction: column; }
+.wall-verse { left: 776px; top: 560px; width: 536px; height: 332px; padding: 22px 28px; display: flex; flex-direction: column; }
 .wall-v { flex: 1; min-height: 0; margin-top: 6px; overflow: hidden; font-size: 26px; line-height: 1.26; font-style: italic; }
 .wall-v[data-cut="true"] { display: -webkit-box; -webkit-box-orient: vertical; }
 .wall-v-none { font-style: normal; color: var(--ink-2); }
@@ -278,7 +279,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- the dock ---------- */
-.wall-dock { position: absolute; left: 44px; right: 44px; top: 868px; height: 172px; display: flex; gap: 28px; margin: 0; }
+.wall-dock { position: absolute; left: 44px; right: 44px; top: 920px; height: 120px; display: flex; gap: 28px; margin: 0; }
 .wall-door-slot { flex: 1; min-width: 0; display: flex; }
 /* Pat's door is the wide one (the mockup's 1.25 share); the pat lane draws the button inside it. */
 .wall-door-slot-pat { flex: 1.25; }

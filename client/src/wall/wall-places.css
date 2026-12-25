@@ -37,15 +37,15 @@
 /* The dinner sits over the Today card's foot, inside its padding; the card's rows end above it. */
 .wall[data-places~="dinner"] .wall-today { padding-bottom: 92px; }
 .wall-home > .wall-place[data-place="dinner"] {
-  position: absolute; left: 364px; top: 748px; width: 916px; height: 66px; display: flex; align-items: center; padding-top: 12px;
+  position: absolute; left: 76px; top: 800px; width: 640px; height: 66px; display: flex; align-items: center; padding-top: 12px;
   border-top: 1.5px solid var(--surface-3);
 }
 
 /* ---------- Tasks: each child's Burrow Koin, the countdown at the foot ---------- */
 /* With her balance under her name the ring is a little smaller and her count rides on a ribbon over its foot. */
-.wall-tasks[data-koin="true"] { padding: 24px 22px 20px; }
+.wall-tasks[data-koin="true"] { padding: 18px 22px 12px; }
 .wall-tasks[data-koin="true"] .wall-label { padding: 0 10px; }
-.wall-tasks[data-koin="true"] .wall-girls { gap: 16px 0; margin-top: 16px; }
+.wall-tasks[data-koin="true"] .wall-girls { gap: 16px 0; margin-top: 12px; }
 .wall-tasks[data-koin="true"] .wall-ring { width: 132px; height: 132px; margin-bottom: 0; }
 .wall-tasks[data-koin="true"] .wall-ring::before { inset: 9px; }
 .wall-tasks[data-koin="true"] .wall-girl-count {

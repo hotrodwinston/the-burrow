@@ -130,6 +130,26 @@ describe('the iPad 7th gen stage: 4:3, the same width as the TV stage, 1440 tall
   });
 });
 
+describe('the wide board: the cards match wall.css and WALL_CARDS', () => {
+  test('every wide card sits inside the 1920 by 1080 stage, with the dock 120 px tall and 40 px above the foot', () => {
+    for (const [name, box] of Object.entries(WALL_CARDS)) {
+      const base = baseRule(`.wall-${name}`);
+      expect(px(base.top, `${name} top`)).toBe(box.top);
+      expect(px(base.height, `${name} height`)).toBe(box.height);
+      if (base.left !== undefined) {
+        expect(px(base.left, `${name} left`)).toBe(box.left);
+      } else {
+        expect(px(base.right, `${name} right`)).toBe(WALL_W - box.left - box.width);
+      }
+      if (base.width !== undefined) expect(px(base.width, `${name} width`)).toBe(box.width);
+      expect(box.left + box.width, name).toBeLessThanOrEqual(WALL_W);
+      expect(box.top + box.height, name).toBeLessThanOrEqual(WALL_H);
+    }
+    expect(WALL_CARDS.dock.height).toBe(120);
+    expect(WALL_CARDS.dock.top + WALL_CARDS.dock.height).toBe(WALL_H - 40);
+  });
+});
+
 describe('the iPad board: the same cards, 360 px more room down the stage', () => {
   test('the home cards match the stylesheet, and every card sits inside the 1920 by 1440 stage without overlapping', () => {
     const cards = WALL_IPAD_CARDS;
@@ -179,13 +199,18 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(px(dinner.top, 'dinner top')).toBe(DINNER_IPAD.top);
     // Inside Today's foot: the card's bottom less its 26 px padding is the line's bottom.
     expect(DINNER_IPAD.top + DINNER_IPAD.height).toBe(WALL_IPAD_CARDS.today.top + WALL_IPAD_CARDS.today.height - 26);
-    expect([DINNER_IPAD.left, DINNER_IPAD.width, DINNER_IPAD.height]).toEqual([364, 916, 66]);
+    expect([DINNER_IPAD.left, DINNER_IPAD.width, DINNER_IPAD.height]).toEqual([76, 640, 66]);
 
     const pinned = rule(`${BASE} .wall-home > .wall-place[data-place="pinned"]`);
     expect(px(pinned.top, 'pinned top')).toBe(PINNED_ACTIONS_IPAD.top);
     const photo = WALL_IPAD_CARDS.photo;
-    expect(PINNED_ACTIONS_IPAD.top).toBeGreaterThanOrEqual(photo.top + photo.height);
-    expect(PINNED_ACTIONS_IPAD.top + PINNED_ACTIONS_IPAD.height).toBeLessThanOrEqual(WALL_IPAD_CARDS.verse.top);
+    // Without the strip the photo fills the right column down to 1252.
+    expect(photo.top + photo.height).toBe(WALL_IPAD_CARDS.verse.top + WALL_IPAD_CARDS.verse.height);
+    // With the strip, the photo gives up its 64 px and the 12 px gap above it.
+    const pinnedPhoto = rule(`${BASE} .wall-home:has(> .wall-place[data-place="pinned"]) .wall-photo`);
+    expect(px(pinnedPhoto.height, 'pinned photo height')).toBe(1024);
+    expect(PINNED_ACTIONS_IPAD.top - (photo.top + 1024)).toBe(12);
+    expect(PINNED_ACTIONS_IPAD.top + PINNED_ACTIONS_IPAD.height).toBe(WALL_IPAD_CARDS.verse.top + WALL_IPAD_CARDS.verse.height);
 
     // The home board no longer draws a note section.
     expect(
@@ -194,7 +219,7 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(source('client/src/wall/wall-places.css')).not.toMatch(/data-place="note"/);
   });
 
-  test('Today: the iPad budget is the 460 px card less its padding and label, and fits at least one more row', () => {
+  test('Today: the iPad budget is the 512 px card less its padding and label, and fits at least one more row', () => {
     const card = WALL_IPAD_CARDS.today;
     const padY = Number(/\.wall-card \{[^}]*padding:\s*(\d+)px \d+px/.exec(source('client/src/wall/wall.css'))![1]);
     expect(padY).toBe(26);

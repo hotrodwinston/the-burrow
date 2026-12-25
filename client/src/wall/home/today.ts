@@ -51,10 +51,10 @@ export const TODAY_MORE_PX = 44;
 export const TODAY_NOTICE_PX = 34;
 /** The notices' own top padding, once. */
 export const TODAY_NOTICES_PAD_PX = 8;
-/** The card's height less its padding and its label: 260 - 2 x 26 - 26. */
-export const TODAY_BUDGET = 182;
-/** The iPad edition's taller card, the same sum: 460 - 2 x 26 - 26. */
-export const TODAY_BUDGET_IPAD = 382;
+/** The card's height less its padding and its label: 332 - 2 x 26 - 26. */
+export const TODAY_BUDGET = 254;
+/** The iPad edition's taller card, the same sum: 512 - 2 x 26 - 26. */
+export const TODAY_BUDGET_IPAD = 434;
 
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, hour: 'numeric', minute: '2-digit' });
 

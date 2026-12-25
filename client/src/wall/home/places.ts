@@ -100,7 +100,7 @@ export const WALL_PLACES = {
   /** The header, after the running timers' pills: the wide TIMER control, or 80 by 80 when timers run (ISC-95). */
   timer: { lane: 'I', in: 'header', width: 240, minWidth: 80, height: 80 },
   /** Over the Today card's foot, inside its padding: the dinner mark, DINNER and tonight's dish (ISC-92). */
-  dinner: { lane: 'D10', in: 'today', left: 364, top: 748, width: 916, height: 66 },
+  dinner: { lane: 'D10', in: 'today', left: 76, top: 800, width: 640, height: 66 },
   /** The Tasks card's foot, in place of "Tap your name": the nearest countdown (ISC-37). */
   countdown: { lane: 'D4', in: 'tasks', width: 496, height: 62 },
   /** Under each girl's name: her balance (ISC-79). */
@@ -122,42 +122,46 @@ export const WALL_PLACES = {
 /** The cards as wall.css draws them today, for the fit claims. */
 export const WALL_CARDS = {
   header: { left: 44, top: 26, width: 1832, height: 104 },
-  today: { left: 332, top: 580, width: 980, height: 260 },
-  tasks: { left: 44, top: 152, width: 1268, height: 400 },
-  /** The photo, 84 px shorter so the pinned quick actions have their own box. */
-  photo: { left: 1340, top: 152, width: 536, height: 296, rotate: 1.1 },
-  verse: { left: 1340, top: 560, width: 536, height: 280 },
-  dock: { left: 44, top: 868, width: 1832, height: 172 },
+  /** Today sits at the left foot, beside This week; the shorter dock gives it 52 px more height. */
+  today: { left: 44, top: 560, width: 704, height: 332 },
+  /** 20 px shorter than the old card, ending at 532 above Today and This week (top 560). */
+  tasks: { left: 44, top: 152, width: 1268, height: 380 },
+  /** The photo fills the right column down to the dock, less the pinned strip's room when it shows. */
+  photo: { left: 1340, top: 152, width: 536, height: 740, rotate: 1.1 },
+  verse: { left: 776, top: 560, width: 536, height: 332 },
+  dock: { left: 44, top: 920, width: 1832, height: 120 },
 } as const satisfies Record<string, WallBox>;
 
 /**
  * The iPad 7th gen edition's board: a 4:3 stage of the same 1920 width and
- * 1440 height (size.ts). The header and the dock stay where they are and
- * every other card takes the extra 360 px of height; wall-ipad.css draws
- * these boxes and test/wall-ipad.test.ts holds the two to each other.
+ * 1440 height (size.ts). The header stays at the top, the dock keeps its
+ * 40 px foot, and the cards use the extra 360 px of stage height;
+ * wall-ipad.css draws these boxes and test/wall-ipad.test.ts holds the two
+ * to each other.
  */
 export const WALL_IPAD_CARDS = {
   header: { left: 44, top: 26, width: 1832, height: 104 },
-  today: { left: 332, top: 740, width: 980, height: 460 },
+  today: { left: 44, top: 740, width: 704, height: 512 },
   tasks: { left: 44, top: 152, width: 1268, height: 560 },
-  photo: { left: 1340, top: 152, width: 536, height: 448, rotate: 1.1 },
-  verse: { left: 1340, top: 688, width: 536, height: 512 },
-  dock: { left: 44, top: 1228, width: 1832, height: 172 },
+  photo: { left: 1340, top: 152, width: 536, height: 1100, rotate: 1.1 },
+  verse: { left: 776, top: 740, width: 536, height: 512 },
+  dock: { left: 44, top: 1280, width: 1832, height: 120 },
 } as const satisfies Record<string, WallBox>;
 
 /**
  * The pinned quick actions: the household's first few scenes, scripts and
- * automations on the front page (pinned.tsx). It sits between the photo and
- * This week, and it exists only while the house has a castable spell, so on a
- * house with none the board is exactly as it was.
+ * automations on the front page (pinned.tsx). It sits at the right foot under
+ * the photo, and it exists only while the house has a castable spell; when it
+ * shows, the photo gives up its room, and when it does not, the photo fills
+ * the column down to the dock.
  */
-export const PINNED_ACTIONS: WallBox = { left: 1340, top: 460, width: 536, height: 64 };
+export const PINNED_ACTIONS: WallBox = { left: 1340, top: 828, width: 536, height: 64 };
 
-/** The pinned quick actions on the iPad edition: between the photo and This week, as on the wide board. */
-export const PINNED_ACTIONS_IPAD: WallBox = { left: 1340, top: 612, width: 536, height: 64 };
+/** The pinned quick actions on the iPad edition: at the right foot under the photo, as on the wide board. */
+export const PINNED_ACTIONS_IPAD: WallBox = { left: 1340, top: 1188, width: 536, height: 64 };
 
-/** The dinner line on the iPad edition, inside Today's foot: the card's bottom 1200 less its 26 px padding and the place's 66. */
-export const DINNER_IPAD: WallBox = { left: 364, top: 1108, width: 916, height: 66 };
+/** The dinner line on the iPad edition, inside Today's foot: the card's bottom 1252 less its 26 px padding and the place's 66. */
+export const DINNER_IPAD: WallBox = { left: 76, top: 1160, width: 640, height: 66 };
 
 /** The Today card's room for rows with the dinner at its foot (TODAY_BUDGET less the dinner place). */
 export const TODAY_BUDGET_WITH_DINNER = TODAY_BUDGET - WALL_PLACES.dinner.height;
@@ -183,7 +187,7 @@ export const TODAY_ROW_PX_WITH_PEOPLE: Readonly<Record<TodayRowKind, number>> = 
  * countdown at the foot; seven or more lists have no Koin place yet.
  */
 export const TASKS_WITH_KOIN = {
-  padTop: 24, padBottom: 20, label: 27.5, girlsTop: 16, rowGap: 16,
+  padTop: 18, padBottom: 12, label: 27.5, girlsTop: 12, rowGap: 16,
   ring: 132, ribbon: 34, ribbonOverlap: 22, nameGap: 6, name: 37.4, koinGap: 6,
   /** The most rows of three the Koin place is laid out for. */
   rows: 2,

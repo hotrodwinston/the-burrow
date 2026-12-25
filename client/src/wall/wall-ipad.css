@@ -5,9 +5,9 @@
    points). Its stage is the same 1920 width and 1440 tall (size.ts,
    WALL_IPAD_W and WALL_IPAD_H), so at 1080 by 810 it fills the
    screen at 0.5625 with no bands. Only the vertical numbers change:
-   the header and the dock stay where they are, and every card gets
-   the extra 360 px. The boxes are home/places.ts's WALL_IPAD_* and
-   test/wall-ipad.test.ts holds the two to each other.
+   the header stays at the top, the dock keeps its 40 px foot, and
+   the cards use the extra 360 px of stage height. The boxes are home/places.ts's
+   WALL_IPAD_* and test/wall-ipad.test.ts holds the two to each other.
 
    Every rule is scoped to the stage's data-wall-size="ipad", so the
    1920 by 1080 board is drawn exactly as before. Tokens only;
@@ -19,18 +19,19 @@
 .app.panel.wall[data-wall-size="ipad"] { width: 1920px; height: 1440px; }
 
 /* ---------- the home board: the cards ---------- */
-.app.panel.wall[data-wall-size="ipad"] .wall-today { top: 740px; height: 460px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-today { top: 740px; height: 512px; }
 .app.panel.wall[data-wall-size="ipad"] .wall-tasks { top: 152px; height: 560px; padding-left: 22px; padding-right: 22px; }
-.app.panel.wall[data-wall-size="ipad"] .wall-photo { top: 152px; height: 448px; }
-.app.panel.wall[data-wall-size="ipad"] .wall-verse { top: 688px; height: 512px; }
-.app.panel.wall[data-wall-size="ipad"] .wall-dock { top: 1228px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-photo { top: 152px; height: 1100px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-verse { top: 740px; height: 512px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-dock { top: 1280px; }
 
 /* ---------- the home board: the places on the stage ---------- */
-.app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="pinned"] { top: 612px; }
-.app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="dinner"] { top: 1108px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="pinned"] { top: 1188px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-home:has(> .wall-place[data-place="pinned"]) .wall-photo { height: 1024px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-home > .wall-place[data-place="dinner"] { top: 1160px; }
 
 /* ---------- Today: the taller card takes the rows the wide card leaves for the pager ---------- */
-/* The budget is home/today.ts's TODAY_BUDGET_IPAD (460 - 2 x 26 - 26); its rows keep their heights. */
+/* The budget is home/today.ts's TODAY_BUDGET_IPAD (512 - 2 x 26 - 26); its rows keep their heights. */
 
 /* ---------- Tasks: bigger rings in the taller card, the rows spread down it ---------- */
 .app.panel.wall[data-wall-size="ipad"] .wall-girls { flex: 1; min-height: 0; align-content: space-evenly; gap: 44px 4px; margin-top: 12px; }

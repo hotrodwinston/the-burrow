@@ -2,17 +2,21 @@
    THE PINNED QUICK ACTIONS
    The household's first few scenes, scripts and automations on the
    front page (the map module's spells, cast through the wall's own
-   route). The strip is a place on the stage: 536 by 64 at 1340/460,
-   between the photo and This week. The photo gives up 84 px of height
-   so the strip has its own box and moves nothing else.
+   route). The strip is a place on the stage: 536 by 64 at 1340/828,
+   at the right foot under the photo. When the strip shows, the photo
+   ends above it and gives up its room; when it does not, the photo
+   fills the right column down to the dock.
    Tokens only; nothing here transitions a colour; no word is under 20 px
    and every button is a 64 px target.
    ============================================================ */
 
 .wall-home > .wall-place[data-place="pinned"] {
-  position: absolute; left: 1340px; top: 460px; width: 536px; height: 64px;
+  position: absolute; left: 1340px; top: 828px; width: 536px; height: 64px;
   display: flex; align-items: stretch;
 }
+
+/* The strip takes its 64 px plus a 12 px gap from the photo's foot. */
+.wall-home:has(> .wall-place[data-place="pinned"]) .wall-photo { height: 664px; }
 
 .wall-pinned {
   display: flex; gap: 8px; width: 100%; min-width: 0;

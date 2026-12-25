@@ -237,10 +237,15 @@ describe('the dinner line keeps the wall\'s rules and fits its place', () => {
     return Number(value![1]);
   };
 
-  test('fits: one line inside the 636 by 66 place, with room left for the dish after the mark and the word', () => {
+  test('fits: one line inside the 640 by 66 place, with room left for the dish after the mark and the word', () => {
     const place = WALL_PLACES.dinner;
     const placeCss = source('client/src/wall/wall-places.css');
-    const padTop = Number(placeCss.match(/data-place="dinner"\][^}]*padding-top:\s*(\d+)px/)![1]);
+    const dinnerPlace = rule(placeCss, '.wall-home > .wall-place[data-place="dinner"]');
+    expect(px(dinnerPlace, 'left')).toBe(place.left);
+    expect(px(dinnerPlace, 'top')).toBe(place.top);
+    expect(px(dinnerPlace, 'width')).toBe(place.width);
+    expect(px(dinnerPlace, 'height')).toBe(place.height);
+    const padTop = px(dinnerPlace, 'padding-top');
     const line = rule(wallCss, '.wall-dinner');
     expect(px(line, 'height')).toBe(place.height - padTop);
     expect(line).toMatch(/overflow:\s*clip/);

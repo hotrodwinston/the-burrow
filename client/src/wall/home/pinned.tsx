@@ -10,8 +10,8 @@
  * block is withheld, or when every spell belongs to a grown-up (the panel's map
  * block already applies the wall's cast_by filter, so this row never widens it).
  *
- * The row is a place on the stage between the photo and This week: 536 by 64,
- * four buttons of equal width, 20 px words and 64 px hit targets.
+ * The row is a place at the right foot of the stage, under the photo: 536 by
+ * 64, four buttons of equal width, 20 px words and 64 px hit targets.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { MapSpell, MapSpellVerb } from '../../api.ts';

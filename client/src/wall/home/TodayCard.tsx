@@ -74,7 +74,7 @@ export function TodayCard({ calendar, now, places: named, health }: {
   const people = places.includes('people');
   const dinnerOn = places.includes('dinner');
   const ipad = useContext(WallSizeShown) === 'ipad';
-  // The iPad edition's card is taller (460 against 260): its rows keep their heights and more of them fit.
+  // The iPad edition's card is taller (512 against 332): its rows keep their heights and more of them fit.
   const budget = ipad
     ? (dinnerOn ? TODAY_BUDGET_WITH_DINNER_IPAD : TODAY_BUDGET_IPAD)
     : (dinnerOn ? TODAY_BUDGET_WITH_DINNER : TODAY_BUDGET);

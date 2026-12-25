@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AskButton, askButtonLine } from '../client/src/wall/ask/Ask.tsx';
@@ -141,6 +142,10 @@ describe('a typed question', () => {
     const on = renderToStaticMarkup(createElement(Dock, { onDoor: () => undefined, pat: null, ask: true }));
     expect(on.match(/data-wall-door=/g)).toHaveLength(3);
     expect(on).toContain('wall-ask-button');
+    const dockCss = readFileSync(new URL('../client/src/wall/wall.css', import.meta.url), 'utf8');
+    expect(dockCss).toMatch(/\.wall-dock \{[^}]*height: 120px/);
+    expect(dockCss).toMatch(/\.wall-door-slot \{[^}]*display: flex/);
+    expect(dockCss).toMatch(/\.wall-door-slot > \* \{[^}]*flex: 1/);
   });
 
   test('a provider failure is a clean 502, never the provider body', async () => {

@@ -30,7 +30,6 @@ import { audit } from '../../audit.ts';
 import { agentPerson } from '../../actor.ts';
 import { badRequest } from '../../lib/http.ts';
 import { patDoor } from '../../lib/pat.ts';
-import { isDemoMode } from '../../demo/index.ts';
 import { now } from '../../lib/ids.ts';
 import { encodeMarker } from '../../lib/marker.ts';
 import { exactKeys, markerRowsByLine, remapUser, validDay, validIso } from '../../lib/restore.ts';
@@ -152,16 +151,6 @@ export function dinnersAhead(db: DB, today: string): GroceryDinner[] {
       'SELECT day, dish FROM grocery_dinners WHERE day >= ? AND day <= ? ORDER BY day',
     )
     .all(today, addDays(today, DINNER_DAYS_AHEAD));
-  if (rows.length === 0 && isDemoMode()) {
-    const anyRow = db.query<{ one: number }, []>('SELECT 1 AS one FROM grocery_dinners LIMIT 1').get();
-    if (!anyRow) {
-      return [
-        { day: today, dish: 'Crispy beef tacos with cilantro lime rice' },
-        { day: addDays(today, 1), dish: 'Wood-fired margherita pizza night' },
-        { day: addDays(today, 2), dish: 'Lemon herb roast chicken and potatoes' },
-      ];
-    }
-  }
   return rows;
 }
 

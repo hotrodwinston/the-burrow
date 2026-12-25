@@ -83,7 +83,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       expect(body.blocks.pensieve.status).toBe('ok');
       expect(body.blocks.pensieve.slides.length).toBeGreaterThan(0);
       expect(body.blocks.grocery.needs).toBeGreaterThan(0);
-      expect(body.blocks.grocery.dinner).toBeTruthy();
+      // No fake dinner line: demo mode leaves dinner unset until someone sets it.
+      expect(body.blocks.grocery.dinner).toBeUndefined();
       expect(body.blocks.tasks.lists.length).toBe(4);
     } finally {
       app.db.close();

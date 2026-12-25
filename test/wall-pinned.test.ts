@@ -135,19 +135,21 @@ describe('a cast says plainly what happened', () => {
 
 describe('the strip has its own box and moves nothing else', () => {
   test('the strip is the place the board takes', () => {
-    expect(PINNED_ACTIONS).toEqual({ left: 1340, top: 460, width: 536, height: 64 });
+    expect(PINNED_ACTIONS).toEqual({ left: 1340, top: 828, width: 536, height: 64 });
     expect(css).toContain(`left: ${PINNED_ACTIONS.left}px; top: ${PINNED_ACTIONS.top}px;`);
     expect(css).toContain(`width: ${PINNED_ACTIONS.width}px; height: ${PINNED_ACTIONS.height}px;`);
     expect(css).toMatch(/\.wall-home > \.wall-place\[data-place="pinned"\]/);
   });
 
-  test('the photo gives up exactly the room the strip takes', () => {
-    expect(WALL_CARDS.photo.height).toBe(296);
-    expect(wallCss).toMatch(/\.wall-photo \{[^}]*height: 296px/);
-    // The photo's bottom (and its 1.1deg tilt) still clears the strip's top.
-    expect(WALL_CARDS.photo.top + WALL_CARDS.photo.height).toBeLessThan(PINNED_ACTIONS.top);
-    // The strip clears This week.
-    expect(PINNED_ACTIONS.top + PINNED_ACTIONS.height).toBeLessThan(WALL_CARDS.verse.top);
+  test('the photo fills the right column, and gives up exactly the room the strip takes', () => {
+    // Without the strip, the photo runs down to the bottom of Today and This week (892).
+    expect(WALL_CARDS.photo.height).toBe(740);
+    expect(wallCss).toMatch(/\.wall-photo \{[^}]*height: 740px/);
+    expect(WALL_CARDS.photo.top + WALL_CARDS.photo.height).toBe(892);
+    // With the strip, the photo ends 12 px above it, and the strip lines up with the left cards' foot.
+    expect(css).toMatch(/\.wall-home:has\(> \.wall-place\[data-place="pinned"\]\) \.wall-photo \{[^}]*height: 664px/);
+    expect(PINNED_ACTIONS.top - (WALL_CARDS.photo.top + 664)).toBe(12);
+    expect(PINNED_ACTIONS.top + PINNED_ACTIONS.height).toBe(WALL_CARDS.verse.top + WALL_CARDS.verse.height);
   });
 
   test('tokens only, no transitioned colour, and a 64 px target with 20 px words', () => {

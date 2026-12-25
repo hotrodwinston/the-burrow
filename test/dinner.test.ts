@@ -215,6 +215,20 @@ describe('ISC-93 no carry over: a day with none says nothing; yesterday is never
     expect(grocery.panel!({ db, userId: '', today: NOW })).toEqual({ needs: 0 });
   });
 
+  test('no demo fallback: demo mode with no dinner row set leaves the wall without dinner', () => {
+    const previous = process.env.BURROW_DEMO_MODE;
+    try {
+      process.env.BURROW_DEMO_MODE = 'on';
+      const db = openDb(':memory:', allMigrations());
+      seedUsers(db);
+      const panel = grocery.panel!({ db, userId: '', today: NOW }) as { needs: number; dinner?: unknown };
+      expect(panel.dinner).toBeUndefined();
+      expect(panel).toEqual({ needs: 4 });
+    } finally {
+      if (previous === undefined) delete process.env.BURROW_DEMO_MODE; else process.env.BURROW_DEMO_MODE = previous;
+    }
+  });
+
   test("no carry over: the window starts at the panel's own house day; a day with none is absent", async () => {
     const db = openDb(':memory:', allMigrations());
     seedUsers(db);
