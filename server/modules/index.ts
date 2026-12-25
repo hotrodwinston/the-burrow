@@ -6,6 +6,7 @@ import { owlery } from './owlery/index.ts';
 import { grocery } from './grocery/index.ts';
 import { calendar } from './calendar/index.ts';
 import { restartCalendar } from './calendar/sync.ts';
+import { restartPensieve } from './pensieve/sync.ts';
 import { pensieve } from './pensieve/index.ts';
 import { tasks } from './tasks/index.ts';
 import { map } from './map/index.ts';
@@ -35,12 +36,18 @@ export function startModules(db: DB, mods: BurrowModule[] = MODULES): void {
 /**
  * Background lanes whose boot decision depends on integration settings.
  *
- * The Calendar decides at boot whether any feed can sync, and starts no timer
- * when none can — so credentials typed in later would be ignored until a
- * restart. The keeper's save calls this to let those lanes decide again.
+ * The Calendar and Memories decide at boot whether they can run, and start no
+ * timer when they cannot — so credentials typed in later would be ignored
+ * until a restart. The keeper's save calls this to let those lanes decide
+ * again. When `changedKeys` is given, only the lanes that own those settings
+ * are re-decided.
  */
-export function restartSettingsLanes(db: DB): void {
-  restartCalendar(db);
+export function restartSettingsLanes(db: DB, changedKeys: readonly string[] = []): void {
+  const cal = changedKeys.length === 0 || changedKeys.some((key) => key.startsWith('BURROW_CAL_'));
+  const photos = changedKeys.length === 0
+    || changedKeys.some((key) => key.startsWith('BURROW_IMMICH_') || key.startsWith('BURROW_PENSIEVE_'));
+  if (cal) restartCalendar(db);
+  if (photos) restartPensieve(db);
 }
 
 // These take the module list as an argument so a test can pass a filtered one

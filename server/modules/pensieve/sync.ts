@@ -393,3 +393,25 @@ export function stopPensieve(db: DB): void {
   if (rt.timer) clearInterval(rt.timer);
   rt.timer = undefined;
 }
+
+/** Whether the photo lane has a timer running right now. */
+export function pensieveLaneRunning(db: DB): boolean {
+  return Boolean(runtime(db).timer);
+}
+
+/**
+ * Re-decide the photo lane after the keeper saves integration settings.
+ *
+ * Immich credentials can arrive after boot, when the lane is dormant and no
+ * timer exists to notice them. A settings change while it runs starts a fresh
+ * poll at once, so a new URL, key or fallback applies without waiting for the
+ * next tick. A change that leaves Immich unconfigured stops the lane.
+ */
+export function restartPensieve(db: DB): boolean {
+  const rt = runtime(db);
+  if (rt.timer) clearInterval(rt.timer);
+  rt.timer = undefined;
+  if (!immichConfig()) return false;
+  startPensieve(db);
+  return true;
+}

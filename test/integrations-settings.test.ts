@@ -16,7 +16,9 @@ import {
 } from '../server/integrations.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { calendarLaneRunning, dormantReason, stopCalendar } from '../server/modules/calendar/sync.ts';
+import { pensieveLaneRunning, stopPensieve, syncPensieve } from '../server/modules/pensieve/sync.ts';
 import { seedUsers, userId } from '../server/seed.ts';
+import { fakeImmich } from './fixtures/pensieve-immich.ts';
 
 type App = ReturnType<typeof createApp>;
 type Env = Record<string, string | undefined>;
@@ -282,6 +284,44 @@ describe('the Keeper\'s Desk routes', () => {
       applyStoredSettings(app.db);
       if (before === undefined) delete process.env[key];
       else process.env[key] = before;
+    }
+  });
+
+  test('saving Immich credentials starts the photo lane that boot could not start', async () => {
+    const app = freshApp();
+    seedUsers(app.db);
+    const alex = sessionFor(app, 'Alex');
+    const keys = ['BURROW_IMMICH_URL', 'BURROW_IMMICH_KEY'] as const;
+    const before = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+    for (const key of keys) delete process.env[key];
+    const fake = fakeImmich({ key: 'K', assets: [] });
+
+    try {
+      // Nothing configured at boot: the lane is dormant, so no timer exists.
+      expect(pensieveLaneRunning(app.db)).toBe(false);
+
+      const response = await app.fetch(
+        req('/api/admin/integrations', {
+          method: 'PUT',
+          cookie: alex,
+          body: { set: { BURROW_IMMICH_URL: fake.url, BURROW_IMMICH_KEY: 'K' } },
+        }),
+      );
+      expect(response.status).toBe(200);
+
+      // The save let the lane decide again, and the first poll runs at once.
+      expect(pensieveLaneRunning(app.db)).toBe(true);
+      expect((await syncPensieve(app.db)).result).toBe('synced');
+      expect(app.db.query("SELECT as_of FROM pensieve_sync WHERE kind = 'today'").get()).toBeTruthy();
+    } finally {
+      stopPensieve(app.db);
+      fake.stop();
+      app.db.query('DELETE FROM integration_settings').run();
+      applyStoredSettings(app.db);
+      for (const key of keys) {
+        if (before[key] === undefined) delete process.env[key];
+        else process.env[key] = before[key]!;
+      }
     }
   });
 

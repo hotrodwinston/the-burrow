@@ -525,10 +525,11 @@ export async function handleAdmin(
     // A new openHAB endpoint has to replace the client already talking to the
     // old one; the next house call rebuilds it from the values just applied.
     resetSharedHomeAssistant();
-    // Calendar credentials can arrive after boot, when the mirroring lane is
-    // dormant and has no timer to notice them; let it decide again.
-    if ([...saved.set, ...saved.cleared].some((key) => key.startsWith('BURROW_CAL_'))) {
-      restartSettingsLanes(db);
+    // Calendar and photo credentials can arrive after boot, when their lanes
+    // are dormant and have no timer to notice them; let them decide again.
+    const changed = [...saved.set, ...saved.cleared];
+    if (changed.some((key) => key.startsWith('BURROW_CAL_') || key.startsWith('BURROW_IMMICH_') || key.startsWith('BURROW_PENSIEVE_'))) {
+      restartSettingsLanes(db, changed);
     }
     audit(db, actor, 'admin.integrations.set', 'integrations', saved);
     return integrationStatus(db);
