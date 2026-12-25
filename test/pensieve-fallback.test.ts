@@ -13,7 +13,8 @@ import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { seedUsers, userId } from '../server/seed.ts';
-import { albumIdFrom, fallbackChoice, FALLBACK_SIZE, syncPensieve } from '../server/modules/pensieve/sync.ts';
+import { albumIdFrom, failureProblem, fallbackChoice, FALLBACK_SIZE, syncPensieve } from '../server/modules/pensieve/sync.ts';
+import { ImmichError } from '../server/modules/pensieve/immich.ts';
 import { PensieveWallSection } from '../client/src/screens/PensieveWall.tsx';
 import { PensieveChapters } from '../client/src/screens/Pensieve.tsx';
 import { pensieveHomeRow } from '../client/src/pensieve.ts';
@@ -75,9 +76,9 @@ function fallbackLibrary(today: string) {
   };
 }
 
-function house(opts: { assets: FakeAsset[]; env?: Record<string, string> }) {
+function house(opts: { assets: FakeAsset[]; env?: Record<string, string>; fail?: (path: string) => Response | null }) {
   const today = localToday();
-  const fake = fakeImmich({ key: KEY, assets: opts.assets });
+  const fake = fakeImmich({ key: KEY, assets: opts.assets, fail: opts.fail });
   cleanups.push(fake.stop);
   const cache = mkdtempSync(join(tmpdir(), 'pensieve-fallback-'));
   cleanups.push(() => rmSync(cache, { recursive: true, force: true }));
@@ -134,6 +135,58 @@ describe('fallback choice', () => {
       .toEqual({ kind: 'album', albumId: ALBUM_A });
     expect(albumIdFrom(`/albums/${ALBUM_A}`)).toBe(ALBUM_A);
     expect(albumIdFrom(`https://immich.local/people/${ALBUM_A}`)).toBeNull();
+  });
+});
+
+describe('server: the reason a photo sync failed', () => {
+  test('the status codes become plain problem codes', () => {
+    expect(failureProblem(new ImmichError(null, 'Immich could not be reached for /timeline/buckets'))).toBe('unreachable');
+    expect(failureProblem(new ImmichError(null, 'Immich stopped answering for /timeline/buckets'))).toBe('timeout');
+    expect(failureProblem(new ImmichError(401, 'Immich answered 401 for /timeline/buckets'))).toBe('key');
+    expect(failureProblem(new ImmichError(403, 'Immich answered 403 for /timeline/buckets'))).toBe('key');
+    expect(failureProblem(new ImmichError(404, 'Immich answered 404 for /timeline/buckets'))).toBe('url');
+    expect(failureProblem(new ImmichError(500, 'Immich answered 500 for /timeline/buckets'))).toBe('server');
+    expect(failureProblem(new ImmichError(429, 'Immich answered 429 for /timeline/buckets'))).toBe('server');
+    expect(failureProblem(new ImmichError(200, 'Immich sent unreadable JSON for /timeline/buckets'))).toBe('bad_reply');
+    expect(failureProblem(new Error('something else'))).toBeNull();
+  });
+
+  test('a refused key, a rejected album and an unreachable server each reach today, the home widget and the wall', async () => {
+    const lib = fallbackLibrary(localToday());
+    const refused = house({ assets: lib.assets, fail: (path) => (path === '/api/people' || path === '/api/timeline/buckets') ? new Response('no', { status: 401 }) : null });
+    expect((await syncPensieve(refused.db)).result).toBe('failed');
+    expect((await refused.json(`${P}/today`)).body).toMatchObject({ status: 'offline', years: [], problem: 'key' });
+    expect((await refused.json('/api/home')).body.widgets.pensieve).toMatchObject({ status: 'offline', problem: 'key' });
+    expect((await refused.json('/api/panel', null)).body.blocks.pensieve).toMatchObject({ status: 'offline', slides: [], problem: 'key' });
+
+    const rejected = house({
+      assets: lib.assets,
+      env: { BURROW_PENSIEVE_FALLBACK: 'album', BURROW_PENSIEVE_FALLBACK_ALBUM: ALBUM_A },
+      fail: (path) => path === '/api/search/metadata' ? new Response('no', { status: 400 }) : null,
+    });
+    expect((await syncPensieve(rejected.db)).result).toBe('failed');
+    expect((await rejected.json(`${P}/today`)).body).toMatchObject({ status: 'offline', years: [], problem: 'album' });
+
+    const down = house({ assets: lib.assets, env: { BURROW_IMMICH_URL: 'http://127.0.0.1:9' } });
+    expect((await syncPensieve(down.db)).result).toBe('failed');
+    expect((await down.json(`${P}/today`)).body).toMatchObject({ status: 'offline', years: [], problem: 'unreachable' });
+  });
+
+  test('a later good sync clears the problem', async () => {
+    const lib = fallbackLibrary(localToday());
+    let failing = true;
+    const h = house({
+      assets: lib.assets,
+      fail: (path) => failing && (path === '/api/people' || path === '/api/timeline/buckets') ? new Response('no', { status: 401 }) : null,
+    });
+    expect((await syncPensieve(h.db)).result).toBe('failed');
+    expect((await h.json(`${P}/today`)).body.problem).toBe('key');
+    failing = false;
+    expect((await syncPensieve(h.db)).result).toBe('synced');
+    const today = (await h.json(`${P}/today`)).body;
+    expect(today.status).toBe('ok');
+    expect('problem' in today).toBe(false);
+    expect('problem' in (await h.json('/api/panel', null)).body.blocks.pensieve).toBe(false);
   });
 });
 

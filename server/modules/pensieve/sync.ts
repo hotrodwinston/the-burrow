@@ -83,12 +83,22 @@ export function fallbackChoice(env: Readonly<Record<string, string | undefined>>
   return null;
 }
 
+/** A failed sync, in the short codes the Memories surfaces turn into words. */
+export type SyncProblem = 'unreachable' | 'timeout' | 'key' | 'album' | 'url' | 'server' | 'bad_reply';
+
+const SYNC_PROBLEMS: readonly string[] = ['unreachable', 'timeout', 'key', 'album', 'url', 'server', 'bad_reply'];
+
+function isSyncProblem(value: unknown): value is SyncProblem {
+  return typeof value === 'string' && SYNC_PROBLEMS.includes(value);
+}
+
 type SyncRow = {
   kind: 'today' | 'people';
   day: string | null;
   as_of: string | null;
   attempted_at: string | null;
   error: string | null;
+  problem: string | null;
   payload: string | null;
 };
 
@@ -118,6 +128,14 @@ export function storedPeople(db: DB): { asOf: string; people: StoredPerson[] } |
   }
 }
 
+/** Why the last photo sync failed, if it did. Null after a good sync, or with no Immich configured. */
+export function storedTodayProblem(db: DB): SyncProblem | null {
+  if (!immichConfig()) return null;
+  const row = syncRow(db, 'today');
+  if (!row?.error) return null;
+  return isSyncProblem(row.problem) ? row.problem : null;
+}
+
 /** The contract's status in one place, so every surface answers the same. */
 export function statusOf(asOf: string | null, at: number): PensieveStatus {
   if (!immichConfig() && !isPensieveDemo()) return 'not_connected';
@@ -129,23 +147,44 @@ export function statusOf(asOf: string | null, at: number): PensieveStatus {
 function recordGood(db: DB, kind: SyncRow['kind'], day: string | null, payload: unknown, at: number): void {
   const stamp = new Date(at).toISOString();
   db.query(
-    `INSERT INTO pensieve_sync (kind, day, as_of, attempted_at, error, payload) VALUES (?, ?, ?, ?, NULL, ?)
+    `INSERT INTO pensieve_sync (kind, day, as_of, attempted_at, error, problem, payload) VALUES (?, ?, ?, ?, NULL, NULL, ?)
      ON CONFLICT(kind) DO UPDATE SET day = excluded.day, as_of = excluded.as_of,
-       attempted_at = excluded.attempted_at, error = NULL, payload = excluded.payload`,
+       attempted_at = excluded.attempted_at, error = NULL, problem = NULL, payload = excluded.payload`,
   ).run(kind, day, stamp, stamp, JSON.stringify(payload));
 }
 
 /** A failure keeps the last good payload and its asOf; it records only when and why. */
-function recordFailure(db: DB, kind: SyncRow['kind'], message: string, at: number): void {
+function recordFailure(db: DB, kind: SyncRow['kind'], message: string, at: number, problem: SyncProblem | null = null): void {
   const stamp = new Date(at).toISOString();
   db.query(
-    `INSERT INTO pensieve_sync (kind, attempted_at, error) VALUES (?, ?, ?)
-     ON CONFLICT(kind) DO UPDATE SET attempted_at = excluded.attempted_at, error = excluded.error`,
-  ).run(kind, stamp, message);
+    `INSERT INTO pensieve_sync (kind, attempted_at, error, problem) VALUES (?, ?, ?, ?)
+     ON CONFLICT(kind) DO UPDATE SET attempted_at = excluded.attempted_at, error = excluded.error, problem = excluded.problem`,
+  ).run(kind, stamp, message, problem);
+}
+
+/** The album search asked Immich for a shared album and Immich said no. */
+class AlbumRejected extends Error {
+  constructor(readonly original: ImmichError) {
+    super(original.message);
+  }
 }
 
 function failureText(error: unknown): string {
+  if (error instanceof AlbumRejected) return error.original.message;
   return error instanceof ImmichError ? error.message : 'Pensieve could not read Immich';
+}
+
+/** The plain reason behind a failed sync, or null when it is not one of the known kinds. */
+export function failureProblem(error: unknown): SyncProblem | null {
+  if (error instanceof AlbumRejected) return 'album';
+  if (!(error instanceof ImmichError)) return null;
+  const { status, message } = error;
+  if (status === null) return /gave up|stopped answering/.test(message) ? 'timeout' : 'unreachable';
+  if (status === 401 || status === 403) return 'key';
+  if (status === 404) return 'url';
+  if (status >= 500 || status === 429) return 'server';
+  if (status >= 400) return null;
+  return message.startsWith('Immich sent ') ? 'bad_reply' : null;
 }
 
 /** `2016-02-29` exists; `2017-02-29` does not, and that year simply has no such day. */
@@ -244,11 +283,17 @@ function fallbackYears(items: readonly StoredItem[]): StoredYear[] {
 
 /** The fallback photos: the newest uploads in the library, or the chosen album's, newest first. */
 async function pullFallback(cfg: ImmichConfig, choice: FallbackChoice, signal?: AbortSignal): Promise<StoredYear[]> {
-  const items = storedItems(await searchMetadata(cfg, {
-    ...(choice.kind === 'album' ? { albumIds: [choice.albumId] } : {}),
-    size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc',
-  }, signal));
-  return fallbackYears(items);
+  try {
+    const items = storedItems(await searchMetadata(cfg, {
+      ...(choice.kind === 'album' ? { albumIds: [choice.albumId] } : {}),
+      size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc',
+    }, signal));
+    return fallbackYears(items);
+  } catch (error) {
+    // Immich 3.x answers 400 when the album is missing or not shared with the key's user.
+    if (choice.kind === 'album' && error instanceof ImmichError && error.status === 400) throw new AlbumRejected(error);
+    throw error;
+  }
 }
 
 /**
@@ -320,7 +365,7 @@ export function syncPensieve(db: DB, at = Date.now()): Promise<SyncOutcome> {
       recordGood(db, 'people', null, people, at);
     } catch (e) {
       error = failureText(e);
-      recordFailure(db, 'people', error, at);
+      recordFailure(db, 'people', error, at, failureProblem(e));
     }
     try {
       const payload = await pullToday(cfg, day);
@@ -330,7 +375,7 @@ export function syncPensieve(db: DB, at = Date.now()): Promise<SyncOutcome> {
         : { result: 'synced', day, years: payload.years.length, total: payload.total, people: people?.length ?? 0 };
     } catch (e) {
       const message = failureText(e);
-      recordFailure(db, 'today', message, at);
+      recordFailure(db, 'today', message, at, failureProblem(e));
       return { result: 'failed', day, error: message };
     }
   })();

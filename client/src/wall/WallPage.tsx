@@ -159,6 +159,7 @@ function WallStage() {
       setBoard({ panel: next, asked });
       setSeason(next.season ?? BASE_SEASON);
       setCoinName(next.branding?.coinName);
+      if (typeof document !== 'undefined') document.title = next.branding?.houseName?.trim() || 'The Burrow';
     },
     now: Date.now,
     onHeard: setHeardAt,

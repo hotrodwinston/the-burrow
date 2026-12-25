@@ -17,7 +17,7 @@ export type PhotoView =
 export function photoCard(block: PensievePanelBlock | null | undefined, index: number): PhotoView {
   if (!block) return { kind: 'empty', line: 'The family photos are not on the wall.' };
   const slides = wallSlides(block);
-  if (slides.length === 0) return { kind: 'empty', line: statusLine(block.status, false) ?? 'No photos from this day yet.' };
+  if (slides.length === 0) return { kind: 'empty', line: statusLine(block.status, false, block.problem) ?? 'No photos from this day yet.' };
   const at = ((index % slides.length) + slides.length) % slides.length;
   const slide = slides[at]!;
   const caption = fallbackTitle(slide.fallback) ?? `On this day, ${slide.year}`;

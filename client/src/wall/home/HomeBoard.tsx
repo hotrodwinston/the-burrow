@@ -55,6 +55,7 @@ export function HomeBoard({
   places?: readonly WallPlaceId[];
 }) {
   const blocks = panel?.blocks;
+  const houseName = panel?.branding?.houseName?.trim() || 'The Burrow';
   const turn = usePensieveTurn(wallSlides(blocks?.pensieve).length);
   const day = houseDay(now);
   const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
@@ -66,12 +67,12 @@ export function HomeBoard({
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
-      <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} />
+      <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} houseName={houseName} />
       <TodayCard calendar={blocks?.calendar} now={now} health={panel?.health?.calendar} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {pinned.length > 0 || announceText ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} announceText={announceText} /></div> : null}
-      <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} />
+      <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} houseName={houseName} />
       <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
       <Dock onDoor={onDoor} pat={pat} ask={panel?.assistant?.configured === true} />
     </div>

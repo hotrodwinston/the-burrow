@@ -121,6 +121,7 @@ export const pensieve: BurrowModule = {
     ...laneList(faces, faces.MIGRATIONS),
     ...laneList(front, front.MIGRATIONS),
     ...laneList(motion, motion.MIGRATIONS),
+    { name: 'pensieve/005_sync_problem.sql', sql: readFileSync(join(import.meta.dir, '005_sync_problem.sql'), 'utf8') },
   ],
   routes: [
     { method: 'GET', path: '/today', scope: 'pensieve:read', handler: ctx => {

@@ -2151,7 +2151,9 @@ export type PensieveYearPage = { status: PensieveStatus; year: number; page: num
 export type PensieveDay = { status: PensieveStatus; date: string; year: number; ago: string; items: PensieveItem[] };
 /** Opt-in stand-in when a day has no earlier-year photos: recent uploads or a chosen Immich album. */
 export type PensieveFallback = 'recent' | 'album';
-export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[]; fallback?: PensieveFallback };
+/** The plain reason a photo sync failed, for the words the surfaces show. */
+export type PensieveSyncProblem = 'unreachable' | 'timeout' | 'key' | 'album' | 'url' | 'server' | 'bad_reply';
+export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[]; fallback?: PensieveFallback; problem?: PensieveSyncProblem };
 export type PensievePerson = { id: string; name: string; immichName: string; userId: string | null; face: string };
 export type PensieveSearch = { query: string; status: PensieveStatus; items: PensieveItem[] };
 export type PensievePeople = { status: PensieveStatus; people: PensievePerson[] };
@@ -2169,6 +2171,7 @@ export type PensieveWidget = {
   dayYears: number[];
   years: { year: number; ago: string; item: PensieveItem }[];
   fallback?: PensieveFallback;
+  problem?: PensieveSyncProblem;
 };
 /** The kitchen wall: images only, each `src` a panel route for today's set. */
 export type PensieveSlide = { year: number; ago: string; people: string[]; place: string | null; src: string; fallback?: PensieveFallback };
@@ -2186,6 +2189,7 @@ export type PensievePanelBlock = {
   status: PensieveStatus;
   asOf: string | null;
   slides: PensieveSlide[];
+  problem?: PensieveSyncProblem;
   /** Lane C's: the eight family members in family order. */
   people?: WallPerson[];
   /** Lane F's. */

@@ -55,7 +55,7 @@ export type PensieveWallPaneProps = {
 export function PensieveWallPane({ block, index, now = new Date(), onOpen, loaded, onLoaded, onFailed }: PensieveWallPaneProps) {
   if (!block) return null;
   const slides = wallSlides(block);
-  const line = statusLine(block.status, slides.length > 0);
+  const line = statusLine(block.status, slides.length > 0, block.problem);
   const stale = staleLine(block.status, block.asOf, now);
   if (line) {
     return (

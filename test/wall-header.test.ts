@@ -8,6 +8,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { houseClock, houseLostLine, HOUSE_TZ, LOST_AFTER_MS, CLOCK_TICK_MS } from '../client/src/wall/home/header.ts';
 import { WallHeader } from '../client/src/wall/home/WallHeader.tsx';
+import { HomeBoard } from '../client/src/wall/home/HomeBoard.tsx';
+import type { WallPanel } from '../client/src/wall/contract.ts';
 import { createPanelReader } from '../client/src/wall/home/reader.ts';
 
 describe('wall header · clock', () => {
@@ -28,6 +30,21 @@ describe('wall header · clock', () => {
     expect(html).toContain('The Burrow');
     expect(html).toContain('2:34');
     expect(html).toContain('Saturday 21 November');
+  });
+
+  test('the header shows the house name set in the admin section', () => {
+    const now = new Date('2026-11-21T20:34:10Z');
+    const custom = renderToStaticMarkup(createElement(WallHeader, { now, lost: null, houseName: 'The Oak House' }));
+    expect(custom).toContain('The Oak House');
+    expect(custom).not.toContain('The Burrow');
+    const blank = renderToStaticMarkup(createElement(WallHeader, { now, lost: null, houseName: '   ' }));
+    expect(blank).toContain('The Burrow');
+    const board = renderToStaticMarkup(createElement(HomeBoard, {
+      panel: { branding: { houseName: 'The Oak House', dailyTitle: 'The Daily Oak', coinName: 'Oak Koin' }, blocks: {} } as unknown as WallPanel,
+      now, lost: null, onDoor: () => {}, onRing: () => {}, pat: null,
+    }));
+    expect(board).toContain('The Oak House');
+    expect(board).not.toContain('The Burrow');
   });
 });
 

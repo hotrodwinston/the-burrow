@@ -24,6 +24,7 @@ import {
   namesLine,
   pensieveSrc,
   photosAndVideos,
+  problemLine,
   staleLine,
   statusLine,
   takenDateLine,
@@ -577,8 +578,9 @@ export function PensieveChapters({
       </section>
     );
   }
-  const line = statusLine(today.status, years.length > 0);
+  const line = statusLine(today.status, years.length > 0, today.problem);
   const stale = staleLine(today.status, today.asOf, now);
+  const staleReason = problemLine(today.problem);
   const total = years.reduce((sum, entry) => sum + entry.count, 0);
   const videos = years.reduce((sum, entry) => sum + entry.videos, 0);
   const heading = fallbackTitle(today.fallback) ?? 'On this day';
@@ -591,7 +593,7 @@ export function PensieveChapters({
     <section aria-label={heading}>
       <SectionHead title={heading} count={count} />
       {line ? <SheetLine status={today.status}>{line}</SheetLine> : null}
-      {stale && !line ? <p className="pv-stale" role="status">These are the photos {stale}: the house photo server has not answered since.</p> : null}
+      {stale && !line ? <p className="pv-stale" role="status">These are the photos {stale}: the house photo server has not answered since.{staleReason ? ` ${staleReason}` : ''}</p> : null}
       {years.length > 0 ? (
         <div className="pv-chapters">
           {years.map((entry) => {

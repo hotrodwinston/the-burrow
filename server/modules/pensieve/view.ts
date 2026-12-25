@@ -13,11 +13,11 @@ import { dayOf, tz } from '../calendar/time.ts';
 import { immichConfig, searchMetadata, searchMetadataPage, searchSmart, type ImmichConfig } from './immich.ts';
 import { agoWords, rankImages, renderItem, storedItems, uuid, type PensieveItem, type PensieveStatus, type StoredItem } from './items.ts';
 import { familyPerson, mappedNames, mappedUsers, mappingRows } from './mapping.ts';
-import { pullDay, statusOf, storedPeople, storedToday, yearWindow, type FallbackKind, type LibraryYear } from './sync.ts';
+import { pullDay, statusOf, storedPeople, storedToday, storedTodayProblem, yearWindow, type FallbackKind, type LibraryYear, type SyncProblem } from './sync.ts';
 import { demoPensieveStoredView, isPensieveDemo } from '../../demo/index.ts';
 
 export type PensieveYear = { year: number; ago: string; count: number; videos: number; items: PensieveItem[] };
-export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[]; fallback?: FallbackKind };
+export type PensieveToday = { status: PensieveStatus; asOf: string | null; date: string; total: number; years: PensieveYear[]; fallback?: FallbackKind; problem?: SyncProblem };
 export type PensievePerson = { id: string; name: string; immichName: string; userId: string | null; face: string };
 export type PensieveSlide = { year: number; ago: string; people: string[]; place: string | null; src: string; fallback?: FallbackKind };
 /** Every year the library holds, newest first; `first` and `last` are its oldest and newest (C42). */
@@ -72,7 +72,11 @@ function storedView(db: DB): StoredView | null {
 
 export function todayView(db: DB, at: number, viewerId: string | null): PensieveToday {
   const stored = storedView(db);
-  if (!stored) return { status: statusOf(null, at), asOf: null, date: dayOf(at, tz()), total: 0, years: [] };
+  const problem = storedTodayProblem(db);
+  if (!stored) {
+    const status = statusOf(null, at);
+    return { status, asOf: null, date: dayOf(at, tz()), total: 0, years: [], ...(status !== 'not_connected' && problem ? { problem } : {}) };
+  }
   const names = mappedNames(db, viewerId);
   return {
     status: statusOf(stored.asOf, at),
@@ -80,6 +84,7 @@ export function todayView(db: DB, at: number, viewerId: string | null): Pensieve
     date: stored.day,
     total: stored.total,
     ...(stored.fallback ? { fallback: stored.fallback } : {}),
+    ...(problem ? { problem } : {}),
     years: stored.years.map((year) => ({
       year: year.year, ago: year.ago, count: year.count, videos: year.videos, items: year.items.map((item) => renderItem(item, names)),
     })),
@@ -108,6 +113,7 @@ export function widgetView(db: DB, at: number, viewerId: string | null) {
   return {
     status: today.status, asOf: today.asOf, total: today.total, dayYears: today.years.map((year) => year.year), years,
     ...(today.fallback ? { fallback: today.fallback } : {}),
+    ...(today.problem ? { problem: today.problem } : {}),
   };
 }
 
@@ -560,7 +566,9 @@ export function wallImageIds(db: DB): Set<string> {
 
 export function panelView(db: DB, at: number) {
   const { asOf, slides } = slidesView(db);
-  return { status: statusOf(asOf, at), asOf, slides };
+  const status = statusOf(asOf, at);
+  const problem = storedTodayProblem(db);
+  return { status, asOf, slides, ...(problem ? { problem } : {}) };
 }
 
 /** Named, unhidden people as the family sees them, mapping applied. */

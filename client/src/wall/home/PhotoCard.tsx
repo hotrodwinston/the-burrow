@@ -13,13 +13,15 @@ import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting,
  * memories viewer on that photo (run ISA burrow-wall-memories, ISC-1). The
  * fallback is not a control and opens nothing (ISC-4).
  */
-export function PhotoCard({ block, index, onOpen, health }: {
+export function PhotoCard({ block, index, onOpen, health, houseName }: {
   block: PensievePanelBlock | null | undefined;
   index: number;
   /** Open the memories viewer on the photo at this address. */
   onOpen?: (src: string) => void;
   /** Sample or disconnected photos: the card says so, top right. */
   health?: IntegrationHealth;
+  /** The house name saved in the admin section; defaults to The Burrow. */
+  houseName?: string;
 }) {
   // Each failed photo with its own retry deadline (photo.ts): one failing never moves another's.
   const [failures, setFailures] = useState<PhotoFailures>(NO_PHOTO_FAILURES);
@@ -54,7 +56,7 @@ export function PhotoCard({ block, index, onOpen, health }: {
             <span className="wall-pic-seal" aria-hidden="true" />
             <p>{view.kind === 'empty' ? view.line : 'That photo would not open.'}</p>
           </div>
-          <div className="wall-cap"><b>The Burrow</b><span>on this day</span></div>
+          <div className="wall-cap"><b>{houseName?.trim() || 'The Burrow'}</b><span>on this day</span></div>
         </>
       )}
     </section>

@@ -57,6 +57,11 @@ describe('wall photo · empty', () => {
       expect(html).toMatch(/The Burrow|photo/i);
     }
     expect(photoCard({ ...BLOCK, slides: [] }, 0)).toMatchObject({ line: 'No photos from this day yet.' });
+    expect(photoCard({ ...BLOCK, status: 'offline', asOf: null, slides: [], problem: 'unreachable' }, 0))
+      .toMatchObject({ line: expect.stringContaining('Immich could not be reached') });
+    const named = renderToStaticMarkup(createElement(PhotoCard, { block: { ...BLOCK, slides: [] }, index: 0, houseName: 'The Oak House' }));
+    expect(named).toContain('<b>The Oak House</b>');
+    expect(named).not.toContain('<b>The Burrow</b>');
   });
 });
 

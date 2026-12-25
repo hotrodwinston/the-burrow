@@ -21,6 +21,7 @@ import {
   namesLine,
   pensieveHomeRow,
   pensieveSrc,
+  problemLine,
   photosAndVideos,
   photoVideoWords,
   staleLine,
@@ -133,6 +134,14 @@ describe('the shared words (pensieve.ts)', () => {
     expect(statusLine('ok', false)).toBe('No photos from this day yet.');
     expect(statusLine('ok', true)).toBeNull();
     expect(statusLine('stale', true)).toBeNull();
+    // A failed sync says why, and only when there is a reason to show.
+    expect(problemLine(null)).toBeNull();
+    expect(statusLine('offline', false, 'key')).toContain('refused the API key');
+    expect(statusLine('offline', false, 'album')).toContain('refused the album');
+    expect(statusLine('offline', false, 'unreachable')).toContain('could not be reached');
+    expect(statusLine('offline', true, 'key')).toBeNull();
+    expect(statusLine('not_connected', false, 'key')).toBe('Memories cannot reach the house photo server yet.');
+    expect(statusLine('ok', false, 'server')).toContain('answered with an error');
     expect(staleLine('ok', AS_OF, NOW)).toBeNull();
     expect(staleLine('stale', AS_OF, NOW)).toBe('as of 9:40 AM');
     expect(staleLine('stale', new Date(2026, 9, 30, 21, 5).toISOString(), NOW)).toBe('as of Oct 30, 9:05 PM');
@@ -207,6 +216,9 @@ describe('C29 the home: a Pensieve row inside The house card (mockup A)', () => 
     }
     expect(house({ status: 'ok', asOf: AS_OF, total: 0, dayYears: [], years: [] })).toContain('No photos from this day yet.');
     expect(house({ ...WIDGET, status: 'stale' })).toContain('4 Halloweens, 2012 to 2025 · as of 9:40 AM');
+    const refused = house({ status: 'offline', asOf: null, total: 0, dayYears: [], years: [], problem: 'key' });
+    expect(refused).toContain('Immich refused the API key');
+    expect(refused).not.toContain('not answering right now');
   });
 
   test('a year whose thumb is not a Burrow route is dropped, never drawn', () => {
@@ -237,7 +249,7 @@ describe('C30 the wall: one memory at a time, turning every 30 s (mockup A)', ()
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('<PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />');
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('usePensieveTurn(wallSlides(blocks.pensieve).length)');
     expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('usePensieveTurn(wallSlides(blocks?.pensieve).length)');
-    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} />');
+    expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} houseName={houseName} />');
     expect(source('client/src/wall/home/photo.ts')).toContain('export const PHOTO_TURN_MS = PENSIEVE_TURN_MS;');
   });
 
@@ -274,6 +286,9 @@ describe('C30 the wall: one memory at a time, turning every 30 s (mockup A)', ()
     expect(wall(0, { status: 'offline', asOf: null, slides: [] })).toContain('The house photo server is not answering right now.');
     expect(wall(0, { status: 'ok', asOf: AS_OF, slides: [] })).toContain('No photos from this day yet.');
     expect(wall(0, { ...block, status: 'stale' })).toContain('<div class="pv-wall-asof">as of 9:40 AM</div>');
+    const rejected = wall(0, { status: 'offline', asOf: null, slides: [], problem: 'album' });
+    expect(rejected).toContain('Immich refused the album');
+    expect(rejected).not.toContain('not answering right now');
   });
 });
 
@@ -319,6 +334,10 @@ describe('C31 the page: search on top, chapters, faces, the year rail', () => {
     expect(chapters({ ...today, status: 'offline', years: [] })).toContain('The house photo server is not answering right now.');
     expect(chapters({ ...today, years: [] })).toContain('No photos from this day yet.');
     expect(chapters({ ...today, status: 'stale' })).toContain('These are the photos as of 9:40 AM');
+    const unreachable = chapters({ ...today, status: 'offline', years: [], problem: 'unreachable' });
+    expect(unreachable).toContain('Immich could not be reached');
+    expect(unreachable).not.toContain('not answering right now');
+    expect(chapters({ ...today, status: 'stale', problem: 'key' })).toContain('Immich refused the API key');
   });
 
   test('the family’s faces open their photos; the rail marks its year with a dot and aria-pressed', () => {

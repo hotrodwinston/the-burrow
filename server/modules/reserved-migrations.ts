@@ -18,6 +18,7 @@ export const RESERVED_MIGRATIONS = {
   'pensieve/002_faces.sql': 'lane C: faces and the names a parent lists (F1)',
   'pensieve/003_front.sql': "lane F: the Daily Burrow's night hours (F5)",
   'pensieve/004_motion.sql': "lane F: the kept Live Photo clips, if they need a table (F5)",
+  'pensieve/005_sync_problem.sql': 'the short problem code for a failed photo sync',
   'grocery/003_dinner.sql': 'lane D10: dinner (F10)',
   'tasks/004_pin_wait.sql': 'held: the PIN wait (ISC-125), until Alex decides how it behaves',
   'tasks/005_koin.sql': 'lane G: Burrow Koin (F9)',

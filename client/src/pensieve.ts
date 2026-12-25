@@ -1,4 +1,4 @@
-import type { PensieveFallback, PensieveItem, PensieveLibrary, PensieveStatus, PensieveWidget } from './api.ts';
+import type { PensieveFallback, PensieveItem, PensieveLibrary, PensieveStatus, PensieveSyncProblem, PensieveWidget } from './api.ts';
 
 /**
  * PENSIEVE — the words the three surfaces share (run ISA burrow-pensieve, F5).
@@ -59,13 +59,32 @@ export function formatAsOf(iso: string | null | undefined, now: Date = new Date(
   return `${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
+/** What each failed photo sync means, in words a person can act on. */
+const PROBLEM_LINES: Record<PensieveSyncProblem, string> = {
+  unreachable: 'Immich could not be reached. Check that Immich is running and the URL in the settings page is right.',
+  timeout: 'Immich took too long to answer. Try again in a moment.',
+  key: 'Immich refused the API key or it cannot read photos. Check the key in the settings page.',
+  album: "Immich refused the album. Share it with the API key's user, or check the album link in the settings page.",
+  url: 'Immich could not find the photo API at that URL. Check the Immich URL in the settings page.',
+  server: 'Immich answered with an error. Try again later.',
+  bad_reply: 'Immich sent an answer Memories could not read. Check the Immich URL in the settings page.',
+};
+
+/** The reason a failed sync shows, or null when there is no known reason. */
+export function problemLine(problem: PensieveSyncProblem | null | undefined): string | null {
+  return problem ? PROBLEM_LINES[problem] ?? null : null;
+}
+
 /**
  * The one plain line a surface shows when it has no photos to show. Null means
  * "there is something to draw". `stale` still draws its photos: its words are
- * the "as of" beside them, from `staleLine`.
+ * the "as of" beside them, from `staleLine`. When the last sync failed and
+ * the server knows why, that plain reason takes the place of the generic line.
  */
-export function statusLine(status: PensieveStatus, hasPhotos: boolean): string | null {
+export function statusLine(status: PensieveStatus, hasPhotos: boolean, problem?: PensieveSyncProblem | null): string | null {
   if (status === 'not_connected') return 'Memories cannot reach the house photo server yet.';
+  const reason = problemLine(problem);
+  if (!hasPhotos && reason) return reason;
   if (status === 'offline' && !hasPhotos) return 'The house photo server is not answering right now.';
   if (!hasPhotos) return 'No photos from this day yet.';
   return null;
@@ -189,7 +208,7 @@ export type PensieveHomeRowModel =
  */
 export function pensieveHomeRow(widget: PensieveWidget, now: Date = new Date()): PensieveHomeRowModel {
   const years = widget.years.filter((entry) => pensieveSrc(entry.item.thumb) !== null);
-  const line = statusLine(widget.status, years.length > 0);
+  const line = statusLine(widget.status, years.length > 0, widget.problem);
   if (line) return { kind: 'line', line };
   const named = years.filter((entry) => entry.item.people.length > 0);
   const strip = [...named, ...years.filter((entry) => entry.item.people.length === 0)].slice(0, 3);
