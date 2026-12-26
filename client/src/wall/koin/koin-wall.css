@@ -8,7 +8,8 @@
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   height: 52px; max-width: 160px; padding: 0 18px 0 7px; border-radius: 999px;
   background: linear-gradient(180deg, var(--kit-koin-1), var(--kit-koin-2));
-  box-shadow: inset 0 -3px 0 var(--kit-koin-edge), 0 0 0 2px var(--gold);
+  /* Both shadows sit inside the pill: its place clips at the pill's own 52 px height, so an outer ring loses its top and bottom. */
+  box-shadow: inset 0 -3px 0 var(--kit-koin-edge), inset 0 0 0 2px var(--gold);
   color: var(--gold-ink); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap;
 }
 .wall-koin-mark { flex: none; width: 38px; height: 38px; border-radius: 50%; }
@@ -16,7 +17,7 @@
 :is(.wall-koin-mark, .wall-koin-drop, .tasks-pays-mark, .koin-purse-coin, .koin-row-pic, .koin-item-pic) > .wall-kit-picture { display: block; }
 .wall-koin > b { font-size: 34px; font-weight: 700; line-height: 1; }
 /* A debt is said in words, "owes 5", never by colour alone. */
-.wall-koin[data-owes="true"] { padding: 0 18px; background: var(--surface); box-shadow: 0 0 0 2px var(--ink-2); color: var(--ink); }
+.wall-koin[data-owes="true"] { padding: 0 18px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink-2); color: var(--ink); }
 .wall-koin-owes { display: inline-flex; align-items: baseline; gap: 8px; }
 .wall-koin-owes small { font-size: 22px; font-weight: 600; }
 .wall-koin-owes b { font-size: 32px; font-weight: 700; line-height: 1; }
