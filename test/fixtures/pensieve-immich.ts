@@ -26,6 +26,7 @@ export type FakeAsset = {
   exifInfo?: Record<string, unknown>;
   people?: FakePerson[];
   albumIds?: string[];
+  livePhotoVideoId?: string;
 };
 export type Seen = { method: string; path: string; search: string; key: string | null; range: string | null; body: unknown; url: string };
 
@@ -137,7 +138,15 @@ export function localToday(ms = Date.now()): string {
   return dayOf(ms, ZONE);
 }
 
-type Options = { key: string; assets: FakeAsset[]; people?: FakePerson[]; smart?: Record<string, string[]>; fail?: (path: string) => Response | null };
+type Options = {
+  key: string;
+  assets: FakeAsset[];
+  people?: FakePerson[];
+  smart?: Record<string, string[]>;
+  /** Ids of the assets the key's user owns; absent means every asset. Empty models a family account with no photos of its own. */
+  owned?: string[];
+  fail?: (path: string, url: URL) => Response | null;
+};
 
 function visibleRow(a: FakeAsset, withPeople: boolean, withExif: boolean) {
   const { people, exifInfo, ...rest } = a;
@@ -154,6 +163,8 @@ export function fakeImmich(options: Options) {
   const seen: Seen[] = [];
   const byId = new Map(options.assets.map((a) => [a.id, a]));
   const people = options.people ?? Object.values(PEOPLE);
+  const owned = (a: FakeAsset) => !options.owned || options.owned.includes(a.id);
+  const shown = (a: FakeAsset) => !a.isArchived && !a.isTrashed && (a.visibility === undefined || a.visibility === 'timeline');
   const server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
@@ -163,21 +174,59 @@ export function fakeImmich(options: Options) {
       if (req.method === 'POST') body = await req.json().catch(() => null);
       seen.push({ method: req.method, path: url.pathname, search: url.search, key: req.headers.get('x-api-key'), range: req.headers.get('range'), body, url: req.url });
       if (req.headers.get('x-api-key') !== options.key) return Response.json({ message: 'Invalid API key' }, { status: 401 });
-      const failed = options.fail?.(url.pathname);
+      const failed = options.fail?.(url.pathname, url);
       if (failed) return failed;
       const path = url.pathname;
       let m: RegExpExecArray | null;
       if (req.method === 'GET' && path === '/api/timeline/buckets') {
+        const albumId = url.searchParams.get('albumId');
+        const rows = albumId
+          ? options.assets.filter((a) => (a.albumIds ?? []).includes(albumId) && shown(a))
+          : options.assets.filter(owned);
         const counts = new Map<string, number>();
-        for (const a of options.assets) {
+        for (const a of rows) {
           const bucket = `${a.localDateTime.slice(0, 7)}-01T00:00:00.000Z`;
           counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
         }
         return Response.json([...counts].map(([timeBucket, count]) => ({ timeBucket, count })));
       }
+      if (req.method === 'GET' && path === '/api/timeline/bucket') {
+        const albumId = url.searchParams.get('albumId');
+        const month = (url.searchParams.get('timeBucket') ?? '').slice(0, 7);
+        const inMonth = (a: FakeAsset) => a.localDateTime.slice(0, 7) === month && shown(a);
+        const rows = albumId
+          ? options.assets.filter((a) => (a.albumIds ?? []).includes(albumId) && inMonth(a))
+          : options.assets.filter((a) => owned(a) && inMonth(a));
+        return Response.json({
+          id: rows.map((a) => a.id),
+          ownerId: rows.map(() => '00000000-0000-4000-8000-000000000000'),
+          ratio: rows.map((a) => {
+            const ex = a.exifInfo ?? {};
+            const w = Number(ex.exifImageWidth);
+            const h = Number(ex.exifImageHeight);
+            return w > 0 && h > 0 ? w / h : 1;
+          }),
+          isFavorite: rows.map(() => false),
+          visibility: rows.map((a) => a.visibility ?? 'timeline'),
+          isTrashed: rows.map((a) => Boolean(a.isTrashed)),
+          isImage: rows.map((a) => a.type === 'IMAGE'),
+          thumbhash: rows.map(() => null),
+          createdAt: rows.map((a) => a.fileCreatedAt),
+          fileCreatedAt: rows.map((a) => a.fileCreatedAt),
+          localOffsetHours: rows.map((a) => (Date.parse(a.localDateTime) - Date.parse(a.fileCreatedAt)) / 3_600_000),
+          duration: rows.map((a) => (a.type === 'VIDEO' && typeof a.duration === 'string'
+            ? a.duration.split(':').reduce((sum, part) => sum * 60 + Number.parseFloat(part), 0) * 1000
+            : null)),
+          projectionType: rows.map(() => null),
+          livePhotoVideoId: rows.map((a) => a.livePhotoVideoId ?? null),
+          city: rows.map((a) => a.exifInfo?.city ?? null),
+          country: rows.map((a) => a.exifInfo?.country ?? null),
+        });
+      }
       if (req.method === 'POST' && path === '/api/search/metadata') {
         const b = body as { takenAfter?: string; takenBefore?: string; personIds?: string[]; albumIds?: string[]; size?: number; page?: number; order?: string; withPeople?: boolean; withExif?: boolean };
-        let items = options.assets.filter((a) => (!b.takenAfter || a.fileCreatedAt >= b.takenAfter) && (!b.takenBefore || a.fileCreatedAt <= b.takenBefore)
+        // Searches only reach the key user's own assets, as Immich does for an album shared from another account.
+        let items = options.assets.filter((a) => owned(a) && (!b.takenAfter || a.fileCreatedAt >= b.takenAfter) && (!b.takenBefore || a.fileCreatedAt <= b.takenBefore)
           && (!b.personIds || b.personIds.every((id) => (a.people ?? []).some((p) => p.id === id)))
           && (!b.albumIds || b.albumIds.some((id) => (a.albumIds ?? []).includes(id))));
         items = items.sort((x, y) => (b.order === 'desc' ? y.fileCreatedAt.localeCompare(x.fileCreatedAt) : x.fileCreatedAt.localeCompare(y.fileCreatedAt)));
@@ -187,16 +236,6 @@ export function fakeImmich(options: Options) {
         const slice = items.slice((page - 1) * size, page * size);
         const nextPage = items.length > page * size ? String(page + 1) : null;
         return Response.json({ assets: { items: slice.map((a) => visibleRow(a, !!b.withPeople, !!b.withExif)), nextPage } });
-      }
-      if (req.method === 'POST' && path === '/api/search/random') {
-        const b = body as { albumIds?: string[]; size?: number; withPeople?: boolean; withExif?: boolean };
-        const items = options.assets.filter((a) => !b.albumIds || b.albumIds.some((id) => (a.albumIds ?? []).includes(id)));
-        for (let i = items.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [items[i], items[j]] = [items[j]!, items[i]!];
-        }
-        const size = b.size ?? 100;
-        return Response.json(items.slice(0, size).map((a) => visibleRow(a, !!b.withPeople, !!b.withExif)));
       }
       if (req.method === 'POST' && path === '/api/search/smart') {
         const b = body as { query: string; size?: number; withExif?: boolean };

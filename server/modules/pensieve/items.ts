@@ -39,6 +39,8 @@ export type StoredItem = {
   livePhotoVideoId?: string;
 };
 
+import type { TimelineBucketAssets } from './immich.ts';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** An Immich id, lower-cased, or null for anything that is not exactly a UUID. */
@@ -141,6 +143,39 @@ export function storedItems(values: readonly unknown[]): StoredItem[] {
     }
   }
   return out;
+}
+
+/**
+ * One month of an album's timeline as Pensieve keeps it. Immich sends this
+ * endpoint as parallel lists instead of asset objects, and it holds no
+ * people; the local time comes from the UTC time plus the photo's offset, and
+ * the size from the aspect ratio.
+ */
+export function timelineStoredItems(bucket: TimelineBucketAssets): StoredItem[] {
+  const rows: unknown[] = [];
+  for (let i = 0; i < bucket.id.length; i++) {
+    const fileCreatedAt = bucket.fileCreatedAt?.[i];
+    if (typeof fileCreatedAt !== 'string') continue;
+    const rawOffset = Number(bucket.localOffsetHours?.[i] ?? 0);
+    const local = new Date(Date.parse(fileCreatedAt) + (Number.isFinite(rawOffset) ? rawOffset : 0) * 3_600_000);
+    const ratio = Number(bucket.ratio?.[i]);
+    const ms = bucket.duration?.[i];
+    rows.push({
+      id: bucket.id[i],
+      type: bucket.isImage?.[i] === false ? 'VIDEO' : 'IMAGE',
+      fileCreatedAt,
+      localDateTime: Number.isNaN(local.getTime()) ? fileCreatedAt : local.toISOString(),
+      visibility: bucket.visibility?.[i],
+      isTrashed: bucket.isTrashed?.[i],
+      livePhotoVideoId: bucket.livePhotoVideoId?.[i],
+      duration: typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? (ms / 1000).toFixed(2) : undefined,
+      width: ratio > 0 ? Math.round(ratio * 1000) : 0,
+      height: ratio > 0 ? 1000 : 0,
+      exifInfo: { city: bucket.city?.[i] ?? undefined },
+      people: [],
+    });
+  }
+  return storedItems(rows);
 }
 
 export const YEAR_ITEMS = 12;

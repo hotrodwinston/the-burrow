@@ -14,8 +14,8 @@
 
 import type { DB } from '../../db.ts';
 import { dayOf, shiftDay, startOfDay, tz } from '../calendar/time.ts';
-import { ImmichError, immichConfig, listPeople, searchMetadata, searchMetadataAll, searchRandom, timelineBuckets, type ImmichConfig, type TimelineBucket } from './immich.ts';
-import { assetPeople, rankImages, rankYear, storedItems, uuid, type PensieveStatus, type StoredItem, type StoredPerson } from './items.ts';
+import { albumTimelineBucket, albumTimelineBuckets, ImmichError, immichConfig, listPeople, searchMetadata, searchMetadataAll, timelineBuckets, type ImmichConfig, type TimelineBucket } from './immich.ts';
+import { assetPeople, rankImages, rankYear, storedItems, timelineStoredItems, uuid, type PensieveStatus, type StoredItem, type StoredPerson } from './items.ts';
 import { sweepOrphans } from './cache.ts';
 import { isPensieveDemo } from '../../demo/index.ts';
 
@@ -281,15 +281,50 @@ function fallbackYears(items: readonly StoredItem[]): StoredYear[] {
     });
 }
 
+/** Most month buckets read for one album fallback: enough for variety without walking a huge album. */
+export const ALBUM_BUCKET_READS = 24;
+
+/** Fisher-Yates: the same items in a fresh random order. */
+function shuffled<T>(items: readonly T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * Random photos from one album, up to FALLBACK_SIZE. Reads the album's own
+ * timeline: it returns every contributor's photos to an album member, while
+ * Immich's searches leave out photos owned by other accounts.
+ */
+async function pullAlbum(cfg: ImmichConfig, albumId: string, signal?: AbortSignal): Promise<StoredItem[]> {
+  const buckets = await albumTimelineBuckets(cfg, albumId, signal);
+  const pool: StoredItem[] = [];
+  const seen = new Set<string>();
+  for (const bucket of shuffled(buckets).slice(0, ALBUM_BUCKET_READS)) {
+    const items = timelineStoredItems(await albumTimelineBucket(cfg, albumId, bucket.timeBucket, signal));
+    for (const item of items) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        pool.push(item);
+      }
+    }
+    if (pool.length >= FALLBACK_SIZE * 3) break;
+  }
+  return shuffled(pool).slice(0, FALLBACK_SIZE);
+}
+
 /** The fallback photos: the newest uploads in the library, or random photos from the chosen album. */
 async function pullFallback(cfg: ImmichConfig, choice: FallbackChoice, signal?: AbortSignal): Promise<StoredYear[]> {
   try {
-    const items = storedItems(choice.kind === 'album'
-      ? await searchRandom(cfg, { albumIds: [choice.albumId], size: FALLBACK_SIZE, withExif: true, withPeople: true }, signal)
-      : await searchMetadata(cfg, { size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc' }, signal));
+    const items = choice.kind === 'album'
+      ? await pullAlbum(cfg, choice.albumId, signal)
+      : storedItems(await searchMetadata(cfg, { size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc' }, signal));
     return fallbackYears(items);
   } catch (error) {
-    // Immich 3.x answers 400 when the album is missing or not shared with the key's user.
+    // Immich answers 400 when the album is missing or not shared with the key's user.
     if (choice.kind === 'album' && error instanceof ImmichError && error.status === 400) throw new AlbumRejected(error);
     throw error;
   }

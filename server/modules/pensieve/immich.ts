@@ -1,9 +1,9 @@
 /**
  * THE IMMICH DOOR — the only file in Pensieve that reaches the network (C9).
  *
- * Read-only by construction (C10): every request is a GET, except the three
- * searches Immich only offers as a POST, `/search/metadata`, `/search/smart`
- * and `/search/random`. Nothing here can upload, edit, archive, favourite or
+ * Read-only by construction (C10): every request is a GET, except the two
+ * searches Immich only offers as a POST, `/search/metadata` and
+ * `/search/smart`. Nothing here can upload, edit, archive, favourite or
  * delete, and the key Alex mints has no write permission either.
  *
  * The key travels in the `x-api-key` header and nowhere else: never in a URL,
@@ -40,7 +40,7 @@ export const PENSIEVE_QUIET_SECONDS = Math.ceil(Math.max(SEARCH_DEADLINE_MS, 2 *
 /** No thumbnail, preview or face is anywhere near this; anything bigger is refused. */
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
-type SearchPath = '/search/metadata' | '/search/smart' | '/search/random';
+type SearchPath = '/search/metadata' | '/search/smart';
 
 type ImmichRequest =
   | { method: 'GET'; path: string; range?: string | null }
@@ -147,12 +147,46 @@ async function readImage(cfg: ImmichConfig, path: string, signal?: AbortSignal):
 
 export type TimelineBucket = { timeBucket: string; count: number };
 
-/** Months that hold assets: how "on this day" finds its years (D1), and the library's year rail (C42). */
-export async function timelineBuckets(cfg: ImmichConfig, signal?: AbortSignal): Promise<TimelineBucket[]> {
-  const value = await readJson(cfg, { method: 'GET', path: '/timeline/buckets?size=MONTH' }, signal);
+function bucketList(value: unknown): TimelineBucket[] {
   if (!Array.isArray(value)) throw new ImmichError(200, 'Immich sent timeline buckets that are not a list');
   return value.filter((b): b is TimelineBucket => !!b && typeof b === 'object'
     && typeof (b as TimelineBucket).timeBucket === 'string' && typeof (b as TimelineBucket).count === 'number');
+}
+
+/** Months that hold assets: how "on this day" finds its years (D1), and the library's year rail (C42). */
+export async function timelineBuckets(cfg: ImmichConfig, signal?: AbortSignal): Promise<TimelineBucket[]> {
+  return bucketList(await readJson(cfg, { method: 'GET', path: '/timeline/buckets?size=MONTH' }, signal));
+}
+
+/**
+ * One album's months, every contributor's visible assets included. Unlike the
+ * searches, the album timeline does not leave out photos owned by other
+ * accounts, so a family account with an empty library still sees a shared album.
+ */
+export async function albumTimelineBuckets(cfg: ImmichConfig, albumId: string, signal?: AbortSignal): Promise<TimelineBucket[]> {
+  return bucketList(await readJson(cfg, { method: 'GET', path: `/timeline/buckets?size=MONTH&albumId=${albumId}` }, signal));
+}
+
+/** One month of an album's timeline as Immich sends it: parallel lists, one entry per asset. */
+export type TimelineBucketAssets = {
+  id: unknown[];
+  isImage?: unknown[];
+  visibility?: unknown[];
+  isTrashed?: unknown[];
+  fileCreatedAt?: unknown[];
+  localOffsetHours?: unknown[];
+  duration?: unknown[];
+  livePhotoVideoId?: unknown[];
+  ratio?: unknown[];
+  city?: unknown[];
+};
+
+export async function albumTimelineBucket(cfg: ImmichConfig, albumId: string, timeBucket: string, signal?: AbortSignal): Promise<TimelineBucketAssets> {
+  const value = await readJson(cfg, { method: 'GET', path: `/timeline/bucket?size=MONTH&albumId=${albumId}&timeBucket=${encodeURIComponent(timeBucket)}` }, signal);
+  if (!value || typeof value !== 'object' || !Array.isArray((value as TimelineBucketAssets).id)) {
+    throw new ImmichError(200, 'Immich sent a timeline bucket without assets');
+  }
+  return value as TimelineBucketAssets;
 }
 
 export type SearchPage = { items: unknown[]; nextPage: number | null };
@@ -204,13 +238,6 @@ export async function searchMetadataAll(cfg: ImmichConfig, body: Record<string, 
     page = answer.nextPage;
   }
   return items;
-}
-
-/** `POST /search/random`: a random selection of assets, such as photos from one album. */
-export async function searchRandom(cfg: ImmichConfig, body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {
-  const value = await readJson(cfg, { method: 'POST', path: '/search/random', body }, signal);
-  if (!Array.isArray(value)) throw new ImmichError(200, 'Immich sent a random search that is not a list');
-  return value;
 }
 
 /** `POST /search/smart`: what is in the picture, in words. */

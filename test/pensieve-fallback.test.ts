@@ -77,9 +77,9 @@ function fallbackLibrary(today: string) {
   };
 }
 
-function house(opts: { assets: FakeAsset[]; env?: Record<string, string>; fail?: (path: string) => Response | null }) {
+function house(opts: { assets: FakeAsset[]; owned?: string[]; env?: Record<string, string>; fail?: (path: string, url: URL) => Response | null }) {
   const today = localToday();
-  const fake = fakeImmich({ key: KEY, assets: opts.assets, fail: opts.fail });
+  const fake = fakeImmich({ key: KEY, assets: opts.assets, owned: opts.owned, fail: opts.fail });
   cleanups.push(fake.stop);
   const cache = mkdtempSync(join(tmpdir(), 'pensieve-fallback-'));
   cleanups.push(() => rmSync(cache, { recursive: true, force: true }));
@@ -121,7 +121,8 @@ function house(opts: { assets: FakeAsset[]; env?: Record<string, string>; fail?:
 }
 
 const metadataAsks = (h: ReturnType<typeof house>) => h.fake.seen.filter((s) => s.path === '/api/search/metadata');
-const randomAsks = (h: ReturnType<typeof house>) => h.fake.seen.filter((s) => s.path === '/api/search/random');
+const albumBucketAsks = (h: ReturnType<typeof house>) => h.fake.seen.filter((s) => s.path === '/api/timeline/buckets' && s.search.includes('albumId='));
+const albumMonthAsks = (h: ReturnType<typeof house>) => h.fake.seen.filter((s) => s.path === '/api/timeline/bucket');
 
 describe('fallback choice', () => {
   test('off by default; recent and album are read from the settings; an album accepts an id or a link', () => {
@@ -185,7 +186,7 @@ describe('server: the reason a photo sync failed', () => {
     const rejected = house({
       assets: lib.assets,
       env: { BURROW_PENSIEVE_FALLBACK: 'album', BURROW_PENSIEVE_FALLBACK_ALBUM: ALBUM_A },
-      fail: (path) => path === '/api/search/random' ? new Response('no', { status: 400 }) : null,
+      fail: (path, url) => path === '/api/timeline/buckets' && url.searchParams.get('albumId') === ALBUM_A ? new Response('no', { status: 400 }) : null,
     });
     expect((await syncPensieve(rejected.db)).result).toBe('failed');
     expect((await rejected.json(`${P}/today`)).body).toMatchObject({ status: 'offline', years: [], problem: 'album' });
@@ -284,16 +285,24 @@ describe('server: the opt-in fallback', () => {
     const outcome = await syncPensieve(h.db);
     expect(outcome).toMatchObject({ result: 'synced', years: 3, total: 4 });
     expect(metadataAsks(h)).toHaveLength(0);
-    expect(randomAsks(h)).toHaveLength(1);
-    expect(randomAsks(h)[0]!.body).toEqual({
-      albumIds: [ALBUM_A], size: FALLBACK_SIZE, withExif: true, withPeople: true,
-    });
+    expect(albumBucketAsks(h)).toHaveLength(1);
+    expect(albumBucketAsks(h)[0]!.search).toContain(`albumId=${ALBUM_A}`);
+    expect(albumMonthAsks(h).length).toBeGreaterThan(0);
+    for (const ask of albumMonthAsks(h)) expect(ask.search).toContain(`albumId=${ALBUM_A}`);
     const today = (await h.json(`${P}/today`)).body as PensieveToday;
     expect(today.fallback).toBe('album');
-    const ids = today.years.flatMap((year) => year.items.map((item) => item.id));
+    const items = today.years.flatMap((year) => year.items);
+    const ids = items.map((item) => item.id);
     expect([...ids].sort()).toEqual([lib.newest.id, lib.unnamed.id, lib.older.id, lib.video.id].sort());
     expect(ids).not.toContain(lib.otherAlbum.id);
     expect(ids).not.toContain(lib.archived.id);
+    // The album timeline sends lists instead of asset objects: date, place, shape and length still come through.
+    expect(items.find((item) => item.id === lib.video.id)).toMatchObject({ kind: 'video', durationSec: 6, takenAt: lib.video.localDateTime });
+    expect(items.find((item) => item.id === lib.newest.id)).toMatchObject({ place: 'Oak Valley' });
+    const newest = items.find((item) => item.id === lib.newest.id)!;
+    const older = items.find((item) => item.id === lib.older.id)!;
+    expect(newest.w).toBeGreaterThan(newest.h);
+    expect(older.w).toBeLessThan(older.h);
     const widget = (await h.json('/api/home')).body.widgets.pensieve as PensieveWidget;
     expect(widget.fallback).toBe('album');
     const albumRow = pensieveHomeRow(widget, new Date());
@@ -302,6 +311,28 @@ describe('server: the opt-in fallback', () => {
     expect(albumRow.title).toStartWith('From the album ·');
     const panel = (await h.json('/api/panel', null)).body.blocks.pensieve as PensievePanelBlock;
     for (const slide of panel.slides) expect(slide.fallback).toBe('album');
+  });
+
+  test('shared album: a family account with no photos of its own still gets the album photos, which searches would leave out', async () => {
+    const lib = fallbackLibrary(localToday());
+    const inAlbum = lib.assets.filter((a) => (a.albumIds ?? []).includes(ALBUM_A) && !a.isArchived);
+    // Every asset belongs to another account: the key user owns nothing.
+    const h = house({
+      assets: lib.assets,
+      owned: [],
+      env: { BURROW_PENSIEVE_FALLBACK: 'album', BURROW_PENSIEVE_FALLBACK_ALBUM: ALBUM_A },
+    });
+    const outcome = await syncPensieve(h.db);
+    expect(outcome).toMatchObject({ result: 'synced', years: 3, total: 4 });
+    expect(metadataAsks(h)).toHaveLength(0);
+    expect(albumBucketAsks(h)).toHaveLength(1);
+    const today = (await h.json(`${P}/today`)).body as PensieveToday;
+    expect(today.fallback).toBe('album');
+    const ids = today.years.flatMap((year) => year.items.map((item) => item.id));
+    expect([...ids].sort()).toEqual(inAlbum.map((a) => a.id).sort());
+    expect(today.years.map((year) => year.year)).toEqual([lib.thisYear, lib.thisYear - 2, lib.thisYear - 3]);
+    const preview = await h.wall(`${WALL}/asset/${lib.newest.id}/preview`, '198.51.100.204');
+    expect(preview.status).toBe(200);
   });
 
   test('the settings toggle: on uses the saved album, and off overrides an album fallback from the environment', async () => {
@@ -319,8 +350,8 @@ describe('server: the opt-in fallback', () => {
     });
     const outcome = await syncPensieve(h.db);
     expect(outcome).toMatchObject({ result: 'synced', years: 3, total: 4 });
-    expect(randomAsks(h)).toHaveLength(1);
-    expect(randomAsks(h)[0]!.body).toMatchObject({ albumIds: [ALBUM_A], size: FALLBACK_SIZE });
+    expect(albumBucketAsks(h)).toHaveLength(1);
+    expect(albumBucketAsks(h)[0]!.search).toContain(`albumId=${ALBUM_A}`);
     const today = (await h.json(`${P}/today`)).body as PensieveToday;
     expect(today.fallback).toBe('album');
     const ids = today.years.flatMap((year) => year.items.map((item) => item.id));
@@ -335,7 +366,8 @@ describe('server: the opt-in fallback', () => {
     const stopped = await syncPensieve(off.db);
     expect(stopped).toMatchObject({ result: 'synced', years: 0, total: 0 });
     expect(metadataAsks(off)).toHaveLength(0);
-    expect(randomAsks(off)).toHaveLength(0);
+    expect(albumBucketAsks(off)).toHaveLength(0);
+    expect(albumMonthAsks(off)).toHaveLength(0);
     expect('fallback' in (await off.json(`${P}/today`)).body).toBe(false);
   });
 
