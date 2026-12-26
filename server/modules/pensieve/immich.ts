@@ -22,7 +22,7 @@ export function immichConfig(): ImmichConfig | null {
 }
 
 export class ImmichError extends Error {
-  constructor(readonly status: number | null, message: string) {
+  constructor(readonly status: number | null, message: string, readonly timedOut = false) {
     super(message);
   }
 }
@@ -52,9 +52,10 @@ type ImmichRequest =
  * it keeps its link to the caller's signal, so a phone that stops watching
  * stops the upstream read too, and only the header deadline ends.
  */
-async function send(cfg: ImmichConfig, request: ImmichRequest, signal?: AbortSignal): Promise<{ response: Response; done: () => void; headersIn: () => void }> {
+async function send(cfg: ImmichConfig, request: ImmichRequest, signal?: AbortSignal): Promise<{ response: Response; done: () => void; headersIn: () => void; timedOut: () => boolean }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), request.method === 'POST' ? SEARCH_DEADLINE_MS : DEADLINE_MS);
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, request.method === 'POST' ? SEARCH_DEADLINE_MS : DEADLINE_MS);
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort, { once: true });
   const done = () => {
@@ -73,15 +74,19 @@ async function send(cfg: ImmichConfig, request: ImmichRequest, signal?: AbortSig
       signal: controller.signal,
       redirect: 'error',
     });
-    return { response, done, headersIn };
+    return { response, done, headersIn, timedOut: () => timedOut };
   } catch {
     done();
-    throw new ImmichError(null, `Immich could not be reached for ${request.path.split('?')[0]}`);
+    const failing = request.path.split('?')[0];
+    if (timedOut || signal?.aborted) {
+      throw new ImmichError(null, `Immich gave up waiting for ${failing}`, true);
+    }
+    throw new ImmichError(null, `Immich could not be reached for ${failing}`);
   }
 }
 
 async function readJson(cfg: ImmichConfig, request: ImmichRequest, signal?: AbortSignal): Promise<unknown> {
-  const { response, done } = await send(cfg, request, signal);
+  const { response, done, timedOut } = await send(cfg, request, signal);
   try {
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
@@ -90,7 +95,9 @@ async function readJson(cfg: ImmichConfig, request: ImmichRequest, signal?: Abor
     try {
       return await response.json();
     } catch {
-      throw new ImmichError(response.status, `Immich sent unreadable JSON for ${request.path.split('?')[0]}`);
+      const failing = request.path.split('?')[0];
+      if (timedOut()) throw new ImmichError(null, `Immich gave up reading the answer for ${failing}`, true);
+      throw new ImmichError(response.status, `Immich sent unreadable JSON for ${failing}`);
     }
   } finally {
     done();
@@ -99,7 +106,7 @@ async function readJson(cfg: ImmichConfig, request: ImmichRequest, signal?: Abor
 
 /** Image bytes, bounded. Null when Immich has no such image (any non-2xx). */
 async function readImage(cfg: ImmichConfig, path: string, signal?: AbortSignal): Promise<Uint8Array | null> {
-  const { response, done } = await send(cfg, { method: 'GET', path }, signal);
+  const { response, done, timedOut } = await send(cfg, { method: 'GET', path }, signal);
   try {
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
@@ -131,6 +138,7 @@ async function readImage(cfg: ImmichConfig, path: string, signal?: AbortSignal):
     return out;
   } catch (error) {
     if (error instanceof ImmichError) throw error;
+    if (timedOut()) throw new ImmichError(null, `Immich gave up reading ${path.split('?')[0]}`, true);
     throw new ImmichError(null, `Immich stopped answering for ${path.split('?')[0]}`);
   } finally {
     done();
@@ -189,7 +197,7 @@ export async function searchMetadataAll(cfg: ImmichConfig, body: Record<string, 
   const items: unknown[] = [];
   let page = 1;
   for (let asked = 0; asked < MAX_SEARCH_PAGES; asked++) {
-    if (shared.aborted) throw new ImmichError(null, `search/metadata gave up after ${deadlineMs} ms across ${asked} pages`);
+    if (shared.aborted) throw new ImmichError(null, `search/metadata gave up after ${deadlineMs} ms across ${asked} pages`, true);
     const answer = await searchMetadataPage(cfg, page === 1 ? body : { ...body, page }, shared);
     items.push(...answer.items);
     if (answer.nextPage === null || answer.nextPage <= page) break;

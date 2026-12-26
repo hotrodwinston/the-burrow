@@ -290,6 +290,8 @@ describe('who may look at The Calendar', () => {
 describe('an unconfigured Calendar is honest, not broken', () => {
   test('every surface reports not_connected with no credentials anywhere', async () => {
     const app = freshApp();
+    // Turn off built-in holidays so the expected day does not depend on today's date.
+    app.db.query("UPDATE calendar_holiday_settings SET enabled = ''").run();
     const cookie = sessionFor(app, 'Alex');
 
     const state = await app

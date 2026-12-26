@@ -1,5 +1,6 @@
 import type { MapWeather } from '../../api.ts';
 import { houseClock } from './header.ts';
+import { houseNameOf } from '../../house-name.ts';
 import { houseShortDate } from '../timers/model.ts';
 import { TimerPills } from '../timers/Timers.tsx';
 import type { WallPlaceId } from './places.ts';
@@ -58,7 +59,7 @@ function WallHeaderRow({ now, lost, weather, places = [], houseName }: WallHeade
   const timers = room.timers;
   const weatherOn = places.includes('weather') && room.weather && !(lost && timers);
   const dateUnder = weatherOn && timers && !lost;
-  const name = houseName?.trim() || 'The Burrow';
+  const name = houseNameOf(houseName);
   return (
     <header className="wall-header" data-wall-card="header">
       <div className="wall-word">

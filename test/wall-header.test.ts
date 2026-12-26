@@ -11,6 +11,7 @@ import { WallHeader } from '../client/src/wall/home/WallHeader.tsx';
 import { HomeBoard } from '../client/src/wall/home/HomeBoard.tsx';
 import type { WallPanel } from '../client/src/wall/contract.ts';
 import { createPanelReader } from '../client/src/wall/home/reader.ts';
+import { stampHouseName } from '../server/app.ts';
 
 describe('wall header · clock', () => {
   test('the clock and the date are the house\'s, America/Chicago, whatever zone the device is in', () => {
@@ -45,6 +46,18 @@ describe('wall header · clock', () => {
     }));
     expect(board).toContain('The Oak House');
     expect(board).not.toContain('The Burrow');
+  });
+});
+
+describe('served page title and home-screen name', () => {
+  test('the served page title and home-screen name carry the saved house name, escaped', () => {
+    const html = '<html><head><meta name="apple-mobile-web-app-title" content="The Burrow" /><title>The Burrow</title></head></html>';
+    const named = stampHouseName(html, '  The Oak & <House>  ');
+    expect(named).toContain('<title>The Oak &amp; &lt;House&gt;</title>');
+    expect(named).toContain('content="The Oak &amp; &lt;House&gt;"');
+    const blank = stampHouseName(html, '   ');
+    expect(blank).toContain('<title>The Burrow</title>');
+    expect(blank).toContain('content="The Burrow"');
   });
 });
 

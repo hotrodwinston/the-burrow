@@ -5,6 +5,7 @@ import { wallSlides } from '../screens/PensieveWall.tsx';
 import { WallMemories } from './memories/Memories.tsx';
 import { BASE_SEASON, isSeasonTheme, type SeasonPayload } from '../../../shared/christmas.ts';
 import { setCoinName } from '../coin-name.ts';
+import { houseNameOf } from '../house-name.ts';
 
 function seasonFromDocument(): SeasonPayload {
   if (typeof document === 'undefined') return BASE_SEASON;
@@ -159,7 +160,7 @@ function WallStage() {
       setBoard({ panel: next, asked });
       setSeason(next.season ?? BASE_SEASON);
       setCoinName(next.branding?.coinName);
-      if (typeof document !== 'undefined') document.title = next.branding?.houseName?.trim() || 'The Burrow';
+      if (typeof document !== 'undefined') document.title = houseNameOf(next.branding?.houseName);
     },
     now: Date.now,
     onHeard: setHeardAt,

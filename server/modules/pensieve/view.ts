@@ -78,13 +78,15 @@ export function todayView(db: DB, at: number, viewerId: string | null): Pensieve
     return { status, asOf: null, date: dayOf(at, tz()), total: 0, years: [], ...(status !== 'not_connected' && problem ? { problem } : {}) };
   }
   const names = mappedNames(db, viewerId);
+  const status = statusOf(stored.asOf, at);
+  const showProblem = status !== 'ok' || stored.total === 0;
   return {
-    status: statusOf(stored.asOf, at),
+    status,
     asOf: stored.asOf,
     date: stored.day,
     total: stored.total,
     ...(stored.fallback ? { fallback: stored.fallback } : {}),
-    ...(problem ? { problem } : {}),
+    ...(showProblem && problem ? { problem } : {}),
     years: stored.years.map((year) => ({
       year: year.year, ago: year.ago, count: year.count, videos: year.videos, items: year.items.map((item) => renderItem(item, names)),
     })),
@@ -568,7 +570,8 @@ export function panelView(db: DB, at: number) {
   const { asOf, slides } = slidesView(db);
   const status = statusOf(asOf, at);
   const problem = storedTodayProblem(db);
-  return { status, asOf, slides, ...(problem ? { problem } : {}) };
+  const showProblem = status !== 'ok' || slides.length === 0;
+  return { status, asOf, slides, ...(showProblem && problem ? { problem } : {}) };
 }
 
 /** Named, unhidden people as the family sees them, mapping applied. */

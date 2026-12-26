@@ -13,6 +13,7 @@ import { PinnedActions, pinnedSpells } from './pinned.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
 import { DinnerLine } from '../dinner/DinnerLine.tsx';
 import { houseDay } from './header.ts';
+import { houseNameOf } from '../../house-name.ts';
 import '../wall-places.css';
 
 /**
@@ -55,7 +56,7 @@ export function HomeBoard({
   places?: readonly WallPlaceId[];
 }) {
   const blocks = panel?.blocks;
-  const houseName = panel?.branding?.houseName?.trim() || 'The Burrow';
+  const houseName = houseNameOf(panel?.branding?.houseName);
   const turn = usePensieveTurn(wallSlides(blocks?.pensieve).length);
   const day = houseDay(now);
   const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);

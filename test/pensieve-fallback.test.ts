@@ -14,7 +14,7 @@ import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { albumIdFrom, failureProblem, fallbackChoice, FALLBACK_SIZE, syncPensieve } from '../server/modules/pensieve/sync.ts';
-import { ImmichError } from '../server/modules/pensieve/immich.ts';
+import { ImmichError, searchMetadataAll } from '../server/modules/pensieve/immich.ts';
 import { PensieveWallSection } from '../client/src/screens/PensieveWall.tsx';
 import { PensieveChapters } from '../client/src/screens/Pensieve.tsx';
 import { pensieveHomeRow } from '../client/src/pensieve.ts';
@@ -141,7 +141,8 @@ describe('fallback choice', () => {
 describe('server: the reason a photo sync failed', () => {
   test('the status codes become plain problem codes', () => {
     expect(failureProblem(new ImmichError(null, 'Immich could not be reached for /timeline/buckets'))).toBe('unreachable');
-    expect(failureProblem(new ImmichError(null, 'Immich stopped answering for /timeline/buckets'))).toBe('timeout');
+    expect(failureProblem(new ImmichError(null, 'Immich stopped answering for /timeline/buckets'))).toBe('unreachable');
+    expect(failureProblem(new ImmichError(null, 'Immich gave up waiting for /timeline/buckets', true))).toBe('timeout');
     expect(failureProblem(new ImmichError(401, 'Immich answered 401 for /timeline/buckets'))).toBe('key');
     expect(failureProblem(new ImmichError(403, 'Immich answered 403 for /timeline/buckets'))).toBe('key');
     expect(failureProblem(new ImmichError(404, 'Immich answered 404 for /timeline/buckets'))).toBe('url');
@@ -149,6 +150,26 @@ describe('server: the reason a photo sync failed', () => {
     expect(failureProblem(new ImmichError(429, 'Immich answered 429 for /timeline/buckets'))).toBe('server');
     expect(failureProblem(new ImmichError(200, 'Immich sent unreadable JSON for /timeline/buckets'))).toBe('bad_reply');
     expect(failureProblem(new Error('something else'))).toBeNull();
+  });
+
+  test('a request that runs past its deadline is a timeout, not an unreachable server', async () => {
+    const server = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      async fetch() {
+        await Bun.sleep(500);
+        return Response.json({ assets: { items: [], nextPage: null } });
+      },
+    });
+    cleanups.push(() => server.stop(true));
+    const cfg = { base: `http://127.0.0.1:${server.port}/api`, key: KEY };
+    let failure: unknown;
+    try {
+      await searchMetadataAll(cfg, { size: 1 }, undefined, 100);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failureProblem(failure)).toBe('timeout');
   });
 
   test('a refused key, a rejected album and an unreachable server each reach today, the home widget and the wall', async () => {

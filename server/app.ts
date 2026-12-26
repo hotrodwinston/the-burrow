@@ -274,7 +274,7 @@ async function handle(
     // look, so someone who picked Evergreen never flashes Fireside first.
     // Text files on the allowlist go out compressed (smooth pass ISC-64);
     // the document, images, and the API above are untouched.
-    return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme));
+    return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme, () => readBranding().houseName));
   } catch (err) {
     return errorResponse(err);
   }
@@ -756,7 +756,19 @@ export function stampTheme(html: string, theme: string): string {
   );
 }
 
-export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme): Response {
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Stamp the saved house name into the page title and the home-screen name. */
+export function stampHouseName(html: string, name: string): string {
+  const safe = escapeHtml(name.trim() || 'The Burrow');
+  return html
+    .replace(/<title>[^<]*<\/title>/i, () => `<title>${safe}</title>`)
+    .replace(/(<meta\s+name="apple-mobile-web-app-title"\s+content=")[^"]*(")/i, (_, before: string, after: string) => `${before}${safe}${after}`);
+}
+
+export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => string = () => EVERYDAY.theme, houseName: () => string = () => 'The Burrow'): Response {
   if (!existsSync(clientRoot)) {
     return new Response(
       'The Burrow client is not built yet.\n\n  cd ~/code/burrow && bun run build\n',
@@ -777,7 +789,7 @@ export function staticFile(path: string, clientRoot = CLIENT_DIST, theme: () => 
     statSync(wanted).isFile();
   const target = isFile ? wanted : join(clientRoot, 'index.html');
   const ext = target.slice(target.lastIndexOf('.'));
-  const rawHtml = ext === '.html' ? stampTheme(readFileSync(target, 'utf8'), theme()) : null;
+  const rawHtml = ext === '.html' ? stampHouseName(stampTheme(readFileSync(target, 'utf8'), theme()), houseName()) : null;
   const body =
     rawHtml !== null
       ? rawHtml.replace(/<html\b[^>]*>/i, (tag) =>

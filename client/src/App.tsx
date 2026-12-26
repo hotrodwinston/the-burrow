@@ -11,6 +11,7 @@ import {
 } from './api.ts';
 import { Icon } from './icons.tsx';
 import { setCoinName } from './coin-name.ts';
+import { DEFAULT_HOUSE_NAME, houseNameOf } from './house-name.ts';
 import { identify, currentVisit, onRefusedCopy } from './kept.ts';
 import { install, push, popped, ownReturn, back, restamp, showingAlready } from './navigation.ts';
 import { regionRef, PageMark, EarlierCopyLine } from './page-region.tsx';
@@ -484,7 +485,7 @@ export function App() {
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;
-  const houseName = branding?.houseName ?? 'The Burrow';
+  const houseName = houseNameOf(branding?.houseName);
 
   return (
     <div className="app">
@@ -496,7 +497,7 @@ export function App() {
       <div className="shell">
         <aside className="side desk-only">
           <p className="wordmark">
-            {houseName === 'The Burrow' ? <>The <span className="drop">Burrow</span></> : houseName}
+            {houseName === DEFAULT_HOUSE_NAME ? <>The <span className="drop">Burrow</span></> : houseName}
           </p>
           <nav aria-label={houseName} ref={sideDoors}>
             {navGroups.map((group) => (

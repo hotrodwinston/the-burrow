@@ -179,7 +179,7 @@ export function failureProblem(error: unknown): SyncProblem | null {
   if (error instanceof AlbumRejected) return 'album';
   if (!(error instanceof ImmichError)) return null;
   const { status, message } = error;
-  if (status === null) return /gave up|stopped answering/.test(message) ? 'timeout' : 'unreachable';
+  if (status === null) return error.timedOut ? 'timeout' : 'unreachable';
   if (status === 401 || status === 403) return 'key';
   if (status === 404) return 'url';
   if (status >= 500 || status === 429) return 'server';

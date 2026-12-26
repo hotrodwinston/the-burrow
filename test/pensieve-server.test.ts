@@ -21,7 +21,7 @@ import { forgetWallDays, WALL_DAY_MS, WALL_DAY_RETRY_MS, wallDayView } from '../
 import { agoWords, rankYear, storedItem } from '../server/modules/pensieve/items.ts';
 import { pollMs, startPensieve, stopPensieve, syncPensieve, dayWindow, yearWindow } from '../server/modules/pensieve/sync.ts';
 import { MAX_SEARCH_PAGES, searchMetadataAll } from '../server/modules/pensieve/immich.ts';
-import { photosAndVideos, pensieveHomeRow } from '../client/src/pensieve.ts';
+import { photosAndVideos, pensieveHomeRow, yearsOfThisDay } from '../client/src/pensieve.ts';
 import { countOf, NOT_IN_THE_EXPORT } from '../server/restore-drill.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { crowdedDay, fakeImmich, JPEG, library, libraryRest, localToday, PEOPLE, uid, VIDEO, WEBP, YEARS, ZONE, at as atLocal, type FakeAsset } from './fixtures/pensieve-immich.ts';
@@ -859,7 +859,7 @@ describe('C44 · the surfaces agree in words', () => {
     expect(widget.years.map((y: { year: number }) => y.year)).toEqual([2024, 2020, 2012]); // 2016 holds only a video
     expect(widget.dayYears).toHaveLength(today.years.length);
     const row = pensieveHomeRow(widget);
-    expect(row.kind === 'photos' && row.meta).toMatch(/^4 (Halloweens|years of this day), 2012 to 2024$/);
+    expect(row.kind === 'photos' && row.meta).toBe(`${yearsOfThisDay(4, localToday().slice(5))}, 2012 to 2024`);
   });
 
   test('C44: each year counts its videos apart, so the page names photos and videos separately', async () => {
@@ -886,7 +886,7 @@ describe('C44 · the surfaces agree in words', () => {
     const row = pensieveHomeRow(widget);
     if (row.kind !== 'photos') throw new Error('expected photos');
     expect(row.strip.map((p) => p.year)).toEqual([2024, 2020, 1990]);
-    expect(row.meta).toMatch(/^16 (Halloweens|years of this day), 1990 to 2024$/);
+    expect(row.meta).toBe(`${yearsOfThisDay(16, localToday().slice(5))}, 1990 to 2024`);
   });
 });
 

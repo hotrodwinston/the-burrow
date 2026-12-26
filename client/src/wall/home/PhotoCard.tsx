@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { IntegrationHealth, PensievePanelBlock } from '../../api.ts';
 import { WallHealthChip } from './health.tsx';
+import { houseNameOf } from '../../house-name.ts';
 import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting, withFailure, type PhotoFailures, type PhotoView } from './photo.ts';
 
 /**
@@ -56,7 +57,7 @@ export function PhotoCard({ block, index, onOpen, health, houseName }: {
             <span className="wall-pic-seal" aria-hidden="true" />
             <p>{view.kind === 'empty' ? view.line : 'That photo would not open.'}</p>
           </div>
-          <div className="wall-cap"><b>{houseName?.trim() || 'The Burrow'}</b><span>on this day</span></div>
+          <div className="wall-cap"><b>{houseNameOf(houseName)}</b><span>on this day</span></div>
         </>
       )}
     </section>

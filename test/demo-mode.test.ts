@@ -341,6 +341,8 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
   test('standalone calendar: creating an event with zero Google env vars stores it locally in calendar_events, retires demo events, and works with BURROW_DEMO_MODE=off', async () => {
     const app = createApp(join(tmp, 'standalone-cal.sqlite'));
     seed(app.db);
+    // Turn off built-in holidays so the panel holds only the created event, whatever today's date.
+    app.db.query("UPDATE calendar_holiday_settings SET enabled = ''").run();
     const cookie = sessionCookie(app, 'Alex');
     const savedPatId = process.env.BURROW_PAT_TOKEN_ID;
     const savedPatUser = process.env.BURROW_PAT_USERNAME;

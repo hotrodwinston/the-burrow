@@ -361,6 +361,8 @@ describe('guest RBAC and Keeper API', () => {
 
   test('a member\'s session and home payloads retain the captured pre-guest shape', async () => {
     const app = freshApp();
+    // Turn off built-in holidays so the expected payload does not depend on today's date.
+    app.db.query("UPDATE calendar_holiday_settings SET enabled = ''").run();
     const member = sessionFor(app, userId('Nora'), 'member');
 
     expect(await (await app.fetch(request('/api/session', { cookie: member }))).json()).toEqual({
