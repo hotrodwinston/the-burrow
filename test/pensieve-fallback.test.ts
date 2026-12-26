@@ -14,6 +14,7 @@ import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { albumIdFrom, failureProblem, fallbackChoice, FALLBACK_SIZE, syncPensieve } from '../server/modules/pensieve/sync.ts';
+import { readIntegrationChange, saveIntegrationSettings } from '../server/integrations.ts';
 import { ImmichError, searchMetadataAll } from '../server/modules/pensieve/immich.ts';
 import { PensieveWallSection } from '../client/src/screens/PensieveWall.tsx';
 import { PensieveChapters } from '../client/src/screens/Pensieve.tsx';
@@ -120,6 +121,7 @@ function house(opts: { assets: FakeAsset[]; env?: Record<string, string>; fail?:
 }
 
 const metadataAsks = (h: ReturnType<typeof house>) => h.fake.seen.filter((s) => s.path === '/api/search/metadata');
+const randomAsks = (h: ReturnType<typeof house>) => h.fake.seen.filter((s) => s.path === '/api/search/random');
 
 describe('fallback choice', () => {
   test('off by default; recent and album are read from the settings; an album accepts an id or a link', () => {
@@ -183,7 +185,7 @@ describe('server: the reason a photo sync failed', () => {
     const rejected = house({
       assets: lib.assets,
       env: { BURROW_PENSIEVE_FALLBACK: 'album', BURROW_PENSIEVE_FALLBACK_ALBUM: ALBUM_A },
-      fail: (path) => path === '/api/search/metadata' ? new Response('no', { status: 400 }) : null,
+      fail: (path) => path === '/api/search/random' ? new Response('no', { status: 400 }) : null,
     });
     expect((await syncPensieve(rejected.db)).result).toBe('failed');
     expect((await rejected.json(`${P}/today`)).body).toMatchObject({ status: 'offline', years: [], problem: 'album' });
@@ -273,7 +275,7 @@ describe('server: the opt-in fallback', () => {
     expect(metadataAsks(h).length).toBe(asksBefore);
   });
 
-  test('album: the chosen album fills the empty day, an id or an album link both work, and other albums are left out', async () => {
+  test('album: random photos from the chosen album fill the empty day, an id or an album link both work, and other albums are left out', async () => {
     const lib = fallbackLibrary(localToday());
     const h = house({
       assets: lib.assets,
@@ -281,14 +283,15 @@ describe('server: the opt-in fallback', () => {
     });
     const outcome = await syncPensieve(h.db);
     expect(outcome).toMatchObject({ result: 'synced', years: 3, total: 4 });
-    expect(metadataAsks(h)).toHaveLength(1);
-    expect(metadataAsks(h)[0]!.body).toEqual({
-      albumIds: [ALBUM_A], size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc',
+    expect(metadataAsks(h)).toHaveLength(0);
+    expect(randomAsks(h)).toHaveLength(1);
+    expect(randomAsks(h)[0]!.body).toEqual({
+      albumIds: [ALBUM_A], size: FALLBACK_SIZE, withExif: true, withPeople: true,
     });
     const today = (await h.json(`${P}/today`)).body as PensieveToday;
     expect(today.fallback).toBe('album');
     const ids = today.years.flatMap((year) => year.items.map((item) => item.id));
-    expect(ids).toEqual([lib.newest.id, lib.unnamed.id, lib.older.id, lib.video.id]);
+    expect([...ids].sort()).toEqual([lib.newest.id, lib.unnamed.id, lib.older.id, lib.video.id].sort());
     expect(ids).not.toContain(lib.otherAlbum.id);
     expect(ids).not.toContain(lib.archived.id);
     const widget = (await h.json('/api/home')).body.widgets.pensieve as PensieveWidget;
@@ -299,6 +302,41 @@ describe('server: the opt-in fallback', () => {
     expect(albumRow.title).toStartWith('From the album ·');
     const panel = (await h.json('/api/panel', null)).body.blocks.pensieve as PensievePanelBlock;
     for (const slide of panel.slides) expect(slide.fallback).toBe('album');
+  });
+
+  test('the settings toggle: on uses the saved album, and off overrides an album fallback from the environment', async () => {
+    const lib = fallbackLibrary(localToday());
+    // Save through a copy of this process's own environment, then apply it, as a boot-time settings row is applied.
+    const save = (db: ReturnType<typeof house>['db'], set: Record<string, string>) => {
+      const env = { ...process.env };
+      saveIntegrationSettings(db, readIntegrationChange({ set }), env);
+      Object.assign(process.env, env);
+    };
+    const h = house({ assets: lib.assets });
+    save(h.db, {
+      BURROW_PENSIEVE_FALLBACK: 'on',
+      BURROW_PENSIEVE_FALLBACK_ALBUM: `https://immich.local/albums/${ALBUM_A}`,
+    });
+    const outcome = await syncPensieve(h.db);
+    expect(outcome).toMatchObject({ result: 'synced', years: 3, total: 4 });
+    expect(randomAsks(h)).toHaveLength(1);
+    expect(randomAsks(h)[0]!.body).toMatchObject({ albumIds: [ALBUM_A], size: FALLBACK_SIZE });
+    const today = (await h.json(`${P}/today`)).body as PensieveToday;
+    expect(today.fallback).toBe('album');
+    const ids = today.years.flatMap((year) => year.items.map((item) => item.id));
+    expect([...ids].sort()).toEqual([lib.newest.id, lib.unnamed.id, lib.older.id, lib.video.id].sort());
+    expect(ids).not.toContain(lib.otherAlbum.id);
+
+    const off = house({
+      assets: lib.assets,
+      env: { BURROW_PENSIEVE_FALLBACK: 'album', BURROW_PENSIEVE_FALLBACK_ALBUM: ALBUM_A },
+    });
+    save(off.db, { BURROW_PENSIEVE_FALLBACK: 'off' });
+    const stopped = await syncPensieve(off.db);
+    expect(stopped).toMatchObject({ result: 'synced', years: 0, total: 0 });
+    expect(metadataAsks(off)).toHaveLength(0);
+    expect(randomAsks(off)).toHaveLength(0);
+    expect('fallback' in (await off.json(`${P}/today`)).body).toBe(false);
   });
 
   test('On-This-Day photos stay the normal behavior: when they exist, the fallback is not asked for and not shown', async () => {

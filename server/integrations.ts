@@ -18,7 +18,7 @@ import { badRequest } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { ICAL_URL_HELP, googleIcalUrl } from './modules/calendar/ical.ts';
 
-export type SettingKind = 'url' | 'text' | 'json';
+export type SettingKind = 'url' | 'text' | 'json' | 'toggle';
 
 export type SettingField = {
   key: string;
@@ -85,8 +85,8 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
       { key: 'BURROW_IMMICH_KEY', label: 'Immich API key', kind: 'text', help: 'Immich → Account settings → API keys.' },
       { key: 'BURROW_PENSIEVE_CACHE_MB', label: 'Photo cache size (MB)', kind: 'text', help: 'How much of the photo library is kept on disk. Default 2048.' },
       { key: 'BURROW_PENSIEVE_POLL_MS', label: 'Photo refresh interval (ms)', kind: 'text', help: 'Milliseconds between library refreshes. Default 900000 (15 minutes), floored at 300000.', restart: true },
-      { key: 'BURROW_PENSIEVE_FALLBACK', label: 'Fallback when no On This Day photos', kind: 'text', help: 'Opt-in. off (default) keeps the empty card. recent shows the newest uploads. album shows the album named below. On This Day photos always win when they exist.' },
-      { key: 'BURROW_PENSIEVE_FALLBACK_ALBUM', label: 'Fallback album id or link', kind: 'text', help: 'Used when the fallback is album. Paste the Immich album id or its link (…/albums/<id>). A shared album works when the API key can read it.' },
+      { key: 'BURROW_PENSIEVE_FALLBACK', label: 'Use the fallback album', kind: 'toggle', help: 'On shows random photos from the album below when a day has no On This Day photos. Off keeps the empty card. On This Day photos always win when they exist.' },
+      { key: 'BURROW_PENSIEVE_FALLBACK_ALBUM', label: 'Fallback album id or link', kind: 'text', help: 'Used when the fallback album is on. Paste the Immich album id or its link (…/albums/<id>). A shared album works when the API key can read it.' },
       { key: 'BURROW_FFMPEG', label: 'ffmpeg path', kind: 'text', help: 'Path to ffmpeg for Live Photo motion, e.g. /usr/bin/ffmpeg. The Docker image has ffmpeg and sets this automatically; set it when running outside Docker.' },
     ],
   },
@@ -329,7 +329,12 @@ export function integrationStatus(db: DB, env: Env = process.env): IntegrationsS
           kind: field.kind,
           secret,
           restart: field.restart === true,
-          value: secret || source === 'unset' ? null : saved ?? fromEnv,
+          value:
+            secret || source === 'unset'
+              ? null
+              : field.kind === 'toggle'
+                ? (toggleOn(saved ?? fromEnv) ? 'on' : 'off')
+                : (saved ?? fromEnv),
           set: source !== 'unset',
           source,
         };
@@ -350,8 +355,22 @@ function fieldFor(key: string): SettingField {
   return field;
 }
 
+const TOGGLE_ON = new Set(['on', 'true', '1', 'album', 'recent']);
+const TOGGLE_OFF = new Set(['off', 'false', '0']);
+
+/** True when a stored or environment value turns a toggle field on. */
+function toggleOn(value: string | undefined): boolean {
+  return TOGGLE_ON.has((value ?? '').trim().toLowerCase());
+}
+
 function cleanValue(field: SettingField, text: string): string {
   if (text.length > MAX_VALUE) throw badRequest(`${field.label} is too long`);
+  if (field.kind === 'toggle') {
+    const word = text.toLowerCase();
+    if (TOGGLE_ON.has(word)) return 'album';
+    if (TOGGLE_OFF.has(word)) return 'off';
+    throw badRequest(`${field.label}: choose on or off`);
+  }
   if (field.key.endsWith('_ICAL_URL')) {
     const checked = googleIcalUrl(text);
     if (!checked) throw badRequest(`${field.label}: ${ICAL_URL_HELP}`);

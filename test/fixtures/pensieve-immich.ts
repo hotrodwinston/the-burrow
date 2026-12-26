@@ -1,6 +1,6 @@
 /**
  * A fake house Immich for the Pensieve tests: `Bun.serve` on port 0, never
- * the real server (run ISA constraint). It answers the nine endpoints the
+ * the real server (run ISA constraint). It answers the endpoints the
  * ISA verified against Immich v3.3.5, records every request it sees, and
  * refuses any request without the right `x-api-key`.
  *
@@ -187,6 +187,16 @@ export function fakeImmich(options: Options) {
         const slice = items.slice((page - 1) * size, page * size);
         const nextPage = items.length > page * size ? String(page + 1) : null;
         return Response.json({ assets: { items: slice.map((a) => visibleRow(a, !!b.withPeople, !!b.withExif)), nextPage } });
+      }
+      if (req.method === 'POST' && path === '/api/search/random') {
+        const b = body as { albumIds?: string[]; size?: number; withPeople?: boolean; withExif?: boolean };
+        const items = options.assets.filter((a) => !b.albumIds || b.albumIds.some((id) => (a.albumIds ?? []).includes(id)));
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j]!, items[i]!];
+        }
+        const size = b.size ?? 100;
+        return Response.json(items.slice(0, size).map((a) => visibleRow(a, !!b.withPeople, !!b.withExif)));
       }
       if (req.method === 'POST' && path === '/api/search/smart') {
         const b = body as { query: string; size?: number; withExif?: boolean };

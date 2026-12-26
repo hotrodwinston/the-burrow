@@ -1,9 +1,9 @@
 /**
  * THE IMMICH DOOR — the only file in Pensieve that reaches the network (C9).
  *
- * Read-only by construction (C10): every request is a GET, except the two
- * searches Immich only offers as a POST, `/search/metadata` and
- * `/search/smart`. Nothing here can upload, edit, archive, favourite or
+ * Read-only by construction (C10): every request is a GET, except the three
+ * searches Immich only offers as a POST, `/search/metadata`, `/search/smart`
+ * and `/search/random`. Nothing here can upload, edit, archive, favourite or
  * delete, and the key Alex mints has no write permission either.
  *
  * The key travels in the `x-api-key` header and nowhere else: never in a URL,
@@ -40,7 +40,7 @@ export const PENSIEVE_QUIET_SECONDS = Math.ceil(Math.max(SEARCH_DEADLINE_MS, 2 *
 /** No thumbnail, preview or face is anywhere near this; anything bigger is refused. */
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
-type SearchPath = '/search/metadata' | '/search/smart';
+type SearchPath = '/search/metadata' | '/search/smart' | '/search/random';
 
 type ImmichRequest =
   | { method: 'GET'; path: string; range?: string | null }
@@ -204,6 +204,13 @@ export async function searchMetadataAll(cfg: ImmichConfig, body: Record<string, 
     page = answer.nextPage;
   }
   return items;
+}
+
+/** `POST /search/random`: a random selection of assets, such as photos from one album. */
+export async function searchRandom(cfg: ImmichConfig, body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown[]> {
+  const value = await readJson(cfg, { method: 'POST', path: '/search/random', body }, signal);
+  if (!Array.isArray(value)) throw new ImmichError(200, 'Immich sent a random search that is not a list');
+  return value;
 }
 
 /** `POST /search/smart`: what is in the picture, in words. */

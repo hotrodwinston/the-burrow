@@ -509,7 +509,9 @@ describe('the page covers the whole house', () => {
             ? 'http://example.local:8080'
             : entry.kind === 'json'
               ? '{}'
-              : 'x';
+              : entry.kind === 'toggle'
+                ? 'on'
+                : 'x';
       expect(() => readIntegrationChange({ set: { [entry.key]: value } })).not.toThrow();
     }
   });
@@ -523,6 +525,34 @@ describe('the page covers the whole house', () => {
     expect(field(status, 'BURROW_HASS_URL').restart).toBe(false);
     expect(field(status, 'BURROW_ASSISTANT_STT_URL').restart).toBe(false);
     expect(field(status, 'BURROW_TZ').restart).toBe(false);
+  });
+
+  test('the photo fallback album is a toggle that stores the album mode', () => {
+    const app = freshApp();
+    const env: Env = {};
+    const before = field(integrationStatus(app.db, env), 'BURROW_PENSIEVE_FALLBACK');
+    expect(before.kind).toBe('toggle');
+    expect(before.value).toBe(null);
+
+    saveIntegrationSettings(
+      app.db,
+      readIntegrationChange({ set: { BURROW_PENSIEVE_FALLBACK: 'on' } }),
+      env,
+    );
+    expect(env.BURROW_PENSIEVE_FALLBACK).toBe('album');
+    expect(field(integrationStatus(app.db, env), 'BURROW_PENSIEVE_FALLBACK').value).toBe('on');
+
+    saveIntegrationSettings(
+      app.db,
+      readIntegrationChange({ set: { BURROW_PENSIEVE_FALLBACK: 'off' } }),
+      env,
+    );
+    expect(env.BURROW_PENSIEVE_FALLBACK).toBe('off');
+    expect(field(integrationStatus(app.db, env), 'BURROW_PENSIEVE_FALLBACK').value).toBe('off');
+
+    expect(() => readIntegrationChange({ set: { BURROW_PENSIEVE_FALLBACK: 'sometimes' } })).toThrow(
+      'choose on or off',
+    );
   });
 
   test('a saved Home Assistant endpoint becomes the house transport', async () => {

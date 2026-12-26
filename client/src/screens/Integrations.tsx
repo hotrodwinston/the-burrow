@@ -43,15 +43,55 @@ function Field({
 }) {
   const settled = field.secret ? '' : field.value ?? '';
   const value = draft ?? (clearing ? '' : settled);
+  const label = (
+    <span className="ig-label">
+      {field.label}
+      <span className="ig-source" data-source={clearing ? 'unset' : field.source}>
+        {clearing ? 'will be removed' : sourceWord(field.source)}
+      </span>
+      {field.restart && !clearing ? <span className="ig-restart">restart to apply</span> : null}
+    </span>
+  );
+  const help = field.help ? <small className="ig-help">{field.help}</small> : null;
+  const clear = field.source === 'ui' ? (
+    <button
+      type="button"
+      className="ig-clear"
+      onClick={() => onClear(field.key)}
+    >
+      {clearing ? 'Keep the saved value' : 'Remove saved value'}
+    </button>
+  ) : null;
+
+  if (field.kind === 'toggle') {
+    const on = value === 'on';
+    return (
+      <div className="ig-field">
+        <div className="ig-toggle-row">
+          {label}
+          <button
+            type="button"
+            className="ig-switch"
+            role="switch"
+            aria-checked={on}
+            aria-label={field.label}
+            onClick={() => onDraft(field.key, on ? 'off' : 'on')}
+          >
+            <span className="ig-switch-word" aria-hidden="true">{on ? 'On' : 'Off'}</span>
+            <span className="ig-switch-track" aria-hidden="true">
+              <span className="ig-switch-knob" />
+            </span>
+          </button>
+        </div>
+        {help}
+        {clear}
+      </div>
+    );
+  }
+
   return (
     <label className="ig-field">
-      <span className="ig-label">
-        {field.label}
-        <span className="ig-source" data-source={clearing ? 'unset' : field.source}>
-          {clearing ? 'will be removed' : sourceWord(field.source)}
-        </span>
-        {field.restart && !clearing ? <span className="ig-restart">restart to apply</span> : null}
-      </span>
+      {label}
       <input
         type={field.secret ? 'password' : 'text'}
         value={value}
@@ -63,16 +103,8 @@ function Field({
           onDraft(field.key, next);
         }}
       />
-      {field.help ? <small className="ig-help">{field.help}</small> : null}
-      {field.source === 'ui' ? (
-        <button
-          type="button"
-          className="ig-clear"
-          onClick={() => onClear(field.key)}
-        >
-          {clearing ? 'Keep the saved value' : 'Remove saved value'}
-        </button>
-      ) : null}
+      {help}
+      {clear}
     </label>
   );
 }

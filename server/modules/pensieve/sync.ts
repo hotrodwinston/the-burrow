@@ -14,7 +14,7 @@
 
 import type { DB } from '../../db.ts';
 import { dayOf, shiftDay, startOfDay, tz } from '../calendar/time.ts';
-import { ImmichError, immichConfig, listPeople, searchMetadata, searchMetadataAll, timelineBuckets, type ImmichConfig, type TimelineBucket } from './immich.ts';
+import { ImmichError, immichConfig, listPeople, searchMetadata, searchMetadataAll, searchRandom, timelineBuckets, type ImmichConfig, type TimelineBucket } from './immich.ts';
 import { assetPeople, rankImages, rankYear, storedItems, uuid, type PensieveStatus, type StoredItem, type StoredPerson } from './items.ts';
 import { sweepOrphans } from './cache.ts';
 import { isPensieveDemo } from '../../demo/index.ts';
@@ -281,13 +281,12 @@ function fallbackYears(items: readonly StoredItem[]): StoredYear[] {
     });
 }
 
-/** The fallback photos: the newest uploads in the library, or the chosen album's, newest first. */
+/** The fallback photos: the newest uploads in the library, or random photos from the chosen album. */
 async function pullFallback(cfg: ImmichConfig, choice: FallbackChoice, signal?: AbortSignal): Promise<StoredYear[]> {
   try {
-    const items = storedItems(await searchMetadata(cfg, {
-      ...(choice.kind === 'album' ? { albumIds: [choice.albumId] } : {}),
-      size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc',
-    }, signal));
+    const items = storedItems(choice.kind === 'album'
+      ? await searchRandom(cfg, { albumIds: [choice.albumId], size: FALLBACK_SIZE, withExif: true, withPeople: true }, signal)
+      : await searchMetadata(cfg, { size: FALLBACK_SIZE, withExif: true, withPeople: true, order: 'desc' }, signal));
     return fallbackYears(items);
   } catch (error) {
     // Immich 3.x answers 400 when the album is missing or not shared with the key's user.
@@ -303,7 +302,7 @@ async function pullFallback(cfg: ImmichConfig, choice: FallbackChoice, signal?: 
  * The current year is not a memory, so it is left out of the day. A month
  * bucket in Immich is keyed by the asset's local date, which is the date this
  * asks for. When a day has no such photos and the house opted in to a
- * fallback, the newest uploads or the chosen album's photos stand in instead.
+ * fallback, the newest uploads or random photos from the chosen album stand in instead.
  */
 export async function pullToday(cfg: ImmichConfig, day: string, zone = tz(), signal?: AbortSignal): Promise<TodayPayload> {
   const thisYear = Number(day.slice(0, 4));
