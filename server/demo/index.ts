@@ -69,6 +69,10 @@ export function isCalendarDemo(db?: DB): boolean {
         .query<{ one: number }, []>("SELECT 1 AS one FROM calendar_events WHERE id NOT LIKE 'demo-%' LIMIT 1")
         .get();
       if (hasLocalEvent) return false;
+      const hasPublicFeed = db
+        .query<{ one: number }, []>('SELECT 1 AS one FROM calendar_public_feeds LIMIT 1')
+        .get();
+      if (hasPublicFeed) return false;
     } catch {
       // Table not migrated yet
     }

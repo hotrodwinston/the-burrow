@@ -56,6 +56,73 @@ export function googleIcalUrl(raw: string | null | undefined): string | null {
 export const ICAL_URL_HELP =
   'Use the Secret address in iCal format from Google Calendar (a link that starts with https://calendar.google.com/calendar/ical/ and ends with .ics).';
 
+/** The words every surface uses for a link that is not a public iCal address. */
+export const PUBLIC_ICAL_URL_HELP =
+  'Use a public iCal link that starts with https:// (or webcal://) and ends with .ics.';
+
+/** Private, loopback or local hostnames a pasted public link must never reach. */
+function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  if (host === '') return true;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.home.arpa')
+  ) {
+    return true;
+  }
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (v4) {
+    const octets = v4.slice(1).map(Number);
+    if (octets.some((n) => n > 255)) return true;
+    const [a, b] = octets as [number, number, number, number];
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 0) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19))
+    );
+  }
+  if (host.includes(':')) {
+    // Literal IPv6: only global unicast (2000::/3) is a public destination.
+    return !/^[23][0-9a-f]{0,3}:/.test(host);
+  }
+  return !host.includes('.');
+}
+
+/**
+ * A public calendar iCal link: https (or webcal, read as https), a public
+ * host, no credentials, no custom port, and a path ending in .ics. Returns the
+ * canonical link, or null when anything about it is refused.
+ */
+export function publicIcalUrl(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  let text = raw.trim();
+  if (text === '') return null;
+  if (/^webcal:\/\//i.test(text)) text = `https://${text.slice('webcal://'.length)}`;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (url.username !== '' || url.password !== '') return null;
+  if (url.port !== '') return null;
+  if (!url.pathname.toLowerCase().endsWith('.ics')) return null;
+  if (isPrivateHost(url.hostname)) return null;
+  url.hash = '';
+  return url.toString();
+}
+
 const DAY_MS = 86_400_000;
 const MAX_PERIODS = 60_000;
 const MAX_EVENTS = 4_000;

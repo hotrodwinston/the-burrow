@@ -79,7 +79,7 @@ describe('the server speaks exactly the shared contract', () => {
     // it silently breaks the other two. Its landmarks are pinned here.
     expect(api).toContain('THE SHARED CONTRACT');
     for (const landmark of [
-      "export type CalendarFeedId = 'family' | 'work';",
+      "export type CalendarFeedId =\n  | 'family'\n  | 'work'\n  | 'extra-1'",
       'export type CalendarDayView = {',
       "calendarState: () => call<CalendarState>('/api/m/calendar/state'),",
       "calendarToday: () => call<CalendarDayView>('/api/m/calendar/today'),",
@@ -101,7 +101,9 @@ describe('the server speaks exactly the shared contract', () => {
       '/api/m/calendar/events',
       '/api/m/calendar/today',
       '/api/m/calendar/keeper',
+      '/api/m/calendar/feeds',
       '/api/m/calendar/feeds/${id}/${action}',
+      '/api/m/calendar/feeds/${id}/remove',
       '/api/m/calendar/ical/test',
       '/api/m/calendar/holidays',
     ]);

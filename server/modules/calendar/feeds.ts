@@ -16,8 +16,9 @@ import type { DB } from '../../db.ts';
 import { guestVisible, maskGuest, nameFor } from '../../lib/guests.ts';
 import { getUser } from '../../actor.ts';
 import type { OAuthClient } from './google.ts';
-import { googleIcalUrl } from './ical.ts';
-import { FEED_IDS, type CalendarFeed, type CalendarFeedId, type CalendarFeedState } from './types.ts';
+import { googleIcalUrl, publicIcalUrl } from './ical.ts';
+import { publicFeedRow, publicFeedRows } from './public-feeds.ts';
+import { FEED_IDS, isExtraFeedId, type CalendarFeed, type CalendarFeedId, type CalendarFeedState } from './types.ts';
 
 /** A feed whose newest successful sync is older than this is `stale`. */
 export const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
@@ -50,6 +51,8 @@ export type FeedConfig = {
   username: string | null;
   /** Work only: the label the family uses for that person, e.g. 'Dad'. */
   labelOverride: string | null;
+  /** Extra public-link calendars only: the name the household gave it. */
+  label: string | null;
 };
 
 const DEFAULT_WORK_USERNAME = 'alex';
@@ -117,7 +120,22 @@ export function pollMs(): number {
   return Math.max(MIN_POLL_MS, Math.floor(raw));
 }
 
-export function feedConfig(id: CalendarFeedId): FeedConfig {
+export function feedConfig(id: CalendarFeedId, db?: DB): FeedConfig {
+  if (isExtraFeedId(id)) {
+    const row = db ? publicFeedRow(db, id) : null;
+    const icalUrl = row ? publicIcalUrl(row.url) : null;
+    return {
+      id,
+      refreshToken: null,
+      calendarId: null,
+      icalUrl,
+      configured: !!icalUrl,
+      client: null,
+      username: null,
+      labelOverride: null,
+      label: row?.label ?? null,
+    };
+  }
   if (id === 'family') {
     const refreshToken = envValue('BURROW_CAL_FAMILY_REFRESH_TOKEN');
     const calendarId = envValue('BURROW_CAL_FAMILY_CALENDAR_ID');
@@ -131,6 +149,7 @@ export function feedConfig(id: CalendarFeedId): FeedConfig {
       client: oauthClientFor(id),
       username: null,
       labelOverride: null,
+      label: null,
     };
   }
   const refreshToken = envValue('BURROW_CAL_WORK_REFRESH_TOKEN');
@@ -148,6 +167,7 @@ export function feedConfig(id: CalendarFeedId): FeedConfig {
     client: oauthClientFor(id),
     username: envValue('BURROW_CAL_WORK_PERSON') ?? DEFAULT_WORK_USERNAME,
     labelOverride: envValue('BURROW_CAL_WORK_LABEL'),
+    label: null,
   };
 }
 
@@ -211,12 +231,20 @@ export function resolvedWorkId(db: DB): { id: string | null; unresolved: boolean
   return { id: learned, unresolved: learned === null };
 }
 
-export function feedConfigs(): FeedConfig[] {
-  return FEED_IDS.map((id) => feedConfig(id));
+export function feedConfigs(db?: DB): FeedConfig[] {
+  return [
+    ...FEED_IDS.map((id) => feedConfig(id)),
+    ...(db ? publicFeedRows(db).map((row) => feedConfig(row.id, db)) : []),
+  ];
 }
 
-export function anyConfigured(): boolean {
-  return feedConfigs().some(({ configured }) => configured);
+/** Every feed this house has right now: the two built-ins, then added calendars. */
+export function activeFeedIds(db: DB): CalendarFeedId[] {
+  return [...FEED_IDS, ...publicFeedRows(db).map((row) => row.id)];
+}
+
+export function anyConfigured(db?: DB): boolean {
+  return feedConfigs(db).some(({ configured }) => configured);
 }
 
 /**
@@ -225,8 +253,8 @@ export function anyConfigured(): boolean {
  * for the OAuth path: a feed can hold a perfectly good refresh token and have
  * nowhere to take it.
  */
-export function liveFeeds(): FeedConfig[] {
-  return feedConfigs().filter(({ configured, client, icalUrl }) => configured && (!!icalUrl || !!client));
+export function liveFeeds(db?: DB): FeedConfig[] {
+  return feedConfigs(db).filter(({ configured, client, icalUrl }) => configured && (!!icalUrl || !!client));
 }
 
 type FeedRow = {
@@ -258,7 +286,7 @@ export function feedRows(db: DB): FeedRow[] {
     .query<FeedRow, []>(`SELECT ${FEED_COLUMNS} FROM calendar_feeds`)
     .all();
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return FEED_IDS.flatMap((id) => {
+  return activeFeedIds(db).flatMap((id) => {
     const row = byId.get(id);
     return row ? [row] : [];
   });
@@ -294,6 +322,7 @@ export function boundPerson(
 }
 
 function labelFor(db: DB, config: FeedConfig): string {
+  if (isExtraFeedId(config.id)) return config.label?.trim() || 'Calendar';
   return config.id === 'family' ? 'Family' : `${workLabel(db)} · work`;
 }
 
@@ -337,10 +366,10 @@ export function viewFeed(db: DB, row: FeedRow, at: number): CalendarFeed {
  */
 export function viewFeeds(db: DB, at: number): CalendarFeed[] {
   const rows = new Map(feedRows(db).map((row) => [row.id, row]));
-  return FEED_IDS.map((id) => {
+  return activeFeedIds(db).map((id) => {
     const row = rows.get(id);
     if (row) return viewFeed(db, row, at);
-    const config = feedConfig(id);
+    const config = feedConfig(id, db);
     return {
       id,
       label: labelFor(db, config),
@@ -424,7 +453,7 @@ export function anyStale(feeds: CalendarFeed[]): boolean {
 export function seedFeeds(db: DB, at: number): void {
   const stamp = new Date(at).toISOString();
   db.transaction(() => {
-    for (const config of feedConfigs()) {
+    for (const config of feedConfigs(db)) {
       const person = boundPerson(db, config);
       const label = labelFor(db, config);
       const existing = feedRow(db, config.id);
@@ -503,8 +532,20 @@ export function seedFeeds(db: DB, at: number): void {
 
 /** Feed rows, seeding them first if the worker has not run in this process. */
 export function ensureFeeds(db: DB, at: number = Date.now()): void {
-  const count = db
-    .query<{ n: number }, []>('SELECT COUNT(*) AS n FROM calendar_feeds')
+  const base = db
+    .query<{ n: number }, []>("SELECT COUNT(*) AS n FROM calendar_feeds WHERE id IN ('family', 'work')")
     .get()!.n;
-  if (count < FEED_IDS.length) seedFeeds(db, at);
+  let missingExtra = 0;
+  try {
+    missingExtra = db
+      .query<{ n: number }, []>(
+        `SELECT COUNT(*) AS n FROM calendar_public_feeds p
+          WHERE NOT EXISTS (SELECT 1 FROM calendar_feeds f WHERE f.id = p.id)`,
+      )
+      .get()!.n;
+  } catch {
+    // The public-feeds table is not migrated yet (an old test DB, or a module
+    // with no extra calendars). Base feeds still seed as before.
+  }
+  if (base < FEED_IDS.length || missingExtra > 0) seedFeeds(db, at);
 }

@@ -34,7 +34,8 @@ import { seedUsers, userId } from '../server/seed.ts';
 // and the holiday preferences.
 const EXPECTED_TABLES = [
   'calendar_countdown_hidden', 'calendar_countdowns', 'calendar_events', 'calendar_feeds',
-  'calendar_holiday_settings', 'calendar_wall_events', 'calendar_wall_setting', 'calendar_wall_writes',
+  'calendar_holiday_settings', 'calendar_public_feeds', 'calendar_wall_events', 'calendar_wall_setting',
+  'calendar_wall_writes',
 ];
 
 const CALENDAR_ENV = [
@@ -104,7 +105,7 @@ function actor(scopes: string[]): Actor {
 }
 
 describe('The Calendar registers, and unregisters, cleanly', () => {
-  test('brings exactly its eight tables, four migrations (the wall events\', countdowns and holidays among them), and its whole surface', () => {
+  test('brings exactly its nine tables, five migrations (the wall events\', countdowns, holidays and public feeds among them), and its whole surface', () => {
     const db = openDb(':memory:', allMigrations());
     const tables = db
       .query<{ name: string }, []>(
@@ -125,7 +126,7 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       order: 18,
     });
     expect(navigation().find(({ href }) => href === '/calendar')).toEqual(calendar.nav);
-    expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql', 'calendar/004_holidays.sql']);
+    expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql', 'calendar/004_holidays.sql', 'calendar/005_public_feeds.sql']);
     expect(
       calendar.routes.map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
     ).toEqual([
@@ -133,9 +134,11 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       { method: 'GET', path: '/events', scope: 'calendar:read', admin: undefined },
       { method: 'GET', path: '/today', scope: 'calendar:read', admin: undefined },
       { method: 'GET', path: '/keeper', scope: 'calendar:read', admin: true },
+      { method: 'POST', path: '/feeds', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true },
+      { method: 'POST', path: '/feeds/:id/remove', scope: 'calendar:write', admin: true },
       // The Secret iCal address: the Keeper tests a pasted or saved link before saving it.
       { method: 'POST', path: '/ical/test', scope: 'calendar:write', admin: true },
       // The Keeper chooses which built-in holidays show on the calendar.

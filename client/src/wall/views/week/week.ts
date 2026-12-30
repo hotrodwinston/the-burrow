@@ -559,9 +559,22 @@ function dayWord(day: string, today: string): string {
   return WEEKDAYS[noonUtc(day).getUTCDay()]!;
 }
 
-export function eventFacts(event: CalendarEvent, day: string, today: string, zone: string, workLabel: string): EventFacts {
+export function eventFacts(
+  event: CalendarEvent,
+  day: string,
+  today: string,
+  zone: string,
+  workLabel: string,
+  feeds: readonly CalendarFeed[] = [],
+): EventFacts {
   const owner = workOwner(workLabel);
-  const calendar = event.feed === 'work' ? (owner ? `${owner}'s work` : 'Work calendar') : 'Family calendar';
+  const extraLabel = feeds.find((feed) => feed.id === event.feed)?.label ?? 'Added calendar';
+  const calendar =
+    event.feed === 'work'
+      ? owner ? `${owner}'s work` : 'Work calendar'
+      : event.feed === 'family'
+        ? 'Family calendar'
+        : extraLabel;
   const base = { day: longDay(day), calendar, title: event.title, where: event.location?.trim() || null };
   if (event.all_day || !event.start) {
     const many = event.days.length;

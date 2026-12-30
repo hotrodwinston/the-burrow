@@ -70,7 +70,9 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
   wellness_daily:
     'derived telemetry — refreshed from its source, not durable family content',
   calendar_feeds:
-    'transient mirror state — the credentials live in the environment and the two rows are rebuilt from it at every start',
+    'transient mirror state — the credentials live in the environment and the built-in rows are rebuilt from it, and added calendars from their saved links, at every start',
+  calendar_public_feeds:
+    'public-link calendars — an iCal link can carry a private token, so it is stored like an integration setting and never travels in an export',
   calendar_events:
     "a read-only copy of Google's calendars, re-synced within one tick of a restart — and private work titles must never land in a durable export that gets committed and kept",
   calendar_wall_writes:

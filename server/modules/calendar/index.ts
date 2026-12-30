@@ -43,12 +43,19 @@ import * as countdowns from './countdowns.ts';
 import * as holidaySettings from './holiday-settings.ts';
 import * as wallEvents from './wall-events.ts';
 import * as wallWrite from './write/index.ts';
-import { ensureFeeds, feedRow, icalUrlFor, viewFeed } from './feeds.ts';
+import { ensureFeeds, feedRow, icalUrlFor, seedFeeds, viewFeed } from './feeds.ts';
 import { GoogleError, fetchIcal } from './google.ts';
-import { ICAL_URL_HELP, googleIcalUrl, icalEvents } from './ical.ts';
-import { WINDOW_BACK_DAYS, WINDOW_FORWARD_DAYS, startCalendar, syncFeed, syncWindow } from './sync.ts';
+import { ICAL_URL_HELP, PUBLIC_ICAL_URL_HELP, googleIcalUrl, icalEvents, publicIcalUrl } from './ical.ts';
+import {
+  addPublicFeedRow,
+  nextExtraFeedId,
+  publicFeedRow,
+  publicFeedRows,
+  removePublicFeedRow,
+} from './public-feeds.ts';
+import { WINDOW_BACK_DAYS, WINDOW_FORWARD_DAYS, restartCalendar, startCalendar, syncFeed, syncWindow } from './sync.ts';
 import { dayOf, daySpan, tz } from './time.ts';
-import { FEED_IDS, type CalendarFeed, type CalendarFeedId } from './types.ts';
+import { EXTRA_FEED_IDS, FEED_IDS, isExtraFeedId, type CalendarFeed, type CalendarFeedId } from './types.ts';
 import {
   MAX_RANGE_DAYS,
   dayView,
@@ -67,9 +74,68 @@ export { STALE_AFTER_MS } from './feeds.ts';
 export { MAX_RANGE_DAYS } from './view.ts';
 
 function feedIdOf(value: string | undefined): CalendarFeedId {
+  if (isExtraFeedId(value ?? '')) return value as CalendarFeedId;
   const id = FEED_IDS.find((feed) => feed === value);
   if (!id) throw notFound('no such calendar feed');
   return id;
+}
+
+const MAX_CALENDAR_NAME = 60;
+
+function calendarName(raw: unknown): string {
+  if (typeof raw !== 'string') throw badRequest('Give the calendar a name.');
+  const label = raw.trim().replace(/\s+/g, ' ');
+  if (label === '') throw badRequest('Give the calendar a name.');
+  if (label.length > MAX_CALENDAR_NAME) {
+    throw badRequest(`Keep the calendar name to ${MAX_CALENDAR_NAME} characters or fewer.`);
+  }
+  return label;
+}
+
+/** Add one public-link calendar, up to six, and wake the mirroring lane for it. */
+async function addFeed(ctx: Ctx) {
+  const input = await ctx.body<unknown>();
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw badRequest('say what calendar to add');
+  }
+  const { label: rawLabel, url: rawUrl } = input as { label?: unknown; url?: unknown };
+  const label = calendarName(rawLabel);
+  const url = publicIcalUrl(typeof rawUrl === 'string' ? rawUrl : null);
+  if (!url) throw badRequest(PUBLIC_ICAL_URL_HELP);
+  if (publicFeedRows(ctx.db).some((row) => row.url === url)) {
+    throw badRequest('That calendar is already added.');
+  }
+  const id = nextExtraFeedId(ctx.db);
+  if (!id) {
+    throw badRequest(`You can add up to ${EXTRA_FEED_IDS.length} calendars. Remove one first.`);
+  }
+  const at = nowMs();
+  ctx.db.transaction(() => {
+    addPublicFeedRow(ctx.db, { id, label, url }, at);
+    audit(ctx.db, ctx.actor, 'calendar.feed.add', id, { label });
+  }).immediate();
+  seedFeeds(ctx.db, at);
+  restartCalendar(ctx.db);
+  return feedView(ctx.db, id, nowMs());
+}
+
+/** Remove one added calendar and its mirrored events; the built-in two stay. */
+function removeFeed(ctx: Ctx) {
+  const raw = ctx.params.id ?? '';
+  if (FEED_IDS.some((id) => id === raw)) {
+    throw badRequest('Remove the saved link or pause this calendar instead.');
+  }
+  if (!isExtraFeedId(raw)) throw notFound('no such calendar');
+  const link = publicFeedRow(ctx.db, raw);
+  if (!link) throw notFound('no such calendar');
+  ctx.db.transaction(() => {
+    ctx.db.query('DELETE FROM calendar_events WHERE feed_id = ?').run(raw);
+    ctx.db.query('DELETE FROM calendar_feeds WHERE id = ?').run(raw);
+    removePublicFeedRow(ctx.db, raw);
+    audit(ctx.db, ctx.actor, 'calendar.feed.remove', raw, { label: link.label });
+  }).immediate();
+  restartCalendar(ctx.db);
+  return { ok: true, id: raw };
 }
 
 /** The moment a request is answered. One read, so a handler cannot disagree with itself. */
@@ -292,6 +358,10 @@ export const calendar: BurrowModule = {
       name: 'calendar/004_holidays.sql',
       sql: readFileSync(join(import.meta.dir, '004_holidays.sql'), 'utf8'),
     },
+    {
+      name: 'calendar/005_public_feeds.sql',
+      sql: readFileSync(join(import.meta.dir, '005_public_feeds.sql'), 'utf8'),
+    },
   ],
   routes: [
     { method: 'GET', path: '/state', scope: 'calendar:read', handler: (ctx) => stateView(ctx.db, nowMs(), { viewerId: actorPerson(ctx.actor) }) },
@@ -308,9 +378,11 @@ export const calendar: BurrowModule = {
       admin: true,
       handler: (ctx) => stateView(ctx.db, nowMs(), { keeper: true }),
     },
+    { method: 'POST', path: '/feeds', scope: 'calendar:write', admin: true, handler: addFeed },
     { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true, handler: pauseFeed },
     { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true, handler: resumeFeed },
     { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true, handler: syncNow },
+    { method: 'POST', path: '/feeds/:id/remove', scope: 'calendar:write', admin: true, handler: removeFeed },
     { method: 'POST', path: '/ical/test', scope: 'calendar:write', admin: true, handler: testIcal },
     { method: 'GET', path: '/holidays', scope: 'calendar:read', admin: true, handler: (ctx) => holidaySettings.holidaySettingsView(ctx.db) },
     { method: 'POST', path: '/holidays', scope: 'calendar:write', admin: true, handler: saveHolidays },

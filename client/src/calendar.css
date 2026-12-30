@@ -77,6 +77,9 @@
 .cal-legend-row[data-feed="work"] .cal-legend-swatch {
   background-color: var(--on-cal-work);
 }
+.cal-legend-row[data-feed^="extra-"] .cal-legend-swatch {
+  background-color: var(--accent-2);
+}
 
 .cal-legend-label {
   color: var(--on-bg);
@@ -86,6 +89,7 @@
 
 .cal-legend-row[data-feed="family"] .cal-legend-label { color: var(--on-cal-family); }
 .cal-legend-row[data-feed="work"] .cal-legend-label { color: var(--on-cal-work); }
+.cal-legend-row[data-feed^="extra-"] .cal-legend-label { color: var(--accent-2); }
 
 .cal-legend-note {
   color: var(--on-bg-2);
@@ -326,6 +330,7 @@
 
 .cal-chip[data-feed="family"] { color: var(--cal-family); }
 .cal-chip[data-feed="work"] { color: var(--cal-work); }
+.cal-chip[data-feed^="extra-"] { color: var(--cal-work); }
 
 .cal-chip-dot {
   width: 7px;
@@ -429,6 +434,7 @@
 
 .cal-wk-chip[data-feed="family"] { color: var(--cal-family); }
 .cal-wk-chip[data-feed="work"] { color: var(--cal-work); }
+.cal-wk-chip[data-feed^="extra-"] { color: var(--cal-work); }
 
 .cal-wk-time {
   margin-right: .3em;
@@ -520,6 +526,7 @@
 
 .cal-detail-item[data-feed="family"] { border-left-color: var(--cal-family); }
 .cal-detail-item[data-feed="work"] { border-left-color: var(--cal-work); }
+.cal-detail-item[data-feed^="extra-"] { border-left-color: var(--cal-work); }
 
 .cal-detail-time {
   color: var(--ink-2);
@@ -536,6 +543,7 @@
 
 .cal-detail-item[data-feed="family"] .cal-detail-feed { color: var(--cal-family); }
 .cal-detail-item[data-feed="work"] .cal-detail-feed { color: var(--cal-work); }
+.cal-detail-item[data-feed^="extra-"] .cal-detail-feed { color: var(--cal-work); }
 
 .cal-detail-where {
   color: var(--ink-2);
@@ -635,6 +643,45 @@
 
 .cal-keeper-feed[data-feed="family"] .cal-keeper-feed-head h3 { color: var(--cal-family); }
 .cal-keeper-feed[data-feed="work"] .cal-keeper-feed-head h3 { color: var(--cal-work); }
+.cal-keeper-feed[data-feed^="extra-"] .cal-keeper-feed-head h3 { color: var(--cal-work); }
+
+.cal-keeper-extra {
+  min-width: 0;
+  margin-top: var(--sp-5);
+  padding: var(--sp-4);
+  color: var(--ink);
+}
+
+.cal-keeper-extra h3 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.cal-keeper-extra-note {
+  margin: var(--sp-2) 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cal-keeper-extra-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cal-keeper-extra-add {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
 
 .cal-keeper-state {
   color: var(--ink-2);

@@ -1100,7 +1100,15 @@ export type GroceryWidget = { needs: number };
 
 // ── The Calendar (module `calendar`) — THE SHARED CONTRACT. The server module and both client
 // lanes build against exactly these shapes; change them here first, never in a lane. ──
-export type CalendarFeedId = 'family' | 'work';
+export type CalendarFeedId =
+  | 'family'
+  | 'work'
+  | 'extra-1'
+  | 'extra-2'
+  | 'extra-3'
+  | 'extra-4'
+  | 'extra-5'
+  | 'extra-6';
 export type CalendarFeedState = 'not_connected' | 'connected' | 'disconnected' | 'paused';
 export type CalendarFeed = {
   id: CalendarFeedId;
@@ -3319,6 +3327,15 @@ export const api = {
   /** Keeper only: pause clears the feed's events and stops syncing; resume syncs at once. */
   calendarFeedAction: (id: CalendarFeedId, action: 'pause' | 'resume' | 'sync') =>
     call<CalendarFeed>(`/api/m/calendar/feeds/${id}/${action}`, { method: 'POST' }),
+  /** Keeper only: add a calendar from a public .ics link, up to six added calendars. */
+  calendarAddFeed: (label: string, url: string) =>
+    call<CalendarFeed>('/api/m/calendar/feeds', {
+      method: 'POST',
+      body: JSON.stringify({ label, url }),
+    }),
+  /** Keeper only: remove one added public-link calendar and its events. */
+  calendarRemoveFeed: (id: CalendarFeedId) =>
+    call<{ ok: true; id: CalendarFeedId }>(`/api/m/calendar/feeds/${id}/remove`, { method: 'POST' }),
   /** Keeper only: test a pasted Google iCal link, or the saved one when no text is sent. */
   calendarIcalTest: (feed: CalendarFeedId, url?: string) =>
     call<CalendarIcalTest>('/api/m/calendar/ical/test', {

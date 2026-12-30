@@ -533,7 +533,7 @@ export function WeekEventSheet({ model, data, id, day, now, people, weather, din
   const event = model.events.get(id);
   if (!event || !data) return null;
   const activeDay = eventDay(event, day, model.days);
-  const facts = eventFacts(event, activeDay, wallToday(now), data.tz, data.work_label);
+  const facts = eventFacts(event, activeDay, wallToday(now), data.tz, data.work_label, data.feeds);
   const bar = model.bars.find((one) => one.id === id);
   const part = model.timed.flat().find((one) => one.id === id) ?? null;
   const faces: EventFaces = bar?.faces ?? part?.faces ?? eventFaces(event.title, people, event.feed === 'work' ? model.workPerson : null);

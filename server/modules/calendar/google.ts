@@ -21,6 +21,8 @@
  * `test/calendar-readonly.test.ts` re-probes all three against the real files.
  */
 
+import { googleIcalUrl, publicIcalUrl } from './ical.ts';
+
 export const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 export const EVENTS_URL = `${CALENDAR_API}/calendars`;
@@ -261,24 +263,85 @@ export function assertReadOnlyScope(scope: unknown): string {
 /** A runaway or hostile iCal body is refused rather than held in memory. */
 export const ICAL_MAX_CHARS = 5_000_000;
 
+const ICAL_REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const MAX_ICAL_REDIRECTS = 4;
+
 /**
- * Download a Google Calendar iCal link — a GET, and the only reader for the
- * pasted-link path. The link itself is a secret: no error here ever prints it.
+ * Read a public iCal link, following only redirects that land back on a public
+ * https .ics address. A link that redirects to a local address is refused
+ * before a byte is fetched from it.
+ */
+async function fetchPublicIcal(url: string): Promise<{ ok: boolean; status: number; text: string }> {
+  let current = publicIcalUrl(url);
+  if (!current) throw new GoogleError('auth', 'that is not a public iCal link');
+  for (let hop = 0; hop <= MAX_ICAL_REDIRECTS; hop += 1) {
+    const controller = new AbortController();
+    const budget = requestTimeout;
+    const started = Date.now();
+    try {
+      const response = await withDeadline(
+        calendarFetch(current, { method: 'GET', redirect: 'manual', signal: controller.signal }),
+        budget,
+        () => controller.abort(),
+      );
+      if (ICAL_REDIRECTS.has(response.status)) {
+        void response.body?.cancel().catch(() => undefined);
+        const location = response.headers.get('location');
+        if (!location) throw new GoogleError('other', 'the calendar link redirected wrongly');
+        let resolved: string;
+        try {
+          resolved = new URL(location, current).toString();
+        } catch {
+          throw new GoogleError('other', 'the calendar link redirected wrongly');
+        }
+        const next = publicIcalUrl(resolved);
+        if (!next) throw new GoogleError('auth', 'the calendar link redirected to an address it may not read');
+        current = next;
+        continue;
+      }
+      const text = await withDeadline(
+        response.text(),
+        Math.max(1, budget - (Date.now() - started)),
+        () => controller.abort(),
+      );
+      return { ok: response.ok, status: response.status, text };
+    } catch (error) {
+      if (error instanceof GoogleError) throw error;
+      throw new GoogleError(
+        'retry',
+        error instanceof Error && error.name === 'AbortError'
+          ? 'the calendar site did not answer in time'
+          : 'could not reach the calendar site',
+      );
+    }
+  }
+  throw new GoogleError('other', 'the calendar link redirected too many times');
+}
+
+/**
+ * Download an iCal link — a GET, and the only reader for the pasted-link path.
+ * Google links keep their own wording; public links use the calendar's host.
+ * The link itself is a secret: no error here ever prints it.
  */
 export async function fetchIcal(url: string): Promise<string> {
-  const { ok, status, value: text } = await timedRead(url, { method: 'GET' }, (response) => response.text());
+  const google = googleIcalUrl(url) !== null;
+  const { ok, status, text } = google
+    ? await timedRead(url, { method: 'GET' }, (response) => response.text()).then(({ ok, status, value }) => ({ ok, status, text: value }))
+    : await fetchPublicIcal(url);
   if (!ok) {
     if (retryable(status)) {
-      throw new GoogleError('retry', `Google is busy (${status})`, status);
+      throw new GoogleError('retry', google ? `Google is busy (${status})` : `the calendar site is busy (${status})`, status);
     }
     if (status === 400 || status === 401 || status === 403 || status === 404 || status === 410) {
       throw new GoogleError(
         'auth',
-        `Google refused this iCal link (${status}) — paste a fresh Secret address from Google Calendar`,
+        google
+          ? `Google refused this iCal link (${status}) — paste a fresh Secret address from Google Calendar`
+          : `the calendar link refused this request (${status}) — check that the link is public and still current`,
         status,
       );
     }
-    throw new GoogleError('other', `the iCal link answered ${status}`, status);
+    throw new GoogleError('other', google ? `the iCal link answered ${status}` : `the calendar link answered ${status}`, status);
   }
   if (text.length > ICAL_MAX_CHARS) {
     throw new GoogleError('other', 'the iCal feed is too large');

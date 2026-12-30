@@ -114,7 +114,7 @@ function CalendarEventLine({
   // A timed event that arrived without a clock label gets no clock: calling it
   // "all day" would be a claim about the day nobody made.
   const when = event.all_day ? 'all day' : event.start_label;
-  const label = event.feed === 'work' ? calendarFeedLabel(feeds, 'work') : null;
+  const label = event.feed === 'family' ? null : calendarFeedLabel(feeds, event.feed);
   return (
     <span
       className={`cal-event cal-event-${surface}`}

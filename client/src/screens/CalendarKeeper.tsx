@@ -35,16 +35,32 @@ import { sourceWord } from './Integrations.tsx';
 /** The env drop-in that holds the Google credentials. Named, never read. */
 export const CALENDAR_DROP_IN = 'burrow.service.d/calendar.conf';
 
-const ROWS: CalendarFeedId[] = ['family', 'work'];
+const ROWS: readonly ('family' | 'work')[] = ['family', 'work'];
+type IcalFeedId = 'family' | 'work';
 
 /** The integration settings key that holds each feed's iCal link. */
-export const ICAL_KEYS: Record<CalendarFeedId, string> = {
+export const ICAL_KEYS: Record<'family' | 'work', string> = {
   family: 'BURROW_CAL_FAMILY_ICAL_URL',
   work: 'BURROW_CAL_WORK_ICAL_URL',
 };
 
 export type IcalLinkStatus = Pick<IntegrationFieldStatus, 'set' | 'source'>;
 export type IcalAction = 'save' | 'test' | 'clear';
+
+/** Added public-link calendars: the six extra slots beyond Family and Work. */
+export const MAX_EXTRA_CALENDARS = 6;
+export const EXTRA_CALENDAR_IDS: readonly CalendarFeedId[] = [
+  'extra-1',
+  'extra-2',
+  'extra-3',
+  'extra-4',
+  'extra-5',
+  'extra-6',
+];
+
+export function isExtraCalendar(id: CalendarFeedId): boolean {
+  return EXTRA_CALENDAR_IDS.includes(id);
+}
 
 /** Pick the two iCal field states out of the integrations payload. */
 export function icalStatuses(status: IntegrationsStatus): Partial<Record<CalendarFeedId, IcalLinkStatus>> {
@@ -80,7 +96,9 @@ export function lastSyncedWord(feed: CalendarFeed, now: Date, tz?: string | null
 export function applyFeed(state: CalendarState, feed: CalendarFeed): CalendarState {
   return {
     ...state,
-    feeds: state.feeds.map((row) => (row.id === feed.id ? feed : row)),
+    feeds: state.feeds.some((row) => row.id === feed.id)
+      ? state.feeds.map((row) => (row.id === feed.id ? feed : row))
+      : [...state.feeds, feed],
   };
 }
 
@@ -108,10 +126,10 @@ function IcalLinkForm({
   busy,
   onIcal,
 }: {
-  feed: CalendarFeedId;
+  feed: IcalFeedId;
   status: IcalLinkStatus;
   busy: string | null;
-  onIcal: (feed: CalendarFeedId, action: IcalAction, url?: string) => void;
+  onIcal: (feed: IcalFeedId, action: IcalAction, url?: string) => void;
 }) {
   const [draft, setDraft] = useState('');
   const working = busy !== null && busy.startsWith(`${feed}:`);
@@ -193,6 +211,7 @@ export function FeedRow({
   icalBusy,
   icalReset,
   onIcal,
+  onRemove,
 }: {
   id: CalendarFeedId;
   feed: CalendarFeed | null;
@@ -203,7 +222,8 @@ export function FeedRow({
   ical?: IcalLinkStatus;
   icalBusy?: string | null;
   icalReset?: number;
-  onIcal?: (feed: CalendarFeedId, action: IcalAction, url?: string) => void;
+  onIcal?: (feed: IcalFeedId, action: IcalAction, url?: string) => void;
+  onRemove?: (feed: CalendarFeed) => void;
 }) {
   const fallback = id === 'family' ? 'Family' : 'Work';
   return (
@@ -245,9 +265,32 @@ export function FeedRow({
               {pending === `${feed.id}:${action}` ? 'Working…' : ACTION_LABEL[action]}
             </button>
           ))}
+          {onRemove ? (
+            <button
+              className="cal-keeper-action"
+              type="button"
+              data-cal-action={`${feed.id}:remove`}
+              disabled={pending !== null}
+              onClick={() => onRemove(feed)}
+            >
+              {pending === `${feed.id}:remove` ? 'Removing…' : 'Remove calendar'}
+            </button>
+          ) : null}
+        </div>
+      ) : feed && onRemove ? (
+        <div className="cal-keeper-actions">
+          <button
+            className="cal-keeper-action"
+            type="button"
+            data-cal-action={`${feed.id}:remove`}
+            disabled={pending !== null}
+            onClick={() => onRemove(feed)}
+          >
+            {pending === `${feed.id}:remove` ? 'Removing…' : 'Remove calendar'}
+          </button>
         </div>
       ) : null}
-      {ical && onIcal ? (
+      {ical && onIcal && (id === 'family' || id === 'work') ? (
         <IcalLinkForm
           key={icalReset ?? 0}
           feed={id}
@@ -325,6 +368,120 @@ export function HolidaysSection({
   );
 }
 
+export function ExtraCalendarsSection({
+  feeds,
+  now,
+  tz,
+  pending,
+  onAction,
+  busy,
+  notice,
+  onAdd,
+  onRemove,
+}: {
+  feeds: CalendarFeed[];
+  now: Date;
+  tz: string | null;
+  pending: string | null;
+  onAction: (feed: CalendarFeed, action: CalendarFeedAction) => void;
+  busy: string | null;
+  notice: string | null;
+  onAdd: (label: string, url: string) => void;
+  onRemove: (feed: CalendarFeed) => void;
+}) {
+  const extras = feeds.filter((feed) => isExtraCalendar(feed.id));
+  const [label, setLabel] = useState('');
+  const [url, setUrl] = useState('');
+  const atMax = extras.length >= MAX_EXTRA_CALENDARS;
+  const anyBusy = busy !== null;
+  return (
+    <section className="card cal-keeper-extra" data-cal-extra="true" aria-label="More calendars">
+      <h3>More calendars</h3>
+      <p className="cal-keeper-extra-note">
+        Add up to {MAX_EXTRA_CALENDARS} calendars from public iCal links (.ics). Each one is read-only.
+        {' '}
+        {extras.length} of {MAX_EXTRA_CALENDARS} added.
+      </p>
+      {extras.length > 0 ? (
+        <ul className="cal-keeper-extra-list">
+          {extras.map((feed) => (
+            <FeedRow
+              key={feed.id}
+              id={feed.id}
+              feed={feed}
+              now={now}
+              tz={tz}
+              pending={pending}
+              onAction={onAction}
+              onRemove={onRemove}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {notice ? (
+        <p className="cal-keeper-notice" role="status" data-cal-extra-notice="true">{notice}</p>
+      ) : null}
+      {atMax ? (
+        <p className="cal-keeper-ical-note" data-cal-extra-full="true">
+          All {MAX_EXTRA_CALENDARS} added calendars are in use. Remove one to add another.
+        </p>
+      ) : (
+        <div className="cal-keeper-extra-add">
+          <label className="cal-keeper-ical-label" htmlFor="cal-extra-name">
+            Calendar name
+          </label>
+          <input
+            id="cal-extra-name"
+            className="cal-keeper-ical-input"
+            type="text"
+            value={label}
+            placeholder="For example, School"
+            maxLength={60}
+            disabled={anyBusy}
+            onChange={(event) => setLabel(event.currentTarget.value)}
+          />
+          <label className="cal-keeper-ical-label" htmlFor="cal-extra-url">
+            Public iCal link
+          </label>
+          <input
+            id="cal-extra-url"
+            className="cal-keeper-ical-input"
+            type="password"
+            value={url}
+            placeholder="Paste a public .ics link"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={anyBusy}
+            onChange={(event) => setUrl(event.currentTarget.value)}
+          />
+          <p className="cal-keeper-ical-note">
+            The link is stored like a token and is never shown again. It must start with
+            https:// and end with .ics.
+          </p>
+          <div className="cal-keeper-actions">
+            <button
+              type="button"
+              className="cal-keeper-action"
+              data-cal-extra-add="true"
+              disabled={anyBusy || label.trim() === '' || url.trim() === ''}
+              onClick={() => {
+                const nextLabel = label.trim();
+                const nextUrl = url.trim();
+                if (nextLabel === '' || nextUrl === '') return;
+                onAdd(nextLabel, nextUrl);
+                setLabel('');
+                setUrl('');
+              }}
+            >
+              {busy === 'add' ? 'Adding…' : 'Add calendar'}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function CalendarKeeperView({
   state,
   now,
@@ -336,6 +493,10 @@ export function CalendarKeeperView({
   icalNotice,
   icalReset,
   onIcal,
+  extraBusy,
+  extraNotice,
+  onAddCalendar,
+  onRemoveCalendar,
   holidays,
   holidaysBusy = false,
   holidaysNotice = null,
@@ -350,7 +511,11 @@ export function CalendarKeeperView({
   icalBusy?: string | null;
   icalNotice?: string | null;
   icalReset?: number;
-  onIcal?: (feed: CalendarFeedId, action: IcalAction, url?: string) => void;
+  onIcal?: (feed: IcalFeedId, action: IcalAction, url?: string) => void;
+  extraBusy?: string | null;
+  extraNotice?: string | null;
+  onAddCalendar?: (label: string, url: string) => void;
+  onRemoveCalendar?: (feed: CalendarFeed) => void;
   holidays?: CalendarHolidaySettings | null;
   holidaysBusy?: boolean;
   holidaysNotice?: string | null;
@@ -390,6 +555,19 @@ export function CalendarKeeperView({
             />
           ))}
         </ul>
+        {onAddCalendar && onRemoveCalendar ? (
+          <ExtraCalendarsSection
+            feeds={state.feeds}
+            now={now}
+            tz={state.tz}
+            pending={pending}
+            onAction={onAction}
+            busy={extraBusy ?? null}
+            notice={extraNotice ?? null}
+            onAdd={onAddCalendar}
+            onRemove={onRemoveCalendar}
+          />
+        ) : null}
         {holidays && onHolidays ? (
           <HolidaysSection
             settings={holidays}
@@ -453,6 +631,9 @@ export function CalendarKeeper() {
   const icalBusyRef = useRef<string | null>(null);
   const [icalNotice, setIcalNotice] = useState<string | null>(null);
   const [icalReset, setIcalReset] = useState(0);
+  const [extraBusy, setExtraBusy] = useState<string | null>(null);
+  const extraBusyRef = useRef(false);
+  const [extraNotice, setExtraNotice] = useState<string | null>(null);
   const [holidays, setHolidays] = useState<CalendarHolidaySettings | null>(null);
   const [holidaysBusy, setHolidaysBusy] = useState(false);
   const holidaysBusyRef = useRef(false);
@@ -515,7 +696,7 @@ export function CalendarKeeper() {
       });
   }
 
-  function runIcal(feed: CalendarFeedId, action: IcalAction, url?: string): void {
+  function runIcal(feed: IcalFeedId, action: IcalAction, url?: string): void {
     if (icalBusyRef.current !== null) return;
     const key = `${feed}:${action}`;
     icalBusyRef.current = key;
@@ -558,6 +739,54 @@ export function CalendarKeeper() {
       .finally(done);
   }
 
+  function runAdd(label: string, url: string): void {
+    if (extraBusyRef.current) return;
+    extraBusyRef.current = true;
+    setExtraBusy('add');
+    setExtraNotice(null);
+    api.calendarAddFeed(label, url)
+      .then((feed) => {
+        setState((current) => (current ? applyFeed(current, feed) : current));
+        return api.calendarFeedAction(feed.id, 'sync')
+          .then((updated) => {
+            setState((current) => (current ? applyFeed(current, updated) : current));
+            setExtraNotice(
+              updated.last_error
+                ? `${updated.label}: ${feedStateWord(updated)} — ${updated.last_error}`
+                : `${updated.label} added.`,
+            );
+          })
+          .catch((error: unknown) => {
+            setExtraNotice(`${feed.label} was added, but the first sync failed: ${message(error)}`);
+          });
+      })
+      .catch((error: unknown) => setExtraNotice(message(error)))
+      .finally(() => {
+        extraBusyRef.current = false;
+        setExtraBusy(null);
+      });
+  }
+
+  function runRemove(feed: CalendarFeed): void {
+    if (pendingRef.current !== null) return;
+    const key = `${feed.id}:remove`;
+    pendingRef.current = key;
+    setPending(key);
+    setExtraNotice(null);
+    api.calendarRemoveFeed(feed.id)
+      .then(() => {
+        setState((current) =>
+          current ? { ...current, feeds: current.feeds.filter((row) => row.id !== feed.id) } : current,
+        );
+        setExtraNotice(`${feed.label} removed.`);
+      })
+      .catch((error: unknown) => setExtraNotice(message(error)))
+      .finally(() => {
+        pendingRef.current = null;
+        setPending(null);
+      });
+  }
+
   function runHolidays(enabled: string[]): void {
     if (holidaysBusyRef.current) return;
     holidaysBusyRef.current = true;
@@ -597,6 +826,10 @@ export function CalendarKeeper() {
       icalNotice={icalNotice}
       icalReset={icalReset}
       onIcal={runIcal}
+      extraBusy={extraBusy}
+      extraNotice={extraNotice}
+      onAddCalendar={runAdd}
+      onRemoveCalendar={runRemove}
       holidays={holidays}
       holidaysBusy={holidaysBusy}
       holidaysNotice={holidaysNotice}

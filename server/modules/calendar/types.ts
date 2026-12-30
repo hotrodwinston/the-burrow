@@ -10,7 +10,15 @@
  * A field added here and not there is a compile error, not a runtime surprise.
  */
 
-export type CalendarFeedId = 'family' | 'work';
+export type CalendarFeedId =
+  | 'family'
+  | 'work'
+  | 'extra-1'
+  | 'extra-2'
+  | 'extra-3'
+  | 'extra-4'
+  | 'extra-5'
+  | 'extra-6';
 export type CalendarFeedState =
   | 'not_connected'
   | 'connected'
@@ -146,8 +154,24 @@ export type CalendarHolidaySettings = {
   holidays: CalendarHoliday[];
 };
 
-/** The two feeds, in the order every surface lists them. */
+/** The two built-in feeds, in the order every surface lists them. */
 export const FEED_IDS = ['family', 'work'] as const satisfies readonly CalendarFeedId[];
+
+/** Public-link calendars the household may add, in slot order. */
+export const EXTRA_FEED_IDS = [
+  'extra-1',
+  'extra-2',
+  'extra-3',
+  'extra-4',
+  'extra-5',
+  'extra-6',
+] as const satisfies readonly CalendarFeedId[];
+
+export type ExtraCalendarFeedId = (typeof EXTRA_FEED_IDS)[number];
+
+export function isExtraFeedId(value: string): value is ExtraCalendarFeedId {
+  return (EXTRA_FEED_IDS as readonly string[]).includes(value);
+}
 
 /**
  * One event as the kitchen wall's month draws it: the Today block's event with
