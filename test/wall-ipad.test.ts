@@ -270,7 +270,8 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     const contentW = WALL_IPAD_CARDS.tasks.width - padLeft - padRight;
     const girls = rule(`${BASE} .wall-girls`);
     const [, columnGap] = girls.gap!.split(/\s+/).map((one) => Number.parseFloat(one)) as [number, number];
-    const ring = rule(`${BASE} .wall-ring`);
+    // Scoped to the Tasks card so the Daily Burrow's smaller chore rings are not enlarged and clipped.
+    const ring = rule(`${BASE} .wall-tasks .wall-ring`);
     expect(px(ring.width, 'ring width')).toBe(160);
     expect(px(ring.height, 'ring height')).toBe(160);
     expect((contentW - 2 * columnGap) / 3).toBeGreaterThanOrEqual(160);

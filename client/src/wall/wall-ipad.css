@@ -35,9 +35,9 @@
 
 /* ---------- Tasks: bigger rings in the taller card, the rows spread down it ---------- */
 .app.panel.wall[data-wall-size="ipad"] .wall-girls { flex: 1; min-height: 0; align-content: space-evenly; gap: 44px 4px; margin-top: 12px; }
-.app.panel.wall[data-wall-size="ipad"] .wall-ring { width: 160px; height: 160px; margin-bottom: 12px; }
-.app.panel.wall[data-wall-size="ipad"] .wall-ring::before { inset: 15px; }
-.app.panel.wall[data-wall-size="ipad"] .wall-ring i { font-size: 74px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks .wall-ring { width: 160px; height: 160px; margin-bottom: 12px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks .wall-ring::before { inset: 15px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-tasks .wall-ring i { font-size: 74px; }
 .app.panel.wall[data-wall-size="ipad"] .wall-girl b { font-size: 34px; }
 .app.panel.wall[data-wall-size="ipad"] .wall-girl-count { font-size: 27px; }
 .app.panel.wall[data-wall-size="ipad"] .wall-tasks-foot { margin-top: 16px; padding-top: 20px; font-size: 29px; }
@@ -69,6 +69,9 @@
 
 /* The Daily Burrow: the paper fills the taller stage (top 16, bottom 16). */
 .app.panel.wall[data-wall-size="ipad"] .wall-front-paper { height: 1408px; }
+/* A little more room for the chore report, so its rings, names and counts are never clipped. */
+.app.panel.wall[data-wall-size="ipad"] .wall-front-news { grid-template-rows: minmax(0, 1fr) 212px; }
+.app.panel.wall[data-wall-size="ipad"] .wall-front-news::before { bottom: 228px; }
 
 /* Timers: the list and the done card centre themselves; the start sheet does too now (878 tall, centred: (1440 - 878) / 2). */
 .app.panel.wall[data-wall-size="ipad"] .wall-ts-sheet { top: 281px; }

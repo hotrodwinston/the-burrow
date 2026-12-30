@@ -1143,9 +1143,16 @@ describe('what it says', () => {
     expect(lost).toContain('Two stories held · see within');
     expect(lost).not.toContain("Cora's piano lesson");
     // A calendar out of step says so too, with when it was last heard.
-    const stale = text(draw({ panel: panel({ blocks: { calendar: calendar([event('b', "Cora's piano lesson", 60)], { stale: true }) } }) }));
+    const stale = text(draw({ panel: panel({ blocks: { calendar: calendar([event('b', "Cora's piano lesson", 60)], { stale: true, feeds: [{ ...FEED, stale: true }] }) } }) }));
     expect(stale).toContain('The Calendar Has Not Called In');
     expect(stale).toContain('One story held · see within');
+    // A fresh family feed beside a work feed that was never set up prints the day ahead: the view's stale flag is
+    // true because of the unset feed, but the calendar has called in.
+    const none: CalendarFeed = { id: 'work', label: 'Dad · work', person: { id: '', name: 'Dad' }, state: 'not_connected', account_email: null, last_synced_at: null, last_error: null, stale: true };
+    const half = text(draw({ panel: panel({ blocks: { calendar: calendar([event('b', "Cora's piano lesson", 60)], { stale: true, feeds: [FEED, none] }) } }) }));
+    expect(half).not.toContain('The Calendar Has Not Called In');
+    expect(half).toContain('One More Thing Today');
+    expect(half).toContain("Cora's piano lesson");
     // Yesterday's panel, through the wall's one day rule: no event, no dinner, no rings, no weather forecast from it.
     const yesterday = todaysPanel(panel({ today: new Date(NOW.getTime() - 86_400_000).toISOString() }), NOW);
     const held = text(draw({ panel: yesterday }));
