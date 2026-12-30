@@ -57,7 +57,6 @@
 .hm-row th b { color: var(--ink); }
 .hm-row code { color: var(--ink-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
 .hm-type { color: var(--ink-2); font-size: 13px; }
-.hm-where { min-width: 140px; color: var(--ink); }
 .hm-hint { display: block; margin-top: 2px; color: var(--ink-2); font-size: 13px; }
 .hm-chip {
   justify-self: start;

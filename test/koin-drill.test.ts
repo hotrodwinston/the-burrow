@@ -14,7 +14,6 @@ import { KOIN_EXPORT_PATH } from '../server/modules/tasks/koin-restore.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
 import { TextNormalization } from '../server/lib/text.ts';
 import { contentDifferences } from '../server/restore-drill.ts';
-import { seedContent } from '../server/seed.ts';
 import type { DB } from '../server/db.ts';
 import type { ExportFile } from '../server/module.ts';
 
@@ -22,8 +21,8 @@ afterEach(cleanupTasks);
 
 const restored = (files: ExportFile[]): DB => { const db = house().app.db; restoreTasks(db, files, peopleInDb(db), new TextNormalization()); return db; };
 const koinLines = (lines: string[]) => lines.filter((line) => line.startsWith('tasks_koin'));
-/** The full ledger, in a house that also has the decks and notes the drill's comparison insists on reading. */
-const ledger = async () => { const built = await koinLedger(); seedContent(built.h.db); return built; };
+/** The full ledger in a fresh house. */
+const ledger = async () => koinLedger();
 
 /** The export with one value changed in each Koin table: a give's amount and reason, a girl's switch, an item's price. */
 const edited = (files: ExportFile[]): ExportFile[] => files.map((f) => {

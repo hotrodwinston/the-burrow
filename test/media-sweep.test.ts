@@ -14,8 +14,6 @@ import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { rid } from '../server/lib/ids.ts';
 import { referencedMedia, sweepUnreferencedMedia } from '../server/media.ts';
-import { addNote } from '../server/modules/scriptorium/study/edit.ts';
-import { insertDeck, noteMedia } from '../server/modules/scriptorium/study/store.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
 /**
@@ -138,44 +136,6 @@ describe('sweepUnreferencedMedia', () => {
     expect(referencedMedia(app.db)).toContain(kept.id);
     expect(sweepUnreferencedMedia(app.db, { mediaDir, now: NOW })).toEqual([]);
     expect(existsSync(kept.path)).toBe(true);
-
-    app.db.close();
-  });
-
-  test('keeps an old picture that only a new Remembrall card uses ', () => {
-    const app = createApp(join(tmp, `${rid('sweep-study')}.sqlite`));
-    seedUsers(app.db);
-    const mediaDir = join(tmp, rid('media'));
-    const at = '2026-11-15T12:00:00.000Z';
-
-    const picture = plantMedia(app, mediaDir, 'study-card', '2020-01-01T00:00:00.000Z');
-    const orphan = plantMedia(app, mediaDir, 'study-orphan', '2020-01-01T00:00:00.000Z');
-    app.db
-      .query(
-        `INSERT INTO scriptorium_switch (id, switched_at, switched_by, code_commit, snapshot_sha256, counts)
-         VALUES (1, ?, ?, 'sweep-test', 'sweep-test', '{}')`,
-      )
-      .run(at, userId('Alex'));
-    const deck = insertDeck(app.db, { name: 'Sweep Deck', kind: 'plain', sort: 0, createdBy: null, at });
-    // The real add-a-card path, so the note's media list is the one the store writes.
-    const note = addNote(app.db, {
-      deck,
-      kind: 'basic',
-      fields: { front: ['Front', { t: 'img', m: picture.id }], back: ['Back'] },
-      person: userId('Alex'),
-      at,
-    });
-
-    // The corpus is real: the picture is named by the new card and nothing else.
-    expect(noteMedia(app.db, note.id)).toEqual([picture.id]);
-    expect(
-      app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM notes WHERE media IS NOT NULL').get()!.n,
-    ).toBe(0);
-    expect(referencedMedia(app.db)).toContain(picture.id);
-
-    expect(sweepUnreferencedMedia(app.db, { mediaDir, now: NOW })).toEqual([orphan.id]);
-    expect(existsSync(picture.path)).toBe(true);
-    expect(app.db.query('SELECT id FROM media WHERE id = ?').get(picture.id)).not.toBeNull();
 
     app.db.close();
   });

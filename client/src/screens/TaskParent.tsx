@@ -10,7 +10,7 @@ export function TaskFaces({people,user,busy,onPick,wall=false}:{people:TaskPerso
 }
 function ParentTaskRow({row,today,busy,onEdit,onSendBack,onMark,wall}:{row:ReturnType<typeof taskRows<TaskOccurrence>>[number];today:boolean;busy:boolean;onEdit:()=>void;onSendBack:(input:TaskSendBack,parts?:TaskOccurrence[])=>void;onMark?:(item:TaskOccurrence)=>void;wall:boolean}) {
   const item=row.parts[0];
-  const tickable=today&&!!onMark&&row.parts.every(part=>typeof part.href!=='string');
+  const tickable=today&&!!onMark;
   return <div className={`tasks-parent-entry${row.done?' is-done':''}`} data-task-id={row.id}>
     <div className="tasks-row">
       {tickable&&row.parts.length===1?<button type="button" className="btn btn-quiet tasks-check" disabled={busy} aria-label={`${item.done?'Untick':'Tick'} ${item.name} · ${TASK_PART_LABEL[item.part]}`} aria-pressed={item.done} onClick={()=>onMark(item)}><span className="tasks-box" data-tick={item.done?'':undefined} aria-hidden="true"/></button>:null}

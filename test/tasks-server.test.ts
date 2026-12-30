@@ -9,7 +9,7 @@ afterEach(cleanupTasks);
 
 test('a parent demoted while the request body arrives cannot commit a task',async()=>{
   const {app}=house(),id=userId('Sam');
-  const route=tasks.routes.find(r=>r.method==='POST'&&r.path==='/tasks')!;
+  const route=(tasks.routes ?? []).find(r=>r.method==='POST'&&r.path==='/tasks')!;
   const actor={kind:'user' as const,user:getUser(app.db,id)!,scopes:['*']};
   await expect(route.handler({db:app.db,actor,req:new Request('http://burrow.local/api/m/tasks/tasks'),url:new URL('http://burrow.local/api/m/tasks/tasks'),ip:'127.0.0.1',params:{},body:async<T>()=>{app.db.query("UPDATE users SET role='member' WHERE id=?").run(id);return {name:'Should be refused'} as T;}})).rejects.toThrow();
   expect(app.db.query("SELECT * FROM tasks_tasks WHERE name='Should be refused'").get()).toBeNull();

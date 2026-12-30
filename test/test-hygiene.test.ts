@@ -5,8 +5,7 @@ import { join } from 'node:path';
 
 test.each([
   ['successful export, switch, keeper and Map fixtures', [
-    'test/verse-derive.test.ts', 'test/anki-switch-tool.test.ts', 'test/keeper-scopes.test.ts',
-    'test/map-arrange.test.ts',
+    'test/keeper-scopes.test.ts',
   ], 0],
   ['failed HTTP fixture setup', [
     '--preload', join(import.meta.dir, 'fixtures/refuse-test-server.ts'), 'test/request-body-binary.test.ts',

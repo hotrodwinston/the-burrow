@@ -20,10 +20,11 @@ curl -H "Authorization: Bearer $BURROW_TOKEN" "$BURROW_URL/api/m/grocery/state"
 
 **Never put a token in a URL.** Examples below assume `BURROW_URL` is set.
 
-Every starter module (`scriptorium`, `owlery`, `grocery`, `calendar`,
+Every starter module with API routes (`owlery`, `grocery`, `calendar`,
 `pensieve`, `tasks`, `map`) is mounted at `/api/m/<id>`; the house's own routes
-live directly under `/api`. This document lists the routes for the seven starter
-modules, including the human-only and LAN panel doors.
+live directly under `/api`. Today's Verse (`verse`) is panel-only: it has no
+agent routes, only the `blocks.verse` panel block. This document lists the
+routes for the six route modules, including the human-only and LAN panel doors.
 
 ---
 
@@ -59,7 +60,6 @@ curl -X POST "$BURROW_URL/api/admin/tokens" \
   -b "$BURROW_KEEPER_COOKIE" \
   --data '{"name":"Butler house","user_id":"user_…","scopes":[
     "core:read","core:write",
-    "scriptorium:read","scriptorium:write",
     "owlery:read","owlery:write",
     "grocery:read","grocery:write",
     "calendar:read","calendar:write",
@@ -73,7 +73,7 @@ names, scopes, bindings and use timestamps without secrets;
 `POST /api/admin/tokens/:id/revoke` kills one.
 
 A token that should pass one module's grown-up gate also carries that module's
-keeper-by-proxy scope — `scriptorium:keeper`, `owlery:keeper`, `grocery:keeper`,
+keeper-by-proxy scope — `owlery:keeper`, `grocery:keeper`,
 `calendar:keeper`, `pensieve:keeper`, `tasks:keeper`,
 `map:keeper`. Each opens exactly the module it names. A token's requested scopes
 are fixed at mint: add a new module by re-minting the house token, not by
@@ -118,61 +118,6 @@ into "something went wrong", and never retry the same request.
 Nobody, Keeper included, reads another person's home screen or perch, so the
 agent lane gets no wider reach there either. A media id is the sha256 of the
 bytes, so re-uploading the same file is idempotent.
-
----
-
-## Memory — `/api/m/scriptorium`
-
-Scopes `scriptorium:read` / `scriptorium:write`. The family name is Memory;
-the module id is `scriptorium` everywhere machine-readable, and renaming it
-bricks the database on boot.
-
-`?user=` on the study lanes (`/queue`, `/review`, `/undo`, `/cards/:id/act`,
-`/verses/:noteId/act`, `/prefs`, `/stats`, `/stuck`, `/ladder`,
-`/decks/:slug/study`) may name another person **from a Keeper-bound token**.
-`GET /decks` is the exception: a token always answers for its own person.
-
-**A verse is scheduled; a rung is rendered.** One FSRS schedule per
-(verse, person), plus a `level` saying how hard the next prompt is:
-level 0 is the read-through — the passage whole, nothing asked — then every
-available, unomitted `scr:<verse>` prompt in verse order, then the cloze
-rungs from the fewest blanks to the most, then first letters, then saying the
-whole passage from the reference. The rungs themselves are computed from the
-note's masks on every read and stored nowhere, and a verse never meets a rung
-more than one above the last one that person got right. Inside one sitting a
-verse climbs at most **3 times and is shown at most 6 times**, and **only the
-first graded answer of a family day moves the FSRS schedule** — the later ones
-move the level only. The catechism and `basic_reversed` twins are scheduled per
-CARD and use `/cards/:id/act`.
-
-| Route | Body / query |
-|-------|--------------|
-| `GET /queue` | `?limit` (default 40, cap 200), `?deck`, `?user` |
-| `POST /review` | a verse: `{ note_id, rating: 0–4, duration_ms? }` · a card: `{ card_id, rating: 1–4, duration_ms? }` — one or the other, never both |
-| `POST /undo` | — |
-| `POST /cards/:id/act` | `{ action: suspend\|unsuspend\|bury\|due\|forget\|unleech, days? }` — a verse's card is refused, naming the verse route |
-| `POST /verses/:noteId/act` | `{ action: suspend\|unsuspend\|bury\|due\|forget\|unleech, days? }` |
-| `GET /prefs` · `PATCH /prefs` | `{ desired_retention?, new_per_day?, new_verses_per_day?, max_reviews_per_day?, easy_days?, leech_threshold?, gate_days?, params_id? }` |
-| `GET /stats` · `GET /stuck` · `GET /ladder` · `GET /progress` | `?user` where noted |
-| `GET /decks` · `POST /decks` | `{ name, description? }` |
-| `PATCH /decks/:slug` [admin] | `{ learn_in_order: boolean }`; needs `scriptorium:keeper` for a Keeper-bound token |
-| `POST /decks/:slug/study` | `{ studying?: boolean }` — anything but literal `false` subscribes |
-| `GET /decks/:slug/notes` | `?q` |
-| `POST /preview` | a note shape plus `masks?`, `extras?` |
-| `POST /decks/:slug/notes` | `{ kind?: basic\|basic_reversed\|cloze\|verse, text, prompt?, reference?, tags?, media?, source?, sort? }` |
-| `GET /notes/:id` · `PATCH /notes/:id` · `DELETE /notes/:id` | the patch merges onto the current note |
-| `POST /decks/:slug/members` [admin] | `{ user_id }` |
-| `GET /overview` [admin] · `GET /ai-status` [admin] | — |
-| `GET /passage` [admin] | `?ref=` |
-| `POST /generate-set` [admin] | `{ ref }` (409 if that passage is already a note) |
-| `POST /illustrate` [admin] | `{ prompt, model: nano-banana-2\|gpt-image-2.6-sunburst, raw? }` |
-| `PATCH /draft/:id` [admin] | `{action:'regenerate'}` · `{action:'illustrate', model?, prompt?}` · `{component_id, set_aside?, prompt?, answer?}` · `{user_id, checked}` |
-| `POST /draft/:id/approve` [admin] | `{ user_ids: string[] }`, each already on the `family-verses` shelf |
-| `DELETE /draft/:id` [admin] | drafts only; an approved draft is part of the record |
-| `POST /bulk` [admin] | `{ user, action: forget-deck\|forget-all\|unsuspend-all\|clear-leeches\|unbury-all, deck? }` |
-
-A cloze note needs a `{{c1::…}}` blank; a verse note needs a reference; a basic
-note needs a prompt.
 
 ---
 
@@ -406,8 +351,6 @@ These need a signed-in Keeper's cookie, not a bearer token:
 | `PUT /api/admin/people/:id/grants` | `{ grants }`; change guest module access |
 | `POST /api/admin/people/:id/disable` | disable a person |
 | `POST /api/admin/people/:id/enable` | enable a person |
-| `GET /api/admin/illuminator` | image usage and daily cap |
-| `PATCH /api/admin/illuminator` | `{ image_daily_cap }`; set the image cap |
 | `GET /api/admin/sessions` | active sessions |
 | `DELETE /api/admin/sessions/:id` | end a session |
 | `POST /api/admin/impersonate/:userId` | act as that person through the Keeper's cookie |

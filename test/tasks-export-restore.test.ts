@@ -11,7 +11,7 @@ import { exportTasks } from '../server/modules/tasks/restore.ts';
 import { restoreTasks } from '../server/modules/tasks/restore.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
 import { TextNormalization } from '../server/lib/text.ts';
-import { userId, seedContent } from '../server/seed.ts';
+import { userId } from '../server/seed.ts';
 
 afterEach(cleanupTasks);
 
@@ -25,7 +25,6 @@ test('restore refuses a missing first-boot marker atomically instead of allowing
 
 test('permanent ledger, historical task definitions, pardons, worth and PIN-less preferences survive a byte-identical restore',async()=>{
   const {app,call}=house(),girl=userId('Nora');
-  seedContent(app.db);
   const task=await (await call('Sam','/api/m/tasks/tasks','POST',{name:'Piano',who:[girl],habit:true,worth:7,steps:['Scales']})).json();
   expect(task).not.toHaveProperty('worth');
   const b={task_id:task.id,user_id:girl,done:true};

@@ -288,7 +288,7 @@ if (scenario === 'partial') {
   const on = { visit: 1, direction: 'forward' as const, scrollTo: 0, motion: true };
   const plain = { reducedMotion: false, noPageMotion: false, windowFixed: false };
   const cases: Record<string, string | null> = {};
-  for (const [from, to] of [['/', '/mail'], ['/', '/review'], ['/review', '/'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
+  for (const [from, to] of [['/', '/mail'], ['/', '/prayer/today'], ['/prayer/today', '/prayer'],
     ['/', '/videos'], ['/videos', '/videos/shelf'], ['/videos/shelf', '/videos/new'], ['/', '/panel'], ['/panel', '/panel/tasks']] as const) {
     cases[`${from} → ${to}`] = region.entryAttribute('slide', on, from, to, plain);
   }

@@ -33,11 +33,10 @@ describe('ISC-18 the desk sidebar, grouped', () => {
   });
   test('Today on top, then the family groups in order, Keeper apart for admins', () => {
     const { groups, keeper } = groupNavigation(ADMIN_NAV);
-    expect(groups.map((group) => group.title)).toEqual([null, 'Scripture & memory', 'The house', 'Together']);
+    expect(groups.map((group) => group.title)).toEqual([null, 'The house', 'Together']);
     expect(groups[0]!.items.map(navLabel)).toEqual(['Today']);
-    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/memory']);
-    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/tasks', '/grocery', '/wall-settings']);
-    expect(groups[3]!.items.map(({ href }) => href)).toEqual(['/mail', '/memories', '/family']);
+    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/tasks', '/grocery', '/wall-settings']);
+    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/mail', '/memories', '/family']);
     expect(keeper?.href).toBe(KEEPER_HREF);
     expect(groups.flatMap((group) => group.items).some(({ href }) => href === KEEPER_HREF)).toBe(false);
   });
@@ -45,7 +44,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
   test('a member gets the same groups and no Keeper door at all', () => {
     const { groups, keeper } = groupNavigation(MEMBER_NAV);
     expect(keeper).toBeNull();
-    expect(groups.map((group) => group.title)).toEqual([null, 'Scripture & memory', 'The house', 'Together']);
+    expect(groups.map((group) => group.title)).toEqual([null, 'The house', 'Together']);
     expect(MEMBER_NAV.some(({ href }) => href === '/wall-settings')).toBe(false);
     expect(navIcon('/wall-settings')).toBe('tv');
     expect(navHrefIsActive('/wall-settings', '/wall-settings')).toBe(true);
@@ -63,7 +62,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
       .map((group) => renderToStaticMarkup(createElement(SideGroup, { group, active: (href: string) => href === '/', go: () => undefined })))
       .join('');
     expect(html.length).toBeGreaterThan(0);
-    for (const title of ['Scripture &amp; memory', 'The house', 'Together']) {
+    for (const title of ['The house', 'Together']) {
       expect(html).toContain(`<p class="navgroup-title" aria-hidden="true">${title}</p>`);
     }
     const doors = groups.flatMap((group) => group.items);
@@ -81,14 +80,14 @@ describe('ISC-18 the desk sidebar, grouped', () => {
 });
 
 describe('ISC-19 the phone bar: five slots, short words, the same for everyone', () => {
-  test('Today, Memory, Tasks, Mail and More', () => {
-    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/memory', '/tasks', '/mail']);
-    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Memory', 'Tasks', 'Mail']);
+  test('Today, Calendar, Tasks, Mail and More', () => {
+    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/calendar', '/tasks', '/mail']);
+    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Calendar', 'Tasks', 'Mail']);
     const html = renderToStaticMarkup(createElement(MobileNavigation, {
       nav: MEMBER_NAV, path: '/', open: false, onOpenChange: () => undefined, onNavigate: () => undefined,
     }));
     expect(html.match(/class="family-mobile-nav-item/g)).toHaveLength(5);
-    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Memory', 'Tasks', 'Mail', 'More']);
+    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Calendar', 'Tasks', 'Mail', 'More']);
     expect(html).toContain('href="/" class="family-mobile-nav-item on" aria-current="page"');
     expect(html).not.toMatch(EMOJI);
   });
@@ -111,10 +110,8 @@ describe('ISC-19 the phone bar: five slots, short words, the same for everyone',
     const itemPadX = Number(item.match(/padding:\s*[\d.]+px\s+([\d.]+)px/)?.[1]);
     expect([fontPx, trackEm, barPadX, itemPadX].every(Number.isFinite)).toBe(true);
     const column = (320 - 2 * barPadX) / 5 - 2 * itemPadX;
-    const widest = Math.max(...[...Object.values(BAR_LABELS), 'More'].map((label) => label.length));
-    expect(widest).toBeLessThanOrEqual(7);
-    const sevenCaps = 'LETTERS'.split('').reduce((sum, ch) => sum + (ch === 'W' || ch === 'M' ? 0.9 : 0.72) * fontPx + trackEm * fontPx, 0);
-    expect(sevenCaps).toBeLessThan(column);
+    const widthOf = (label: string) => [...label].reduce((sum, ch) => sum + (/[A-Z]/.test(ch) ? (ch === 'W' || ch === 'M' ? 0.9 : 0.72) : 0.58) * fontPx + trackEm * fontPx, 0);
+    for (const label of [...Object.values(BAR_LABELS), 'More']) expect(widthOf(label), label).toBeLessThan(column);
   });
 });
 
@@ -126,9 +123,13 @@ describe('ISC-20 every module in the registry keeps a door', () => {
     const sheet = renderToStaticMarkup(createElement(MobileNavigation, {
       nav: ADMIN_NAV, path: '/', open: true, onOpenChange: () => undefined, onNavigate: () => undefined,
     }));
-    for (const module of MODULES) {
-      expect(deskHrefs.has(module.nav.href), `${module.id} has a sidebar door`).toBe(true);
-      expect(sheet, `${module.id} has a More-sheet door`).toContain(`href="${module.nav.href}"`);
+    const withNav = MODULES.filter((module) => module.nav);
+    expect(withNav.length).toBe(6);
+    expect(MODULES.filter((module) => !module.nav).map((module) => module.id)).toEqual(['verse']);
+    for (const module of withNav) {
+      const href = module.nav!.href;
+      expect(deskHrefs.has(href), `${module.id} has a sidebar door`).toBe(true);
+      expect(sheet, `${module.id} has a More-sheet door`).toContain(`href="${href}"`);
     }
     for (const item of ADMIN_NAV) expect(deskHrefs.has(item.href), item.href).toBe(true);
     expect(deskHrefs.size).toBe(ADMIN_NAV.length);
@@ -144,6 +145,6 @@ describe('ISC-20 every module in the registry keeps a door', () => {
   test('the grouping names each registry door exactly once', () => {
     const named = NAV_GROUPS.flatMap((group) => group.hrefs);
     expect(new Set(named).size).toBe(named.length);
-    for (const module of MODULES) expect(named, module.id).toContain(module.nav.href);
+    for (const module of MODULES.filter((m) => m.nav)) expect(named, module.id).toContain(module.nav!.href);
   });
 });

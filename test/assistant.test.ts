@@ -135,12 +135,13 @@ describe('a typed question', () => {
     expect(called).toBe(false);
   });
 
-  test('the dock draws three doors when the assistant is off, and four with Ask', () => {
+  test('the dock draws its four doors when the assistant is off, and adds the Ask button with it on', () => {
     const off = renderToStaticMarkup(createElement(Dock, { onDoor: () => undefined, pat: null, ask: false }));
-    expect(off.match(/data-wall-door=/g)).toHaveLength(3);
+    expect(off.match(/data-wall-door=/g)).toHaveLength(4);
+    expect(off).toContain('data-wall-door="grocery"');
     expect(off).not.toContain('wall-ask-button');
     const on = renderToStaticMarkup(createElement(Dock, { onDoor: () => undefined, pat: null, ask: true }));
-    expect(on.match(/data-wall-door=/g)).toHaveLength(3);
+    expect(on.match(/data-wall-door=/g)).toHaveLength(4);
     expect(on).toContain('wall-ask-button');
     const dockCss = readFileSync(new URL('../client/src/wall/wall.css', import.meta.url), 'utf8');
     expect(dockCss).toMatch(/\.wall-dock \{[^}]*height: 120px/);

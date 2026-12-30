@@ -246,7 +246,7 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-photo-open:disabled { cursor: default; }
 .wall-photo-open:disabled .wall-photo-word { visibility: hidden; }
 
-/* ---------- this week: the verse and Today's Bread ---------- */
+/* ---------- Today's verse and Today's Bread ---------- */
 .wall-verse { left: 776px; top: 560px; width: 536px; height: 332px; padding: 22px 28px; display: flex; flex-direction: column; }
 .wall-v { flex: 1; min-height: 0; margin-top: 6px; overflow: hidden; font-size: 26px; line-height: 1.26; font-style: italic; }
 .wall-v[data-cut="true"] { display: -webkit-box; -webkit-box-orient: vertical; }

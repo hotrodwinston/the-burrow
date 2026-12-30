@@ -69,8 +69,8 @@ function freshApp(): App {
  * its original off-member and parent-agent denial probes in this census. */
 function adminRoutes(): AdminRoute[] {
   return MODULES.flatMap((module) =>
-    module.routes
-      .filter((route) => route.admin === true || (module.id === 'scriptorium' && ['/anki/open','/anki/status'].includes(route.path)))
+    (module.routes ?? [])
+      .filter((route) => route.admin === true)
       .map((route) => ({
         module: module.id,
         method: route.method,
@@ -93,13 +93,6 @@ function call(app: App, route: AdminRoute, bearer: string): Promise<Response> {
     host: 'burrow.local',
     authorization: `Bearer ${bearer}`,
   };
-  // S5 adds a navigation-only route: keep the existing access/demotion
-  // assertions, and supply the route's required browser navigation shape.
-  if (route.path === '/api/m/scriptorium/anki/open') {
-    headers['sec-fetch-dest'] = 'document';
-    headers['sec-fetch-mode'] = 'navigate';
-    headers['sec-fetch-user'] = '?1';
-  }
   let body: string | undefined;
   if (route.method !== 'GET') {
     headers['content-type'] = 'application/json';
@@ -167,14 +160,14 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     expect(routes.length).toBeGreaterThanOrEqual(20);
 
     const tokens = new Map<string, string>();
-    for (const module of MODULES) {
+    for (const module of MODULES.filter((m) => m.routes?.length)) {
       tokens.set(
         module.id,
         mintToken(app.db, `keeper ${module.id}`, scopesFor(module.id, true), userId('Alex'))
           .token,
       );
     }
-    expect(tokens.size).toBe(MODULES.length);
+    expect(tokens.size).toBe(MODULES.filter((m) => m.routes?.length).length);
 
     const refused: string[] = [];
     const crashed: string[] = [];
@@ -203,7 +196,7 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     expect(allowed.some(scope => scope.startsWith('cycle:'))).toBe(false);
     expect(() => mintToken(app.db, 'refused private grant', ['cycle:read'], userId('Nora'))).toThrow();
     const tokens = new Map<string, string>();
-    for (const module of MODULES) {
+    for (const module of MODULES.filter((m) => m.routes?.length)) {
       // Keep every route in the sweep, including modules with no member scope.
       tokens.set(
         module.id,
@@ -229,7 +222,7 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     expect(routes.length).toBeGreaterThanOrEqual(20);
 
     const tokens = new Map<string, string>();
-    for (const module of MODULES) {
+    for (const module of MODULES.filter((m) => m.routes?.length)) {
       tokens.set(
         module.id,
         mintToken(app.db, `sam ${module.id}`, scopesFor(module.id, true), userId('Sam'))
@@ -268,12 +261,12 @@ describe('the keeper lane reaches every module’s grown-up gate', () => {
     // One token per module, carrying EVERY module's read+write but only ONE
     // module's keeper scope — so the only thing that can vary across the sweep
     // is which gate the keeper scope opens.
-    const everyReadWrite = MODULES.flatMap((module) => [
+    const everyReadWrite = MODULES.filter((m) => m.routes?.length).flatMap((module) => [
       `${module.id}:read`,
       `${module.id}:write`,
     ]);
     const wrongDoors: string[] = [];
-    for (const module of MODULES) {
+    for (const module of MODULES.filter((m) => m.routes?.length)) {
       const token = mintToken(
         app.db,
         `narrow ${module.id}`,

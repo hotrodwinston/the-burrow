@@ -140,12 +140,12 @@ test('LAN login, session and logout retain burrow_sid; protected sibling cookie 
 });
 
 test('all API methods reject same-site and cross-site metadata before auth or handlers, while absent and same-origin metadata are unchanged', async () => {
-  const s = setup(), mod = MODULES.find(m => m.id === 'scriptorium')!, route = mod.routes.find(r => r.method === 'GET' && r.path === '/decks')!;
+  const s = setup(), mod = MODULES.find(m => m.id === 'owlery')!, route = mod.routes!.find(r => r.method === 'GET' && r.path === '/mailbox')!;
   const handler = spyOn(route, 'handler');
-  const token = mintToken(s.app.db, 'isolation agent', ['core:read', 'scriptorium:read', 'scriptorium:keeper'], userId('Alex'));
+  const token = mintToken(s.app.db, 'isolation agent', ['core:read', 'owlery:read'], userId('Alex'));
   try {
     for (const site of ['same-site', 'cross-site']) {
-      for (const path of ['/api/session', '/api/panel', '/api/admin/people', '/api/no-such-route', '/api/m/scriptorium/decks']) {
+      for (const path of ['/api/session', '/api/panel', '/api/admin/people', '/api/no-such-route', '/api/m/owlery/mailbox']) {
         for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
           const response = await s.app.fetch(s.request(path, `${SECURE_COOKIE}=${s.raw}`, { method, headers: { 'sec-fetch-site': site, authorization: `Bearer ${token.token}` } }), '127.0.0.1', true);
           expect(response.status).toBe(403);
@@ -157,22 +157,22 @@ test('all API methods reject same-site and cross-site metadata before auth or ha
     expect(s.app.db.query('SELECT COUNT(*) AS n FROM login_attempts').get()).toEqual({ n: 0 });
     for (const site of [undefined, 'same-origin', 'none']) {
       const headers: Record<string, string> = site ? { 'sec-fetch-site': site } : {};
-      expect((await s.app.fetch(s.request('/api/m/scriptorium/decks', `${SECURE_COOKIE}=${s.raw}`, { headers }), '127.0.0.1', true)).status).toBe(200);
+      expect((await s.app.fetch(s.request('/api/m/owlery/mailbox', `${SECURE_COOKIE}=${s.raw}`, { headers }), '127.0.0.1', true)).status).toBe(200);
     }
     expect(handler).toHaveBeenCalledTimes(3);
   } finally { handler.mockRestore(); }
 });
 
-test('C54: credentialed card fetch from the real Anki hostname with a real session is 403 and runs no handler', async () => {
-  const s = setup(), mod = MODULES.find(m => m.id === 'scriptorium')!, route = mod.routes.find(r => r.method === 'GET' && r.path === '/decks')!;
+test('C54: a credentialed fetch from another origin with a real session is 403 and runs no handler', async () => {
+  const s = setup(), mod = MODULES.find(m => m.id === 'owlery')!, route = mod.routes!.find(r => r.method === 'GET' && r.path === '/mailbox')!;
   const handler = spyOn(route, 'handler');
   try {
-    const response = await s.app.fetch(s.request('/api/m/scriptorium/decks', `${SECURE_COOKIE}=${s.raw}`, {
-      credentials: 'include', headers: { origin: 'https://anki.burrow.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
+    const response = await s.app.fetch(s.request('/api/m/owlery/mailbox', `${SECURE_COOKIE}=${s.raw}`, {
+      credentials: 'include', headers: { origin: 'https://elsewhere.burrow.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
     }), '127.0.0.1', true);
     expect(response.status).toBe(403); expect(handler).not.toHaveBeenCalled();
-    for (const name of [COOKIE, SECURE_COOKIE]) expect((await s.app.fetch(s.request('/api/m/scriptorium/decks', `${name}=${s.raw}`, {
-      credentials: 'include', headers: { origin: 'https://anki.burrow.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
+    for (const name of [COOKIE, SECURE_COOKIE]) expect((await s.app.fetch(s.request('/api/m/owlery/mailbox', `${name}=${s.raw}`, {
+      credentials: 'include', headers: { origin: 'https://elsewhere.burrow.local', 'sec-fetch-site': 'same-site', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
     }), '127.0.0.1', true)).status).toBe(403);
   } finally { handler.mockRestore(); }
 });

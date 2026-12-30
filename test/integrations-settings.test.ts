@@ -424,8 +424,6 @@ describe('the page covers the whole house', () => {
       'BURROW_ASSISTANT_TTS_MODEL',
       'BURROW_ASSISTANT_VOICE',
       'BURROW_OPENAI_KEY',
-      'BURROW_ANTHROPIC_KEY',
-      'BURROW_GEMINI_KEY',
       'BURROW_TZ',
       'BURROW_DEMO_MODE',
       'BURROW_WALL_NETS',
@@ -435,7 +433,6 @@ describe('the page covers the whole house', () => {
       'BURROW_DINNER_SCRIPT',
       'BURROW_ZONE_MODE_SCRIPT',
       'BURROW_WALL_SATELLITE',
-      'BURROW_NEW_PER_DAY',
       'BURROW_PENSIEVE_POLL_MS',
       'BURROW_CAL_FAMILY_ICAL_URL',
       'BURROW_CAL_WORK_ICAL_URL',
@@ -520,7 +517,6 @@ describe('the page covers the whole house', () => {
     const app = freshApp();
     const status = integrationStatus(app.db);
     expect(field(status, 'BURROW_TRUST_PROXY').restart).toBe(true);
-    expect(field(status, 'BURROW_NEW_PER_DAY').restart).toBe(true);
     expect(field(status, 'BURROW_PENSIEVE_POLL_MS').restart).toBe(true);
     expect(field(status, 'BURROW_HASS_URL').restart).toBe(false);
     expect(field(status, 'BURROW_ASSISTANT_STT_URL').restart).toBe(false);

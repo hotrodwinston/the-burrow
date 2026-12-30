@@ -261,9 +261,7 @@ export const ADMIN_ROUTES: RouteProbe[] = [
   ['GET', '/api/admin/stats/log'],
   ['GET', '/api/admin/people'],
   ['POST', '/api/admin/people'],
-  ['GET', '/api/admin/illuminator'],
   ['GET', '/api/admin/house/openhab'],
-  ['PATCH', '/api/admin/illuminator'],
   ['POST', '/api/admin/people/:id/secret'],
   ['POST', '/api/admin/people/:id/unlock'],
   ['PUT', '/api/admin/people/:id/grants'],
@@ -290,7 +288,7 @@ export const ADMIN_ROUTES: RouteProbe[] = [
 
 export function moduleRoutes(): RouteProbe[] {
   return MODULES.flatMap((module) =>
-    module.routes.map((route) => ({
+    (module.routes ?? []).map((route) => ({
       group: module.id,
       method: route.method,
       path: `/api/m/${module.id}${route.path === '/' ? '' : route.path}`,
@@ -332,13 +330,6 @@ async function probe(
     authorization: `Bearer ${bearer}`,
   };
   const method = route.method;
-  // S5: this route intentionally accepts top-level user navigation only.
-  // Probe the declared handler conditions rather than a fetch-shaped request.
-  if (route.path === '/api/m/scriptorium/anki/open') {
-    headers['sec-fetch-dest'] = 'document';
-    headers['sec-fetch-mode'] = 'navigate';
-    headers['sec-fetch-user'] = '?1';
-  }
   let body: string | undefined;
   if (method !== 'GET' && method !== 'HEAD') {
     headers['content-type'] = 'application/json';
@@ -401,7 +392,7 @@ export async function sweep(): Promise<ReachResult> {
     for (const route of routes) {
       contributions.set(route.group, (contributions.get(route.group) ?? 0) + 1);
     }
-    const silent = MODULES.filter((module) => !contributions.get(module.id));
+    const silent = MODULES.filter((module) => (module.routes ?? []).length > 0 && !contributions.get(module.id));
     if (routes.length < MIN_ROUTES) {
       throw new Error(
         `agent-reach found only ${routes.length} routes; expected at least ${MIN_ROUTES}.`,
@@ -428,9 +419,10 @@ export async function sweep(): Promise<ReachResult> {
     if (memberScopes.some(scope => scope.startsWith('cycle:'))) throw new Error('member scope corpus exposes cycle');
     const keeperScopes = wanted(true).filter((scope) => mintable.has(scope));
     const grantedKeeperScopes = keeperScopes.filter((scope) => scope.endsWith(':keeper'));
-    const missingKeeperScopes = MODULES.map((module) => `${module.id}:keeper`).filter(
-      (scope) => !mintable.has(scope),
-    );
+    const missingKeeperScopes = MODULES
+      .filter((module) => (module.routes ?? []).length > 0)
+      .map((module) => `${module.id}:keeper`)
+      .filter((scope) => !mintable.has(scope));
 
     const memberToken = mintToken(
       app.db,
@@ -460,10 +452,7 @@ export async function sweep(): Promise<ReachResult> {
 
     const note = (row: Row): string => {
       if (row.member >= 500 || row.keeper >= 500) return '**crash**';
-      // Only Dad edits or deletes a shared card (ISC-712); the keeper token here is Alex's.
-      if (row.path === '/api/m/scriptorium/notes/:id' && (row.method === 'PATCH' || row.method === 'DELETE')) return "Dad's agent only";
       if (REACHED(row.keeper, row.keeperHidden) && !REACHED(row.member, row.memberHidden)) return "keeper's agent only";
-      if (row.path === '/api/m/scriptorium/anki/open') return 'human only in Anki Phase 1; Keeper status remains available';
       // Pat's voice doors (server/lib/pat.ts; test/pat-doors.test.ts pins that every `/voice` route calls the gate).
       if (row.path.startsWith('/api/m/') && row.path.endsWith('/voice')) return "Pat's own house token only";
       if (!REACHED(row.keeper, row.keeperHidden) && !REACHED(row.member, row.memberHidden)) return 'human only';
@@ -495,7 +484,7 @@ Two tokens, both minted through \`mintToken\`:
 | Token | Bound to | Scopes |
 |---|---|---|
 | **member** | Maya (member) | live \`scopesForUser\` vocabulary |
-| **keeper** | Alex (an enabled Keeper) | every module's read/write, plus every mintable \`<id>:keeper\` scope (${grantedKeeperScopes.length} of ${MODULES.length}) |
+| **keeper** | Alex (an enabled Keeper) | every module's read/write, plus every mintable \`<id>:keeper\` scope (${grantedKeeperScopes.length} of ${MODULES.filter((module) => (module.routes ?? []).length > 0).length}) |
 
 **Reachable** excludes **401, 403 and the router's hidden-module 404** — the request passed
 the scope check and the grown-up gate and reached the handler. Placeholder path
@@ -574,7 +563,7 @@ async function run(): Promise<number> {
   console.log(`  crashes: ${result.crashes.length}`);
   console.log(`  network attempts: ${result.networkAttempts}`);
   console.log(
-    `  keeper scopes minted: ${result.grantedKeeperScopes.length}/${MODULES.length}`,
+    `  keeper scopes minted: ${result.grantedKeeperScopes.length}/${MODULES.filter((module) => (module.routes ?? []).length > 0).length}`,
   );
   console.log(`  wrote ${out}`);
   if (process.argv.includes('--print')) console.log(`\n${result.markdown}`);

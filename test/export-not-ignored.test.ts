@@ -12,7 +12,7 @@ test('export/ and data/family.local.json are ignored while data/family.json and 
     'export/',
     'export/people.md',
     'export/manifest.json',
-    'export/scriptorium/members.json',
+    'export/tasks/tasks.json',
     'data/family.local.json',
   ];
   for (const probe of mustBeIgnored) {

@@ -150,6 +150,10 @@
 .wall-day-list .wall-pane-inner { display: flex; flex-direction: column; gap: 28px; }
 .wall-groceries .stack { margin-top: 16px; }
 .wall-groceries .name { font-size: 26px; }
+/* THE GROCERIES: the shopping list in one pane filling the body, one tap from the board's dock. */
+.wall-groceries-body { display: flex; }
+.wall-groceries-pane { flex: 1; min-width: 0; min-height: 0; }
+.wall-groceries-pane .wall-pane-inner { max-width: 1100px; margin: 0 auto; }
 /* The add box, off the kiosk only (WallDay): 64 px tall and its words 20 px or
    more as drawn, however far the pane zooms (WallFit publishes its zoom as
    --wall-pane-zoom; the section sets 20 px inline, so the size here needs
@@ -162,12 +166,12 @@
   user-select: text;
 }
 
-/* FAMILY: the tasks board fills the body; the second page splits the Remembrall from typing and the Telly. */
+/* FAMILY: the tasks board fills the body; the second page holds typing and the Telly. */
 .wall-family { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .wall-family-tasks { display: flex; flex-direction: column; }
 .wall-family-more {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
 }
 .wall-family-side {
@@ -177,23 +181,6 @@
   min-height: 0;
   min-width: 0;
 }
-.wall-remembrall-head,
-.wall-remembrall-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, .7fr);
-  align-items: center;
-  gap: 18px;
-}
-/* 24 px, so 20.4 px drawn at the pane's floor zoom of 0.85 (ISC-3). */
-.wall-remembrall-head { margin: 14px 0 6px; color: var(--on-bg-2); font-size: 24px; letter-spacing: .14em; text-transform: uppercase; }
-.wall-remembrall-row { min-height: 72px; border-bottom: 1px solid var(--on-bg-3); }
-.wall-remembrall-row:last-child { border-bottom: 0; }
-.wall-remembrall-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.wall-remembrall .name { font-size: 30px; }
-.wall-remembrall .meta, .wall-remembrall .num { font-size: 24px; }
-/* The word after a count ("3 due"): app.css's `.panel .num small` draws it at 20 px, 17 at the floor. */
-.wall-view .wall-remembrall .num small { font-size: 24px; }
-
 /* The tasks board hosted in the door's box, as /panel/tasks draws it in a page (tasks.css .tasks-wall-page). */
 .tasks-wall-hosted { display: flex; flex-direction: column; flex: 1; min-height: 0; color: var(--on-bg); }
 .tasks-wall-hosted > .tasks-board-base { position: relative; z-index: 1; flex: 1; min-height: 0; }
@@ -233,7 +220,6 @@
 
 /* THE HOUSE: the opened Marauder's Map, in the body rather than over the page. */
 .wall-house { display: flex; }
-.wall-house-map { flex: 1; padding: 20px 28px; }
 .wall-house .map-panel-full {
   position: relative;
   inset: auto;
@@ -406,7 +392,6 @@
 .wall-view .wall-pane .pv-panel .pv-yearrow li { font-size: 24px; }
 .wall-view .wall-pane .bread-panel .label,
 .wall-view .wall-pane .bread-panel .bread-panel-day,
-.wall-view .wall-pane .bread-panel .bread-panel-paused,
 .wall-view .wall-pane .ow-panel-quiet { font-size: 24px; }
 /* A voice letter's line sits on the letter's cream card, so it takes the card's ink scale, not the ground's. */
 .wall-view .wall-pane .ow-panel-voice { margin: 0 0 10px; color: var(--ink-2); font-size: 24px; line-height: 1.3; }

@@ -26,8 +26,7 @@ function FamilyCard({ girl, go, onEdit }: { girl: FamilyGirl; go: (href: string)
     </a>
     {!girl.total ? <p className="tasks-family-finished">Nothing due today</p> : finished ? <p className="tasks-family-finished">✓ All done today</p> : null}
     {girl.habits.length ? <section className="tasks-family-section" aria-label={`${girl.name}’s habits`}><h3 className="label">Habits</h3><ul>{girl.habits.map(habit => <li key={habit.id}>
-      {/* A habit another module keeps (the Remembrall task) is not a task to edit: its row opens that module. */}
-      <button type="button" className="tasks-family-row" data-task-id={habit.id} aria-label={habit.href ? `Open ${habit.name}` : `Edit ${habit.name} for ${girl.name}`} onClick={event=>habit.href ? go(habit.href) : onEdit?.(girl,habit.id,event.currentTarget)}>
+      <button type="button" className="tasks-family-row" data-task-id={habit.id} aria-label={`Edit ${habit.name} for ${girl.name}`} onClick={event=>onEdit?.(girl,habit.id,event.currentTarget)}>
         <span className="tasks-family-task"><span>{habit.name}</span></span>
         {habit.streak > 0 ? <span className="tasks-family-streak" aria-label={`${habit.streak} day streak`}>🔥 {habit.streak} {habit.streak === 1 ? 'day' : 'days'}</span> : <span className="tasks-family-no-streak">no streak yet</span>}
         <PartStates parts={habit.parts}/>

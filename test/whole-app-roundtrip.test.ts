@@ -6,7 +6,7 @@ import { openDb, type DB } from '../server/db.ts';
 import { writeExport } from '../server/export.ts';
 import { allMigrations, MODULES } from '../server/modules/index.ts';
 import { NOT_IN_THE_EXPORT } from '../server/restore-drill.ts';
-import { populateEveryModule } from './fixtures/every-module.ts';
+import { cleanupEveryModuleMedia, populateEveryModule } from './fixtures/every-module.ts';
 
 // The seam is the whole app's round trip (#113, #116): export everything,
 // restore it into a fresh database, export again, and every file must come
@@ -18,6 +18,7 @@ const REPO = join(import.meta.dir, '..');
 const roots: string[] = [];
 const dbs: DB[] = [];
 afterEach(() => {
+  cleanupEveryModuleMedia();
   for (const db of dbs.splice(0)) db.close();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });

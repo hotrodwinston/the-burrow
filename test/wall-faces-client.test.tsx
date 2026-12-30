@@ -19,7 +19,6 @@ import { PersonMark } from '../client/src/wall/people/PersonMark.tsx';
 import { TodayCard } from '../client/src/wall/home/TodayCard.tsx';
 import { WALL_PLACES, wallPlacesToday } from '../client/src/wall/home/places.ts';
 import { WallSizeShown } from '../client/src/wall/size.ts';
-import { WallRemembrall } from '../client/src/wall/views/WallFamily.tsx';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 const ROOT = join(import.meta.dir, '..');
@@ -137,17 +136,6 @@ describe('the person mark everywhere else the wall shows a person (ISC-10)', () 
     expect(renderToStaticMarkup(ring)).toBe('<i>C</i>');
   });
 
-  test('in FAMILY\'s rows: a gold ring with their letter in place of the avatar\'s glyph', () => {
-    const row = { id: 'u-cora', name: 'Cora', glyph: 'x', due: 2, studied_today: 0, mastered: 1 } as never;
-    const html = withFaces([CORA], createElement(WallRemembrall, { people: [row] }));
-    expect(html).toContain('<div class="wall-remembrall-who"><span class="wall-kring" data-size="avatar" data-face="letter" role="img" aria-label="Cora"><b aria-hidden="true">C</b></span><span class="name">Cora</span></div>');
-    expect(html).not.toContain('class="avatar"');
-    expect(renderToStaticMarkup(createElement(WallRemembrall, { people: [row] }))).toContain('<div class="avatar" aria-hidden="true">x</div>');
-    // With a face chosen: the same gold ring, her face drawn in it.
-    const face = withFaces([{ ...CORA, face: '/x?v=2' }], createElement(WallRemembrall, { people: [row] }));
-    expect(face).toContain('<span class="wall-kring" data-size="avatar" data-face="photo"><span class="wall-kring-pic" role="img" aria-label="Cora"><img class="wall-person-face" data-person-face="" src="/x?v=2"');
-    expect(face).not.toContain('class="avatar"');
-  });
 
   test('a face that will not load is put away: the mark draws the letter it drew before a face was chosen', () => {
     const mark = source('client/src/wall/people/PersonMark.tsx');

@@ -273,7 +273,6 @@ button.home-hrow:focus-visible {
 .home-donefold .home-sheet { margin-top: var(--sp-2); }
 
 .home-row-done { min-height: 52px; cursor: default; }
-.home-row-done-link { cursor: pointer; }
 .home-row-done .home-t { color: var(--ink-2); }
 
 .home .seal { width: 26px; height: 26px; flex: none; }

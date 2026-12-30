@@ -16,8 +16,8 @@ export function breadLayoutKey(bread: DevotionsPanelBlock | null | undefined): s
 }
 
 /**
- * THIS WEEK on the home board: the week's memory verse in full, its type
- * stepping down to a 20 px floor before anything is cut (ISC-25), and under it
+ * TODAY'S VERSE on the home board: the day's verse from bible.com in full, its
+ * type stepping down to a 20 px floor before anything is cut (ISC-25), and under it
  * Today's Bread: one marker per reader with her name, read told by a tick as
  * well as the fill (ISC-26). The wall has no login, so nothing here marks
  * anything.
@@ -26,19 +26,19 @@ export function VerseCard({
   verse,
   bread,
 }: {
-  verse: { reference: string; text: string } | null | undefined;
+  verse: { reference: string; text: string; version?: string | null } | null | undefined;
   bread: DevotionsPanelBlock | null | undefined;
 }) {
   const text = useRef<HTMLParagraphElement>(null);
   const ipad = useContext(WallSizeShown) === 'ipad';
   useFitText(text, ipad ? VERSE_SIZES_IPAD : VERSE_SIZES, verse?.text ?? '', breadLayoutKey(bread));
   return (
-    <section className="wall-card wall-verse" data-wall-card="verse" data-bread={bread ? 'true' : 'false'} aria-label="This week">
-      <h2 className="wall-label">This week {verse?.reference ? <em>{verse.reference}</em> : null}</h2>
+    <section className="wall-card wall-verse" data-wall-card="verse" data-bread={bread ? 'true' : 'false'} aria-label="Today's verse">
+      <h2 className="wall-label">Today&apos;s verse {verse?.reference ? <em>{verse.reference}</em> : null}</h2>
       {verse
         ? <p ref={text} className="wall-v">{verse.text}</p>
-        // The house sends null when no verse is set; a block the wall does not hold is not that.
-        : <p ref={text} className="wall-v wall-v-none">{verse === null ? 'No verse set for this week' : 'The verse is not on the wall'}</p>}
+        // The house sends null when today's verse has not been read yet; a block the wall does not hold is not that.
+        : <p ref={text} className="wall-v wall-v-none">{verse === null ? "Today's verse is not on the wall yet" : "Today's verse is not on the wall"}</p>}
       {bread ? (
         <div className="wall-bread" aria-label="Today's Bread" data-paused={bread.paused ? 'true' : 'false'}>
           {/* Its name and the day's reading on one line of their own, the reading whole (never cut to

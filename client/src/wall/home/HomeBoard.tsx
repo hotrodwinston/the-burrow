@@ -19,7 +19,7 @@ import '../wall-places.css';
 /**
  * The home board: the approved mockup (design/wall-home-mockup.html) carrying
  * the family's live GET /api/panel answer. Header, Today, Tasks, the
- * photo, This week, and the dock, each in the mockup's
+ * photo, Today's verse, and the dock, each in the mockup's
  * place and size on the 1920 by 1080 stage. Nothing on it scrolls.
  *
  * The board's new places (places.ts, run ISA wall-kit): the
@@ -74,7 +74,7 @@ export function HomeBoard({
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {pinned.length > 0 || announceText ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} announceText={announceText} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} houseName={houseName} />
-      <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
+      <VerseCard verse={blocks?.verse} bread={blocks?.devotions} />
       <Dock onDoor={onDoor} pat={pat} ask={panel?.assistant?.configured === true} />
     </div>
     </WallPlacesShown.Provider>

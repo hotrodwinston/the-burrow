@@ -100,7 +100,7 @@ describe("PAT_HOUSE_SCOPES: exactly the write scopes of Pat's three doors", () =
   });
 
   test("every voice door in the registry calls the one gate before it reads a body or the database", () => {
-    const voice = MODULES.flatMap((module) => module.routes
+    const voice = MODULES.flatMap((module) => (module.routes ?? [])
       .filter((route) => route.path.endsWith('/voice'))
       .map((route) => ({ name: `${route.method} /api/m/${module.id}${route.path}`, source: route.handler.toString() })));
     expect(voice.map(({ name }) => name).sort()).toEqual([...DOORS.map(({ path }) => path), ...DOORS_WITH_GOOGLE].map((path) => `POST ${path}`).sort());
@@ -118,7 +118,7 @@ describe("PAT_HOUSE_SCOPES: exactly the write scopes of Pat's three doors", () =
 
   test('every non-admin write route in calendar and grocery either is a patDoor route or calls refusePatHouseToken', () => {
     const check = MODULES.filter((m) => m.id === 'grocery' || m.id === 'calendar').flatMap((m) =>
-      m.routes
+      (m.routes ?? [])
         .filter((r) => !r.admin && (r.scope === 'grocery:write' || r.scope === 'calendar:write'))
         .map((r) => ({ name: `${r.method} /api/m/${m.id}${r.path}`, path: r.path, source: r.handler.toString() })),
     );
@@ -157,7 +157,7 @@ describe("Pat's house token is refused outside her three voice doors", () => {
     };
 
     const routes = MODULES.filter((m) => m.id === 'grocery' || m.id === 'calendar').flatMap((m) =>
-      m.routes.map((r) => ({ method: r.method, path: `/api/m/${m.id}${r.path}` })),
+      (m.routes ?? []).map((r) => ({ method: r.method, path: `/api/m/${m.id}${r.path}` })),
     );
     expect(routes.length).toBeGreaterThanOrEqual(20);
 

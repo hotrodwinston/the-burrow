@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { guestNameSites, guestSites, selectsUserName } from './guests-sweep.ts';
-import * as sweep from './guests-sweep.ts';
 
 /**
  * ISC-29 (Phase 48): every name a viewer receives goes through the
@@ -31,8 +30,8 @@ test('ISC-29: every users query that hands out a name goes through the one name 
   const sites = paths.flatMap((path) => guestNameSites(path, readFileSync(path)));
   const named = sites.filter((site) => site.selectsName);
   // Audit the audit: a sweep that finds no names has looked at nothing.
-  expect(named.length).toBeGreaterThanOrEqual(60);
-  expect(named.filter((site) => site.reason?.startsWith('filtered by helper')).length).toBeGreaterThanOrEqual(20);
+  expect(named.length).toBeGreaterThanOrEqual(45);
+  expect(named.filter((site) => site.reason?.startsWith('filtered by helper')).length).toBeGreaterThanOrEqual(12);
   const bypasses = named.filter((site) => !NAME_DISPOSITIONS.some((label) => site.reason?.startsWith(`${label}: `)));
   const pending = (site: { path: string; text: string }) =>
     PRAYER_LANE_PENDING.some((entry) => entry.path === site.path && site.text.includes(entry.text));
@@ -53,11 +52,11 @@ test('ISC-29: the name detector reads only the owning select list', () => {
   expect(at('SELECT v.*, u.name AS owner_name FROM videos v JOIN users u ON u.id = v.owner_id')).toBe(true);
   expect(at('SELECT u.* FROM notes n JOIN users u ON u.id = n.author')).toBe(true);
   expect(at('SELECT COALESCE(u.name, "x") AS who FROM notes n JOIN users u ON u.id = n.author')).toBe(true);
-  expect(at('SELECT u.id, u.name, EXISTS (SELECT 1 FROM deck_members dm WHERE dm.user_id = u.id) AS m FROM users u')).toBe(true);
+  expect(at('SELECT u.id, u.name, EXISTS (SELECT 1 FROM tasks_events te WHERE te.user_id = u.id) AS m FROM users u')).toBe(true);
   // Names in ORDER BY, WHERE, another table's alias, or COUNT(*) are not handed out.
   expect(at('SELECT id, slug FROM users WHERE role <> "guest" ORDER BY sort, name')).toBe(false);
   expect(at('SELECT COUNT(*) AS n FROM users WHERE role = "admin"')).toBe(false);
-  expect(at('SELECT d.name AS deck, u.username AS person FROM decks d JOIN users u ON u.id = d.owner')).toBe(false);
+  expect(at('SELECT t.name AS task_name, u.username AS person FROM tasks_tasks t JOIN users u ON u.id = t.owner')).toBe(false);
   expect(at('SELECT n.id FROM notes n WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = n.author)')).toBe(false);
   expect(at('SELECT o.name FROM owlery_owls o JOIN users u ON u.id = o.user_id')).toBe(false);
 });
@@ -67,7 +66,7 @@ test('ISC-6: every server users query has an explicit guest disposition', () => 
   const paths = [...new Bun.Glob('server/**/*.ts').scanSync('.')];
   expect(paths.length).toBeGreaterThan(0);
   const sites = paths.flatMap((path) => guestSites(path, readFileSync(path)));
-  expect(sites.length).toBeGreaterThanOrEqual(70);
+  expect(sites.length).toBeGreaterThanOrEqual(66);
   expect(sites.filter((site) => !site.reason)).toEqual([]);
 });
 
@@ -138,27 +137,11 @@ test('ISC-62: only the five exact disposition labels with explanatory text are a
   }
 });
 
-test('ISC-62: duplicate allowlisted declarations confer no disposition', () => {
-  const declaration = 'function exportScriptorium() { db.query("SELECT * FROM users"); }';
-  const sites = guestSites('server/modules/scriptorium/index.ts', bytes(`${declaration}\n${declaration}`));
-  expect(sites).toHaveLength(2);
-  expect(sites.map(site => site.reason)).toEqual([null, null]);
-});
-
-test('ISC-62: every real function allowlist entry is declared exactly once', () => {
-  const paths = [...new Bun.Glob('server/**/*.ts').scanSync('.')];
-  expect(paths.length).toBeGreaterThan(0);
-  const counts = paths.flatMap(path => Object.entries(sweep.guestFunctionCounts(path, readFileSync(path))));
-  expect(counts).toHaveLength(5);
-  for (const [name, count] of counts) expect(count, name).toBe(1);
-});
-
-test('ISC-6: scan includes users queries after NUL bytes and does not allow unrelated functions', () => {
+test('ISC-6: scan includes users queries after NUL bytes and leaves ordinary functions undisposed', () => {
   expect(guestSites('server/new.ts', bytes('\0\nconst row = db.query("SELECT * FROM users");'))).toEqual([
     { path: 'server/new.ts', line: 2, text: 'const row = db.query("SELECT * FROM users");', reason: null },
   ]);
-  const source = 'function exportScriptorium() { db.query("SELECT * FROM users"); }\nfunction leak() { db.query("SELECT * FROM users"); }';
-  const sites = guestSites('server/modules/scriptorium/index.ts', bytes(source));
-  expect(sites[0]!.reason).toContain('export');
-  expect(sites[1]!.reason).toBeNull();
+  const source = 'function unlisted() { db.query("SELECT * FROM users"); }\nfunction leak() { db.query("SELECT * FROM users"); }';
+  const sites = guestSites('server/new.ts', bytes(source));
+  expect(sites.map((site) => site.reason)).toEqual([null, null]);
 });

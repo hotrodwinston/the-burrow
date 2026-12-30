@@ -83,7 +83,7 @@ export function Home({ me, go }: Props) {
             {widgets.tasks ? <ZoneHome key={me.id} me={me} tasks={widgets.tasks} onGirlCountdown={setZoneCountdown} /> : null}
             <HomeUpNext plan={plan} go={go} />
             <HomeYoursToday plan={plan} go={go} />
-            <HomeDoneFold plan={plan} go={go} />
+            <HomeDoneFold plan={plan} />
             <HomeKeepers items={plan.keepers} go={go} />
           </div>
           <div className="home-right">
@@ -208,7 +208,7 @@ function DoneRowContents({ item }: { item: HomeItem }) {
 }
 
 /** Finished things leave the list and fold away, each with a seal AND the word. */
-export function HomeDoneFold({ plan, go }: { plan: DayPlan; go: (href: string) => void }) {
+export function HomeDoneFold({ plan }: { plan: DayPlan }) {
   if (plan.done.length === 0) return null;
   return (
     <details className="home-donefold" open={plan.next === null}>
@@ -217,13 +217,7 @@ export function HomeDoneFold({ plan, go }: { plan: DayPlan; go: (href: string) =
         Done today · {plan.done.length}
       </summary>
       <ul className="home-sheet home-rows">
-        {plan.done.map((item) => item.opens ? (
-          <li key={item.key} data-item={item.key}>
-            <button className="home-row home-row-done home-row-done-link" type="button" data-href={item.href} onClick={() => go(item.href)}>
-              <DoneRowContents item={item} />
-            </button>
-          </li>
-        ) : (
+        {plan.done.map((item) => (
           <li className="home-row home-row-done" key={item.key} data-item={item.key}>
             <DoneRowContents item={item} />
           </li>

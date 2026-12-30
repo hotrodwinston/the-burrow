@@ -158,9 +158,6 @@
 .tasks-pin .page-title { font-size: 40px; margin: 0; }
 .tasks-pin-glyph { font-size: 96px; line-height: 1; }
 
-.tasks-keys { display: grid; grid-template-columns: repeat(3,96px); gap: 14px; }
-.tasks-keys .btn { height: 84px; min-width: 84px; padding: 0; font: 400 36px/1 var(--display); text-transform: none; letter-spacing: 0; background-color: var(--surface); color: var(--ink); }
-.tasks-keys .btn:last-child { font-size: 22px; }
 .tasks-wall-work { width: 100%; max-height: calc(100dvh - 64px); overflow-y: auto; touch-action: pan-y; }
 .tasks-open { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 1100px; margin: auto; }
 .tasks-open-head { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; }
@@ -229,7 +226,6 @@
   .tasks-overlay { padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
   .tasks-pin { padding: var(--sp-4); gap: var(--sp-3); max-height: calc(100dvh - max(14px, env(safe-area-inset-top)) - max(14px, env(safe-area-inset-bottom))); }
   .tasks-pin-glyph { font-size: 64px; }
-  .tasks-keys { grid-template-columns: repeat(3,84px); gap: var(--sp-2); }
   .tasks-wall-work { max-height: calc(100dvh - max(14px, env(safe-area-inset-top)) - max(14px, env(safe-area-inset-bottom))); }
   /* Phone pass (2026-11-01): a phone is too narrow for six tiles on one
      screen (two columns squeezed each tile's head until its count ran across

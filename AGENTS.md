@@ -12,7 +12,7 @@ Follow the six sections below whenever you customize this repository for a famil
 
 The one load-bearing idea across the entire database is: **shared household content, per-person interaction state.**
 
-- **Memory (`scriptorium`)**: `notes` and `cards` are shared (one row per memory verse, quote, or flashcard for the whole family), while `verse_state` and `review_state` are keyed by `(note_id, user_id)` / `(card_id, user_id)`. Every person carries an independent FSRS-6.0 spaced-repetition schedule over the same shared material.
+- **Today's Verse (`verse`)**: a panel-only module with no routes, navigation or widget. `daily_verses` caches one verse per house day, read from bible.com's verse of the day at 5:00 local time, and the wall's home board shows it from `blocks.verse`.
 - **Tasks & Household Coins (`tasks`)**: task definitions (`tasks_tasks`) and chore zones are shared across the household, while task completion marks (`tasks_events`) and the coin ledger (`tasks_koin`) are append-only per person. Coin rows are immutable (enforced by SQLite triggers); a child's balance is always `SUM(amount)` over their `tasks_koin` rows, never a mutable column.
 - **Mail (`owlery`)**: `owlery_letters` and the kitchen wall's broadcasts are shared household surfaces with per-recipient mail delivery.
 - **Groceries & Tonight's Dinner (`grocery`)**: shared shopping list items (`grocery_items`) plus one shared dinner line per house day (`grocery_dinners`).

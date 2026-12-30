@@ -141,10 +141,7 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
     expect(prompts).toContain('client/src/screens/Home.tsx');
 
     expect(readme).toContain('data/family.local.json');
-    expect(readme).toContain('server/ai.ts');
-    expect(readme).toContain('ANTHROPIC_API_KEY');
     expect(readme).toContain('OPENAI_API_KEY');
-    expect(readme).toContain('GEMINI_API_KEY');
 
     expect(security).toContain('x-forwarded-for');
     expect(security).toContain('BURROW_TRUST_PROXY=1');

@@ -55,7 +55,6 @@ const MAX_FAILS_PER_IP = 20;
  * label in `server/admin.ts` beside it.
  */
 export const KEEPER_SCOPES: readonly string[] = [
-  'scriptorium:keeper', // Memory — the deck shelf, drafts, bulk edits.
   'owlery:keeper', // Mail — a child's messenger, tended for her.
   'grocery:keeper', // Groceries — no grown-up routes today; parity.
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
@@ -81,13 +80,15 @@ export function familyGrants(ids: readonly string[]): string[] {
  * intersection is what keeps the module contract's promise — deleting a
  * module's line from the registry takes its keeper lane with it, rather than
  * leaving a scope on the Keeper's desk that opens a door no longer there.
+ * Only modules with routes get scopes; a panel-only module opens no door.
  */
 export function mintableScopes(): string[] {
-  const registered = new Set(MODULES.map((module) => `${module.id}:keeper`));
+  const scoped = MODULES.filter((module) => module.routes?.length);
+  const registered = new Set(scoped.map((module) => `${module.id}:keeper`));
   return [
     'core:read',
     'core:write',
-    ...MODULES.flatMap((module) => [`${module.id}:read`, `${module.id}:write`]),
+    ...scoped.flatMap((module) => [`${module.id}:read`, `${module.id}:write`]),
     ...KEEPER_SCOPES.filter((scope) => registered.has(scope)),
   ];
 }

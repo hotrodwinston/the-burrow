@@ -193,7 +193,6 @@ describe('stamps and scroll memory', () => {
       nav.install({ go });
       go('/mail'); tab.scrollY = 600;
       go('/tasks');
-      go('/memory');
       go('/');
       go('/grocery');
       await tab.travel(-1);                         // the browser's own Back (the phone's edge swipe)
@@ -207,10 +206,9 @@ describe('stamps and scroll memory', () => {
     expect(probe.exitCode, probe.stderr.toString()).toBe(0);
     const moves = JSON.parse(probe.stdout.toString()) as Array<{ visit: number; direction: string; scrollTo: number; motion: boolean }>;
     expect(moves.map((m) => [m.direction, m.scrollTo, m.motion])).toEqual([
-      ['forward', 0, true],    // / → /owlery: later in the bar
-      ['back', 0, true],       // /owlery → /tasks: earlier in the bar
-      ['back', 0, true],       // /tasks → /remembrall
-      ['back', 0, true],       // /remembrall → /
+      ['forward', 0, true],    // / → /mail: later in the bar
+      ['back', 0, true],       // /mail → /tasks: earlier in the bar
+      ['back', 0, true],       // /tasks → /
       ['forward', 0, true],    // / → /grocery: not a bar door
       ['back', 0, false],      // a Back the app did not start plays no motion (ISC-49)
       ['forward', 0, false],
@@ -260,7 +258,7 @@ describe('plain links', () => {
     const corpus = [
       ['http://127.0.0.1:7825/videos/shelf', '/videos/shelf'],
       ['/videos/person/someone?x=1', '/videos/person/someone?x=1'],
-      ['/memory/cards#deck', '/memory/cards#deck'],
+      ['/tasks#today', '/tasks#today'],
       ['/videos?start=abc', '/videos?start=abc'],
       ['/videos', '/videos'],
     ] as const;
@@ -277,7 +275,7 @@ describe('plain links', () => {
     expect(click('/videos/shelf', { target: '_self' })).toBe('/videos/shelf');
     expect(click('https://example.org/videos')).toBeNull();
     expect(click('http://127.0.0.1:7826/videos')).toBeNull();
-    expect(click('/api/m/scriptorium/anki/open?page=decks')).toBeNull();
+    expect(click('/api/m/owlery/mailbox?page=letters')).toBeNull();
     expect(click('/assets/index.js')).toBeNull();
     expect(click('/arcade')).toBeNull();
     expect(click('/arcade/house')).toBeNull();
@@ -547,7 +545,7 @@ describe('upload hold', () => {
 });
 
 describe('restamp', () => {
-  const REDIRECTS = ['/admin', '/illuminator', '/calendar/keeper'];
+  const REDIRECTS = ['/admin', '/calendar/keeper'];
 
   test('after each of the redirects and HomeDoor\'s land, the entry keeps its token and index', () => {
     for (const door of [...REDIRECTS, '/a-door-nobody-may-open']) {
@@ -565,7 +563,7 @@ describe('restamp', () => {
   test('App.tsx: restamp() follows each pinned replaceState and HomeDoor\'s land; no pushState left in App', () => {
     const app = readFileSync(join(ROOT, 'client/src/App.tsx'), 'utf8');
     const wipes = [...app.matchAll(/window\.history\.replaceState\(\{\}, '', '\/'\);\n(\s*)(\S[^\n]*)/g)];
-    expect(wipes.length).toBe(3);
+    expect(wipes.length).toBe(2);
     for (const wipe of wipes) expect(wipe[2]).toBe('restamp();');
     expect(app).toContain("if (path !== '/') landRef.current();\n    restamp();");
     expect(app).toContain("<HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>");

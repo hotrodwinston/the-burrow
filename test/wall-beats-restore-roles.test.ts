@@ -19,7 +19,7 @@ import { allMigrations } from '../server/modules/index.ts';
 import { contentDifferences, restore as drillRestore } from '../server/restore-drill.ts';
 import { dishText, exportDinners, readDinners } from '../server/modules/grocery/dinner.ts';
 import { peopleInDb } from '../server/lib/restore.ts';
-import { seedContent, seedUsers } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -32,7 +32,6 @@ function house(): { db: DB; dir: string; parents: string[]; members: string[] } 
   const db = openDb(join(dir, 'live.sqlite'), allMigrations());
   cleanups.push(() => db.close());
   seedUsers(db);
-  seedContent(db);
   const ids = (role: string) => (db.query('SELECT id FROM users WHERE role = ? AND disabled_at IS NULL ORDER BY id').all(role) as { id: string }[]).map((row) => row.id);
   return { db, dir, parents: ids('admin'), members: ids('member') };
 }

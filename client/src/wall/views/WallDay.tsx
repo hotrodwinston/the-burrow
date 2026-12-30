@@ -78,7 +78,7 @@ export function WallPost({ post }: { post: OwleryPanelBlock | null | undefined }
 }
 
 /** True on the kitchen kiosk, whose address carries `?voice=1`; false on any other screen, and with no window. */
-function onKitchenKiosk(): boolean {
+export function onKitchenKiosk(): boolean {
   return typeof window !== 'undefined' && patFeedWanted(window.location.search);
 }
 
@@ -145,7 +145,7 @@ export function createWallGroceryList(deps: WallGroceryListDeps) {
  * and the old wall page's add (its add box shows only off the kiosk): the same
  * login-free add route through runPanelGroceryAdd, one add at a time.
  */
-function useWallGroceries() {
+export function useWallGroceries() {
   const [state, setState] = useState<GroceryPanelState | null>(null);
   const [problem, setProblem] = useState('');
   const [draft, setDraft] = useState('');

@@ -852,7 +852,7 @@ describe('the tick, over its whole life, touches nothing else', () => {
       // nothing, forever.
       expect(tables.length).toBeGreaterThan(15);
       expect(tables).toContain('users');
-      expect(tables).toContain('review_state');
+      expect(tables).toContain('tasks_tasks');
       const rows = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM users').get()!.n;
       expect(rows).toBe(6);
       return JSON.stringify(

@@ -64,8 +64,6 @@ const NEVER_KEPT: readonly AddressRule[] = [
   { path: '/api/session' }, { prefix: '/api/session/' },                       // the session read (ISC-86)
   { path: '/api/perch' }, { prefix: '/api/perch/' },                           // the Perch (ISC-86)
   { path: '/api/panel' }, { prefix: '/api/panel/' },                           // every /panel read, wherever made (Family.tsx:250)
-  { path: '/api/m/scriptorium/queue' }, { prefix: '/api/m/scriptorium/guided/' },   // the review session and its queue
-  { prefix: '/api/m/scriptorium/study/decks/', suffix: '/next' },              // the new Remembrall's study card
   { path: '/api/m/telly/state' }, { path: '/api/m/telly/keeper' },             // Telly time left
   { path: '/api/m/tasks/zone-mode' },                                          // the Zone clock (NOT /zone-mode/settings)
   { path: '/api/m/prayer/session/today' }, { prefix: '/api/m/prayer/session/today/' },  // the prayer card deck
@@ -879,7 +877,6 @@ const AGGREGATES: readonly string[] = [
 /** §4.1 rule 3, by module word. A row is added only with a write-effect matrix row or an inventory pair as proof. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   margins: ['/api/m/devotions/'],
-  scriptorium: ['/api/admin/illuminator'],
 };
 
 /** The module word of `/api/m/<mod>/…` or `/api/panel/m/<mod>/…`, read from the routed path at run time. */
@@ -893,7 +890,6 @@ export function marksFor(path: string, method: string, extra?: { readonly also?:
   const p = routedPath(path);
   const m = method.toUpperCase();
   if (extra?.none) return [];                                                         // rule 6
-  if (m === 'POST' && p === '/api/m/scriptorium/preview') return [];                  // rule 5: a read sent as POST
   if (underPrefix(p, '/api/admin/') || underPrefix(p, '/api/session/')) return 'all'; // rule 4
   const marks = new Set<string>(AGGREGATES);                                          // rule 2
   const mod = m === 'POST' && p === '/api/perch/seen' ? null : moduleOf(p);           // rule 5: aggregates only

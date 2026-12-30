@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import type { WallPanel } from '../client/src/wall/contract.ts';
 import { createPanelReader, todaysPanel } from '../client/src/wall/home/reader.ts';
 
-const GOOD = { today: '2026-11-22T15:00:00.000Z', blocks: { scriptorium: { people: [], verse: null } } } as unknown as WallPanel;
+const GOOD = { today: '2026-11-22T15:00:00.000Z', blocks: { verse: null } } as unknown as WallPanel;
 
 describe('wall reader · not a panel', () => {
   test('a 200 whose today the day filter cannot read is a failed read: the last good board stays and nothing throws', async () => {

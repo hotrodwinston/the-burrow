@@ -182,7 +182,7 @@ describe('pay', () => {
     expect(await (await pay(12)).json()).toEqual({ id, pays: 12 });
     expect(await (await pay(0)).json()).toEqual({ id, pays: null });
     expect(await (await pay(null)).json()).toEqual({ id, pays: null });
-    expect((await h.call('Sam', '/api/m/tasks/koin/pay/remembrall', 'PUT', { koin: 3 })).status).toBeGreaterThanOrEqual(400);
+    expect((await h.call('Sam', '/api/m/tasks/koin/pay/no_such_task', 'PUT', { koin: 3 })).status).toBeGreaterThanOrEqual(400);
     const audits = h.db.query<{ meta: string }, []>("SELECT meta FROM audit_log WHERE action='tasks.koin.pay'").all().map(r => JSON.parse(r.meta));
     expect(audits).toEqual([{ koin: 12, changed: true }, { koin: null, changed: true }, { koin: null, changed: false }]);
   });

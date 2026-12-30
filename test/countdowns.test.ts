@@ -22,7 +22,6 @@ import * as countdowns from '../server/modules/calendar/countdowns.ts';
 import { ensureFeeds } from '../server/modules/calendar/feeds.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
-import { upsertDeck, upsertNote } from '../server/modules/scriptorium/index.ts';
 import { contentDifferences } from '../server/restore-drill.ts';
 
 const ZONE = 'America/Chicago';
@@ -554,8 +553,6 @@ describe('the export round trip', () => {
   test('the restore drill compares both tables column by column: a changed, a lost or a moved row is named', async () => {
     const h = await filled();
     const fresh = house();
-    // The drill reads every family's decks, notes and people first; a made-up deck on both sides.
-    for (const db of [h.db, fresh.db]) upsertNote(db, upsertDeck(db, 'Made-up deck'), { prompt: 'Made-up prompt', text: 'Made-up answer' });
     calendar.restore!(fresh.db, calendar.exportContent(h.db, new TextNormalization()), peopleInDb(fresh.db), new TextNormalization());
     const named = () => contentDifferences(h.db, fresh.db).filter((line) => line.startsWith('calendar_countdown'));
     // The drill reads people by name, never by id.

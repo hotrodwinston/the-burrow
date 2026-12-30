@@ -1,0 +1,100 @@
+/* ============================================================
+   THE KITCHEN WALL — the parents' hub at /wall-settings
+   (run ISA wall-kit, build plan A-R2; approved mockup
+   beats-9-parents.html).
+
+   A phone page in the same look as the sections: the ground's
+   --on-* inks above the cards, the cards' --ink inks on them.
+   Every section is one big button, at least 64 px tall, no text
+   under 20 px, tokens only, and no colour transitions.
+   ============================================================ */
+
+.wall-hub {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 8px 16px 40px;
+  color: var(--on-bg);
+}
+
+.wall-hub *,
+.wall-hub *::before,
+.wall-hub *::after {
+  box-sizing: border-box;
+}
+
+.wall-hub-head {
+  display: grid;
+  gap: 4px;
+  margin: 4px 4px 0;
+}
+
+.wall-hub-head h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--on-bg);
+}
+
+.wall-hub-head p {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--on-bg-2);
+}
+
+.wall-hub-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wall-hub-button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 18px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  touch-action: manipulation;
+}
+
+.wall-hub-button:hover {
+  border-color: var(--gold);
+}
+
+.wall-hub-button:active {
+  background: var(--surface-2);
+}
+
+.wall-hub-button:focus-visible {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.wall-hub-arrow {
+  flex: none;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ink-2);
+}

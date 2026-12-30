@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   api,
-  formatStudiedToday,
   type ActivityPerson,
   type FamilyPerson,
   type Letter,
   type OutboxLetter,
   type Person,
-  type Progress,
 } from '../api.ts';
 import { Masthead } from '../ui.tsx';
 import { back } from '../navigation.ts';
@@ -42,7 +40,6 @@ export function lettersBetween(
 type ProfileData = {
   person: FamilyPerson;
   people: FamilyPerson[];
-  progress: Progress | null;
   letters: ProfileLetter[];
   activity: ActivityPerson | null;
 };
@@ -89,9 +86,8 @@ export function Profile({
                   overview.people.find((row) => row.user_id === person.id) ?? null,
               )
             : api.myActivity();
-        const [progress, chestResult, outboxResult, activity] =
+        const [chestResult, outboxResult, activity] =
           await Promise.all([
-            api.progress(),
             person.id === me.id ? Promise.resolve({ letters: [] as Letter[] }) : api.chest(person.id),
             person.id === me.id
               ? Promise.resolve({ letters: [] as OutboxLetter[] })
@@ -102,7 +98,6 @@ export function Profile({
         setData({
           person,
           people,
-          progress: progress.find((row) => row.id === person.id) ?? null,
           letters: lettersBetween(me.id, person.id, chestResult.letters, outboxResult.letters),
           activity,
         });
@@ -145,7 +140,7 @@ export function Profile({
     );
   }
 
-  const { person, people, progress, letters, activity } = data;
+  const { person, people, letters, activity } = data;
 
   return (
     <main className="touch fc-profile" aria-label={`${person.name}'s family card`}>
@@ -164,18 +159,6 @@ export function Profile({
           <dl className="fc-facts">
             <div><dt>Birthday</dt><dd>{formatBirthday(person.birthday)}</dd></div>
             <div><dt>Joined</dt><dd>{formatJoined(person.created_at)}</dd></div>
-          </dl>
-        </section>
-
-        <section className="card fc-profile-card" aria-labelledby="fc-memory">
-          <h2 id="fc-memory">Memorisation</h2>
-          <dl className="fc-facts">
-            <div><dt>Verses known</dt><dd>{progress?.mastered ?? '—'}</dd></div>
-            <div><dt>Due today</dt><dd>{progress?.due ?? '—'}</dd></div>
-            <div>
-              <dt>Studied today</dt>
-              <dd>{progress ? formatStudiedToday(progress.studied_today).replace(' · ', ' reviews · ') : '—'}</dd>
-            </div>
           </dl>
         </section>
 
@@ -253,7 +236,6 @@ export function ProfileActivity({ activity }: { activity: ActivityPerson }) {
   const week = activity.weeks.at(-1);
   const lines = week
     ? [
-        week.reviews ? `${week.reviews} memory ${week.reviews === 1 ? 'card' : 'cards'} this week` : null,
         week.letters ? `${week.letters} ${week.letters === 1 ? 'letter' : 'letters'} sent this week` : null,
         week.map ? `${week.map} Map ${week.map === 1 ? 'change' : 'changes'} this week` : null,
         week.other ? `${week.other} other Burrow ${week.other === 1 ? 'change' : 'changes'} this week` : null,

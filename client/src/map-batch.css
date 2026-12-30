@@ -97,29 +97,6 @@
   grid-column: 1 / -1;
 }
 
-.map-dog-pair-drift {
-  transition: left 6s cubic-bezier(.22, .61, .36, 1) 1.2s,
-    top 6s cubic-bezier(.22, .61, .36, 1) 1.2s;
-}
-
-.map-dog-transfer-departing {
-  animation: map-dog-depart 3.6s cubic-bezier(.22, .61, .36, 1) both;
-}
-
-.map-dog-transfer-arriving {
-  animation: map-dog-arrive 1.8s ease-out both;
-}
-
-@keyframes map-dog-depart {
-  0%, 55% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-@keyframes map-dog-arrive {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
 .map-panel-compact .map-spells-strip {
   border-color: var(--on-bg-3);
   color: var(--on-bg);
@@ -132,17 +109,6 @@
 
 .map-panel-compact .map-spell-button:focus-visible {
   outline-color: var(--on-accent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .map-dog-pair-drift {
-    transition: none;
-  }
-
-  .map-dog-transfer-departing,
-  .map-dog-transfer-arriving {
-    animation: none;
-  }
 }
 
 .map-camera-modal-backdrop {

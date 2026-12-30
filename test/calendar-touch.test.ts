@@ -83,17 +83,15 @@ describe('The Calendar on glass', () => {
     expect(html.length).toBeGreaterThan(0);
     expect(MOBILE_PINNED_HREFS).toEqual([
       '/',
-      '/memory',
+      '/calendar',
       '/tasks',
       '/mail',
     ]);
-    expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');
+    expect(MOBILE_PINNED_HREFS).not.toContain('/memory');
     // Five slots since 2026-09-26: four pinned plus More, the same for everyone.
     expect(html.match(/class="family-mobile-nav-item/g) ?? []).toHaveLength(5);
-    expect(html).not.toContain('href="/calendar" class="family-mobile-nav-item');
-    // The Calendar is reached from the sheet, where the server's nav puts it.
-    expect(mobileNavigationModel(NAV).sheetOnly.map(({ href }) => href)).toContain('/calendar');
-    expect(mobileNavigationModel(NAV).sheet.map(({ href }) => href)).toContain('/calendar');
+    // The Calendar now holds the slot Memory used to take on the phone bar.
+    expect(html).toContain('href="/calendar" class="family-mobile-nav-item');
   });
 
   test('every tappable rule declares at least a 44px box', () => {

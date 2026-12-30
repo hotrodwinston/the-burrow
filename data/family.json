@@ -11,7 +11,6 @@
       "birthday": "1991-04-12",
       "blurb": "Parent",
       "sort": 1,
-      "deck": true,
       "pronoun": "him",
       "called": "Daddy"
     },
@@ -23,7 +22,6 @@
       "birthday": "1992-08-20",
       "blurb": "Parent",
       "sort": 2,
-      "deck": true,
       "pronoun": "her",
       "called": "Mommy"
     },
@@ -35,7 +33,6 @@
       "birthday": "2014-05-10",
       "blurb": "Explorer",
       "sort": 10,
-      "deck": true,
       "pronoun": "her",
       "pin": "1111",
       "earnsKoin": true
@@ -48,7 +45,6 @@
       "birthday": "2016-10-03",
       "blurb": "Builder",
       "sort": 20,
-      "deck": true,
       "pronoun": "him",
       "pin": "2222",
       "earnsKoin": true
@@ -61,7 +57,6 @@
       "birthday": "2018-01-19",
       "blurb": "Artist",
       "sort": 30,
-      "deck": true,
       "pronoun": "her",
       "pin": "3333",
       "earnsKoin": true
@@ -74,7 +69,6 @@
       "birthday": "2021-06-15",
       "blurb": "Little one",
       "sort": 40,
-      "deck": false,
       "pronoun": "him",
       "pin": "4444",
       "earnsKoin": true

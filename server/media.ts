@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import type { DB } from './db.ts';
 import { badRequest, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
-import { studySwitched } from './modules/scriptorium/study/state.ts';
 
 /**
  * Pictures and sound for cards.
@@ -181,51 +180,6 @@ export function referencedMedia(db: DB, mods?: readonly { id: string }[]): strin
       .map(({ name }) => name),
   );
   const ids = new Set<string>();
-  if ((!active || active.has('scriptorium')) && tables.has('notes')) {
-    const rows = db
-      .query<{ media: string | null }, []>('SELECT media FROM notes WHERE media IS NOT NULL')
-      .all();
-    for (const r of rows) {
-      try {
-        const m = JSON.parse(r.media!) as Record<string, { image?: string; audio?: string }>;
-        for (const slot of Object.values(m)) {
-          if (slot?.image) ids.add(slot.image);
-          if (slot?.audio) ids.add(slot.audio);
-        }
-      } catch {
-        /* a malformed row must not take the export down */
-      }
-    }
-  }
-  if ((!active || active.has('scriptorium')) && tables.has('draft_sets')) {
-    const drafts = db
-      .query<{ payload: string }, []>('SELECT payload FROM draft_sets')
-      .all();
-    for (const draft of drafts) {
-      try {
-        const payload = JSON.parse(draft.payload) as {
-          illustration_media_id?: unknown;
-        };
-        if (
-          typeof payload.illustration_media_id === 'string' &&
-          payload.illustration_media_id
-        ) {
-          ids.add(payload.illustration_media_id);
-        }
-      } catch {
-        /* a malformed draft must not take the rest of the export down */
-      }
-    }
-  }
-  // The second card store's pictures and recordings (ISC-48), from
-  // its own list of what each note names. Read only once the switch marker
-  // exists, like the rest of that store, so the export before it is unchanged.
-  if ((!active || active.has('scriptorium')) && tables.has('scriptorium_note_media') && studySwitched(db)) {
-    const rows = db
-      .query<{ media_id: string }, []>('SELECT DISTINCT media_id FROM scriptorium_note_media')
-      .all();
-    for (const r of rows) ids.add(r.media_id);
-  }
   if ((!active || active.has('school')) && tables.has('school_narrations')) {
     const narrations = db
       .query<{ media_id: string }, []>(

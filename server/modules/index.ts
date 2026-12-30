@@ -1,7 +1,5 @@
 import type { DB } from '../db.ts';
 import type { BurrowModule } from '../module.ts';
-import { habitsFrom } from '../daily-habits.ts';
-import { scriptorium } from './scriptorium/index.ts';
 import { owlery } from './owlery/index.ts';
 import { grocery } from './grocery/index.ts';
 import { calendar } from './calendar/index.ts';
@@ -10,6 +8,7 @@ import { restartPensieve } from './pensieve/sync.ts';
 import { pensieve } from './pensieve/index.ts';
 import { tasks } from './tasks/index.ts';
 import { map } from './map/index.ts';
+import { verse } from './verse/index.ts';
 
 /**
  * THE REGISTRY.
@@ -19,10 +18,8 @@ import { map } from './map/index.ts';
  * navigation, the home screen, the wall panel and the export — with no other
  * edit anywhere in the codebase. (ISC-42)
  */
-export const MODULES: BurrowModule[] = [scriptorium, owlery, grocery, calendar, pensieve, tasks, map];
+export const MODULES: BurrowModule[] = [owlery, grocery, calendar, pensieve, tasks, map, verse];
 
-// Tasks asks the registered modules for the daily habits they keep (the contract's `dailyHabits`).
-habitsFrom(() => MODULES);
 
 /**
  * Start every module's background work. The SERVER calls this; `createApp`
@@ -69,7 +66,7 @@ export function navigation(
     : mods;
   return [
     { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-    ...visibleModules.filter(m => !m.parentsOnly || viewer?.admin === true).map((m) => m.nav),
+    ...visibleModules.filter(m => m.nav && (!m.parentsOnly || viewer?.admin === true)).map((m) => m.nav!),
     ...(viewer?.family === false
       ? []
       : [{ label: 'Family', glyph: '🃏', href: '/family', order: 90 }]),

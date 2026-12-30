@@ -170,22 +170,10 @@ export const INTEGRATION_GROUPS: readonly SettingGroup[] = [
   },
   {
     id: 'ai',
-    title: 'AI keys (optional)',
-    note: 'Nothing here is needed for the wall. These keys light up Memory’s optional questions and generated images; the shared OpenAI key is also the Ask door’s last fallback when no endpoint is set above.',
+    title: 'Ask door key (optional)',
+    note: 'Nothing here is needed for the wall. The Ask door uses its own endpoint and key above when set; the shared OpenAI key is its last fallback.',
     fields: [
-      { key: 'BURROW_OPENAI_KEY', label: 'OpenAI key', kind: 'text', help: 'Also used for image generation and as the Ask fallback.' },
-      { key: 'BURROW_ANTHROPIC_KEY', label: 'Anthropic key', kind: 'text', help: 'For Memory’s Daily Bread questions.' },
-      { key: 'BURROW_GEMINI_KEY', label: 'Gemini key', kind: 'text', help: 'For image generation.' },
-    ],
-  },
-  {
-    id: 'remembrall',
-    title: 'Memory pacing',
-    note: 'How much review and new material a person is offered in a day. These are read when the server starts, so a saved value waits for a restart.',
-    fields: [
-      { key: 'BURROW_NEW_PER_DAY', label: 'New flashcards a day', kind: 'text', help: 'Default 12.', restart: true },
-      { key: 'BURROW_NEW_VERSES', label: 'New verses a day', kind: 'text', help: 'Default 3.', restart: true },
-      { key: 'BURROW_MAX_REVIEWS', label: 'Maximum reviews a day', kind: 'text', help: 'Default 60.', restart: true },
+      { key: 'BURROW_OPENAI_KEY', label: 'OpenAI key', kind: 'text', help: 'The Ask door’s last fallback when no Ask endpoint is set above.' },
     ],
   },
   {

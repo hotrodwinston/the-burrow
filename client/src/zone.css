@@ -161,16 +161,6 @@
 @keyframes zone-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
 
 /* ═══════════════ the kitchen wall: the scoreboard ═══════════════ */
-/* The Panel gives the Tasks block the whole wall while .is-zone; every other
-   block stays mounted (and keeps its own polling) but is not drawn. */
-.panel.is-zone { height: 100dvh; min-height: 0; overflow: clip; }
-.panel.is-zone > .inner { min-height: 0; }
-.panel.is-zone > .inner > :not(.ph):not(.rule):not(.panel-sections) { display: none; }
-.panel.is-zone .panel-sections { display: flex; flex: 1; min-height: 0; margin-top: var(--sp-4); align-items: stretch; }
-.panel.is-zone .panel-column-right { display: none; }
-.panel.is-zone .panel-column-left { display: flex; flex: 1; min-width: 0; min-height: 0; align-self: stretch; }
-.panel.is-zone .panel-column-left > :not(.tasks-panel-block) { display: none; }
-.panel.is-zone .tasks-panel-block, .panel.is-zone .tasks-panel-block > .tasks-board-base { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
 .tasks-wall-page > .tasks-board-base > .zw { height: 100%; }
 
 .zw { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; gap: var(--sp-5); color: var(--on-bg); }

@@ -174,7 +174,7 @@ test('ISC-377: guest helper documents the named-person Keeper carve-out', () => 
   const header = source.match(/\/\*\*([\s\S]*?)\*\//)?.[1];
   expect(header).toBeDefined();
   expect(header).not.toContain('including on Keeper views');
-  expect(header).toContain('Named-person Keeper views (copywork ?user= and /ladder?user=)');
+  expect(header).toContain("Named-person Keeper views (a parent's `?user=` reads)");
 });
 
 test('ISC-6: calendar family feed labels and pills hide a guest binding while self and Keeper settings retain it', async () => {

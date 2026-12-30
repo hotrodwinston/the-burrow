@@ -122,9 +122,9 @@ export const WALL_PLACES = {
 /** The cards as wall.css draws them today, for the fit claims. */
 export const WALL_CARDS = {
   header: { left: 44, top: 26, width: 1832, height: 104 },
-  /** Today sits at the left foot, beside This week; the shorter dock gives it 52 px more height. */
+  /** Today sits at the left foot, beside Today's verse; the shorter dock gives it 52 px more height. */
   today: { left: 44, top: 560, width: 704, height: 332 },
-  /** 20 px shorter than the old card, ending at 532 above Today and This week (top 560). */
+  /** 20 px shorter than the old card, ending at 532 above Today and Today's verse (top 560). */
   tasks: { left: 44, top: 152, width: 1268, height: 380 },
   /** The photo fills the right column down to the dock, less the pinned strip's room when it shows. */
   photo: { left: 1340, top: 152, width: 536, height: 740, rotate: 1.1 },

@@ -56,12 +56,6 @@
 
 /* ---------------- the kitchen wall: one memory, turning (mockup A) ---------------- */
 
-.panel .panel-column > .pv-panel {
-  width: 100%;
-  margin: 0;
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--on-bg-3);
-}
 .pv-panel .pv-one-row {
   display: grid;
   grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
@@ -490,7 +484,7 @@
 /* ---------------- the phone (2026-11-01 phone pass) ---------------- */
 
 @media (max-width: 1099px) {
-  /* D-07: a sheet is the shared card's 2 px keyline, like Owlery's and Training's. */
+  /* D-07: a sheet is the shared card's 2 px keyline, like Owlery's. */
   .pv-page .pv-sheet { border-width: var(--border); }
   /* D-09: a "nothing here" line is the house empty state (.card.empty): its
      16 px quiet centred line inside the card. */

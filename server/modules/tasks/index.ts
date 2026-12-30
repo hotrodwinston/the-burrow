@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { BurrowModule, Ctx, PanelApiCtx } from '../../module.ts';
+import type { BurrowModule, Ctx, PanelApiCtx, Route } from '../../module.ts';
 import type { DB } from '../../db.ts';
 import { actorPerson, actorRef, getUser, keeperPerson } from '../../actor.ts';
 import { audit } from '../../audit.ts';
 import { namePeople } from '../../lib/guests.ts';
 import { badRequest, forbidden, HttpError, json, notFound, matchPath } from '../../lib/http.ts';
-import { isProvidedHabit } from '../../daily-habits.ts';
 import { now, sha256 } from '../../lib/ids.ts';
 import { dayOf, shiftDay } from '../calendar/time.ts';
 import { validTaskDay } from './rules.ts';
@@ -95,8 +94,7 @@ function familyPayload(ctx: Ctx) {
       id, name, glyph, done: items.filter(item => item.done).length, total: items.length,
       habits: group(items.filter(item => item.habit)).map(task => {
         const item = items.find(item => item.id === task.id)!;
-        // A habit another module keeps carries where it lives; a parent opens it there, never in the task editor.
-        return { ...task, streak: 'streak' in item ? item.streak ?? 0 : 0, href: item.href };
+        return { ...task, streak: 'streak' in item ? item.streak ?? 0 : 0 };
       }),
       zones: group(items.filter(isZone)),
       open: items.filter(item => !item.done && !item.habit && !isZone(item)).map(item => ({ id: item.id, name: item.name, picture: item.picture, part: item.part, sent_back: item.state === 'sent_back' })),
@@ -127,16 +125,7 @@ function recordPayload(ctx: Ctx) {
   }).filter(task => task.cells.some(c => c.state !== 'not_due'));
   return { user_id: user, days, tasks };
 }
-/**
- * A habit another module keeps (the Remembrall task) ticks itself when its work is done: no tap,
- * PIN, agent or voice may tick, untick, step, send back or pardon it (ISC-94, ISC-112).
- */
-function refuseProvided(id: unknown): void {
-  if (isProvidedHabit(id))
-    throw new HttpError(409, 'this one ticks itself when its work is done', 'ticks_itself');
-}
 function markTarget(ctx: Ctx, b: Record<string, unknown>, allowPast = false) {
-  refuseProvided(b.task_id);
   const user = viewer(ctx, b.user_id), day = b.day ?? todayKey();
   if (!validTaskDay(day) || day > todayKey() || (!allowPast && day !== todayKey()) || (allowPast && day < shiftDay(todayKey(), -13)))
     throw badRequest(allowPast ? 'choose a day in the two-week record' : 'tick today only');
@@ -203,7 +192,7 @@ async function zoneDoneAnswer(db: DB, result: ZoneGirlOpen): Promise<ZoneControl
   await zoneBriefly(db);
   return { ok: true, view: zoneView(db, true) };
 }
-const routes: BurrowModule['routes'] = [
+const routes: Route[] = [
   { method: 'GET', path: '/today', scope: 'tasks:read', handler: ctx => todayPayload(ctx.db, viewer(ctx, ctx.url.searchParams.get('user'))) },
   { method: 'GET', path: '/keeper', scope: 'tasks:read', admin: true, handler: keeperPayload },
   // Her own Burrow Koin page (ISC-87): herself, or a parent asking for her; behind her PIN at the wall the proxy pins it to her list.
@@ -287,7 +276,6 @@ const routes: BurrowModule['routes'] = [
     } },
   { method: 'POST', path: '/pardons', scope: 'tasks:write', admin: true, handler: async (ctx) => {
       const by = parent(ctx), b = objectBody(await ctx.body());
-      refuseProvided(b.task_id);
       const user = person(ctx.db, b.user_id), day = b.day;
       if (!validTaskDay(day) || day > todayKey())
         throw badRequest('choose a due day through today');

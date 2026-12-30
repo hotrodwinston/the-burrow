@@ -30,21 +30,12 @@ function TaskSteps({item,actions}:{item:TaskItem;actions:TaskListActions}) {
     <span className="tasks-box" data-tick={step.done?'':undefined} aria-hidden="true"/><span>{step.name}</span><span className="tasks-sr">{step.done?'Done':'To do'}</span>
   </button>)}</details>;
 }
-/** The box of a habit another module keeps (the Remembrall task): it ticks itself, so its box opens that module
- *  (`links`) or, on the kitchen wall, only shows the state (Remembrall ISA, ISC-77 and ISC-94). Its state is in words too. */
-function KeptBox({item,links}:{item:TaskItem&{href:string};links:boolean}) {
-  const label=`${item.name} · ${item.done?'done':'not done yet'} · ticks itself`;
-  const box=<span className="tasks-box" data-tick={item.done?'':undefined} aria-hidden="true"/>;
-  return links?<a className="btn btn-quiet tasks-check" href={item.href} aria-label={`Open ${label}`}>{box}</a>:<span className="tasks-check" role="img" aria-label={label}>{box}</span>;
-}
-/** Named apart from kept.ts's `kept()`: the reader sweep (ISC-26, rule S4) treats every `kept(…)` call as a seed. */
-const ticksItself=(item:TaskItem):item is TaskItem&{href:string}=>typeof item.href==='string';
 export function TaskRow({item,readAloud,actions,links=true}:{item:TaskItem;readAloud:boolean;actions:TaskListActions;links?:boolean}) {
   const coin=useCoinName();
   return <div className={`tasks-entry${item.done?' is-done':''}`}>
     <div className="tasks-row">
-      {ticksItself(item)?<KeptBox item={item} links={links}/>:<button className="btn btn-quiet tasks-check" aria-label={`${item.done?'Untick':'Tick'} ${item.name} · ${TASK_PART_LABEL[item.part]}`} aria-pressed={item.done} data-saving={savingMark(actions,item)} onClick={event=>actions.onMark(item,undefined,tapPoint(event))}><span className="tasks-box" data-tick={item.done?'':undefined} aria-hidden="true"/></button>}
-      <TaskPicture item={item} enabled={readAloud&&!ticksItself(item)} onHear={actions.onHear}/>
+      <button className="btn btn-quiet tasks-check" aria-label={`${item.done?'Untick':'Tick'} ${item.name} · ${TASK_PART_LABEL[item.part]}`} aria-pressed={item.done} data-saving={savingMark(actions,item)} onClick={event=>actions.onMark(item,undefined,tapPoint(event))}><span className="tasks-box" data-tick={item.done?'':undefined} aria-hidden="true"/></button>
+      <TaskPicture item={item} enabled={readAloud} onHear={actions.onHear}/>
       <div className="tasks-text"><span className="tasks-name">{item.name}</span><span className="tasks-meta">{item.done?'Done · ':''}{TASK_PART_LABEL[item.part]}{item.your_turn?' · your turn':''}{links&&taskPays(item)!==null?` · ${item.done?'earned':'pays'} ${taskPays(item)} ${coin}`:''}</span></div>
       <TaskStreak item={item} drawn={!links}/>
       {/* At the wall (no links) what it pays stands beside the box, large, as the approved mockup draws it (beats-6). */}
@@ -69,12 +60,12 @@ export function TasksListView({today,actions,title='Yours today',phoneTitle,desk
     <header className="tasks-bar"><Title id={twoWords ? 'tasks-list-title' : undefined} className={deskHead?'page-title touch-only':'page-title'}>{twoWords ? <><span className="desk-only">{title}</span><span className="touch-only">{phoneTitle}</span></> : title}</Title><span className="tasks-sub">{taskWeekday(today.day)} · {today.items.filter(item=>!item.done).length} left</span></header>
     {next?<section className="card tasks-next" aria-label="Up next">
       <p className="label">Up next · {TASK_PART_LABEL[next.part]}{next.part===today.current_part?' · now':''}</p>
-      <TaskPicture item={next} enabled={today.read_aloud&&!ticksItself(next)} onHear={actions.onHear}/>
+      <TaskPicture item={next} enabled={today.read_aloud} onHear={actions.onHear}/>
       <h2 className="page-title">{next.name}</h2><TaskStreak item={next}/>
       {next.your_turn?<span className="chip">Your turn</span>:null}
       {next.state==='sent_back'?<p className="tasks-note">↩ Have another look{next.note?`: ${next.note}`:'.'}</p>:null}
       <TaskSteps item={next} actions={actions}/>
-      {ticksItself(next)?<a className="btn tasks-main" href={next.href}>Open {next.name}</a>:<button className="btn tasks-main" data-saving={savingMark(actions,next)} onClick={event=>actions.onMark(next,undefined,tapPoint(event))}>Done ✓</button>}
+      <button className="btn tasks-main" data-saving={savingMark(actions,next)} onClick={event=>actions.onMark(next,undefined,tapPoint(event))}>Done ✓</button>
     </section>:<section className="card tasks-next tasks-all-done"><h2 className="page-title">All done for today.</h2><span aria-hidden="true">✓</span></section>}
     <section className="card"><h2 className="label">Still to do</h2>{todo.length?todo.map(item=><TaskRow key={taskKey(item)} item={item} readAloud={today.read_aloud} actions={actions}/>):<p className="tasks-meta">Nothing else for now.</p>}</section>
     <details className="card tasks-done"><summary className="label">Done today</summary>{done.length?done.map(item=><TaskRow key={taskKey(item)} item={item} readAloud={today.read_aloud} actions={actions}/>):<p className="tasks-meta">Finished tasks will be here.</p>}</details>

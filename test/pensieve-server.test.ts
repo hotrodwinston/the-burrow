@@ -24,6 +24,7 @@ import { MAX_SEARCH_PAGES, searchMetadataAll } from '../server/modules/pensieve/
 import { photosAndVideos, pensieveHomeRow, yearsOfThisDay } from '../client/src/pensieve.ts';
 import { countOf, NOT_IN_THE_EXPORT } from '../server/restore-drill.ts';
 import { seedUsers, userId } from '../server/seed.ts';
+import { setVerseFetch } from '../server/modules/verse/index.ts';
 import { crowdedDay, fakeImmich, JPEG, library, libraryRest, localToday, PEOPLE, uid, VIDEO, WEBP, YEARS, ZONE, at as atLocal, type FakeAsset } from './fixtures/pensieve-immich.ts';
 
 const KEY = 'SENTINEL';
@@ -114,12 +115,13 @@ function thisYear(today: string): number {
 }
 
 describe('F0 · registry and family-only (C1, C2, C3)', () => {
-  test('C1: pensieve is one registry entry at index 4, between calendar and tasks', () => {
+  test('C1: pensieve is one registry entry, between calendar and tasks', () => {
     expect(MODULES.filter((m) => m.id === 'pensieve')).toEqual([pensieve]);
-    expect(MODULES[3]!.id).toBe('calendar');
-    expect(MODULES[4]).toBe(pensieve);
-    expect(MODULES[5]!.id).toBe('tasks');
-    expect(MODULES[6]!.id).toBe('map');
+    expect(MODULES[2]!.id).toBe('calendar');
+    expect(MODULES[3]).toBe(pensieve);
+    expect(MODULES[4]!.id).toBe('tasks');
+    expect(MODULES[5]!.id).toBe('map');
+    expect(MODULES[6]!.id).toBe('verse');
   });
 
   test('ISC-42 shape: removing the registry line removes nav, schema, routes, widget, panel and export', () => {
@@ -151,7 +153,7 @@ describe('F0 · registry and family-only (C1, C2, C3)', () => {
     expect(session.body.nav.some((n: { href: string }) => n.href === '/memories')).toBe(false);
     const home = await h.json('/api/home', 'guest');
     expect('pensieve' in home.body.widgets).toBe(false);
-    const routes = pensieve.routes;
+    const routes = pensieve.routes ?? [];
     expect(routes.length).toBe(18); // C42-C43: /years, /year/:year and /today/:year joined the ten; Phase 56 C1: GET /faces and its two PUTs; lane F: GET and PUT /front
     for (const route of routes) {
       const path = P + route.path.replace(':id', h.lib.y24[0]!.id).replace(':personId', PEOPLE.nora.id);
@@ -228,6 +230,9 @@ describe('F1 · the Immich door (C9, C10, C11)', () => {
 
   test('C11: with either variable unset the module is dormant: one line, no timer, no request, not_connected everywhere', async () => {
     const halves: Record<string, string>[] = [{}, { BURROW_IMMICH_URL: 'http://127.0.0.1:9' }, { BURROW_IMMICH_KEY: KEY }];
+    // Keep Today's Verse off the network: this test counts every request.
+    setVerseFetch(async () => new Response(JSON.stringify({ human_reference: 'John 3:16', text: 'For God so loved the world.' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    try {
     for (const env of halves) {
       const h = house({ connected: false, env });
       const realFetch = globalThis.fetch;
@@ -259,6 +264,9 @@ describe('F1 · the Immich door (C9, C10, C11)', () => {
       expect((await h.json(`${P}/mapping`, 'Alex')).body.people).toEqual([]);
       expect(requests).toBe(0);
       expect(h.fake.seen).toEqual([]);
+    }
+    } finally {
+      setVerseFetch();
     }
   });
 });
@@ -399,7 +407,7 @@ describe('F1 · on this day (C12, C13, C14, C15)', () => {
     expect((await h.json('/api/panel', null)).body.blocks.pensieve.status).toBe('stale');
     expect((await h.json(`${P}/people`)).body.status).toBe('stale');
     expect((await h.json(`${P}/search?q=crocodile`)).body).toEqual({ query: 'crocodile', status: 'offline', items: [] });
-    for (const route of pensieve.routes.filter((r) => r.method === 'GET')) {
+    for (const route of (pensieve.routes ?? []).filter((r) => r.method === 'GET')) {
       const path = P + route.path.replace(':id', h.lib.y24[1]!.id);
       expect((await h.call(path, 'Alex')).status, path).toBeLessThan(500);
     }
@@ -573,7 +581,7 @@ describe('F3 · nothing leaves the house (C20-C24)', () => {
     const take = async (r: Response) => {
       corpus.push(`${r.status}`, ...[...r.headers].map(([k, v]) => `${k}: ${v}`), Buffer.from(await r.arrayBuffer()).toString('latin1'));
     };
-    const routes = pensieve.routes;
+    const routes = pensieve.routes ?? [];
     for (const who of ['Alex', 'Nora', 'guest', null] as const) {
       for (const route of routes) {
         for (const id of [h.lib.y24[1]!.id, h.lib.crocodile.id, PEOPLE.nora.id, 'fixture-missing']) {
@@ -815,7 +823,7 @@ describe('C42 · the year rail spans the library; a year opens its photos', () =
 
   test('C42/C43: the new routes are GET only, family only, and get the slow-Immich allowance', async () => {
     const h = await synced();
-    const added = pensieve.routes.filter((r) => ['/years', '/year/:year', '/today/:year'].includes(r.path));
+    const added = (pensieve.routes ?? []).filter((r) => ['/years', '/year/:year', '/today/:year'].includes(r.path));
     expect(added.map((r) => `${r.method} ${r.path} ${r.scope}`)).toEqual([
       'GET /today/:year pensieve:read', 'GET /years pensieve:read', 'GET /year/:year pensieve:read',
     ]);

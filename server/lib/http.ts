@@ -37,7 +37,7 @@ export function errorResponse(err: unknown): Response {
 }
 
 /**
- * Match `/api/m/scriptorium/decks/:slug/cards` style patterns.
+ * Match `/api/m/<id>/items/:item/parts` style patterns.
  * Returns the captured params, or null when the pattern does not match.
  */
 export function matchPath(pattern: string, path: string): Record<string, string> | null {

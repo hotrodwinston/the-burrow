@@ -1,6 +1,4 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { ankiMark } from './modules/scriptorium/anki-state.ts';
-import { studySwitched } from './modules/scriptorium/study/state.ts';
 import { join, sep } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
@@ -31,7 +29,6 @@ import { now } from './lib/ids.ts';
 import { getMedia, storeMedia } from './media.ts';
 import { markSeen, perchFor } from './perch.ts';
 import { mayHearVoice } from './modules/owlery/index.ts';
-import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
 import { hasUntrustedProxyHeader, inNets, wallNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
@@ -53,15 +50,14 @@ import { wallEventStream } from './wall-live.ts';
  *
  * `null` means "I do not reference this id"; a module abstains rather than
  * voting to allow. Where several modules claim one hash the STRICTEST verdict
- * wins, so a deck's open card art can never unlock a child's private recording
- * that happens to share its bytes.
+ * wins, so one module's shared file can never unlock a private recording that
+ * happens to share its bytes.
  */
 export const MEDIA_GATES: {
   module: string;
   may: (db: DB, actor: Actor, mediaId: string) => boolean | null;
 }[] = [
   { module: 'owlery', may: mayHearVoice },
-  { module: 'scriptorium', may: maySeeCardMedia },
 ];
 import { namePeople } from './lib/guests.ts';
 import { encodeStatic } from './lib/static-encoding.ts';
@@ -405,12 +401,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     if (actor.kind !== 'user') return json({ user: null });
     const { id, name, glyph, role, slug } = actor.user;
     return json({
-      user: {
-        id, name, glyph, role, slug,
-        ...(studySwitched(db)
-          ? (role === 'guest' ? {} : { remembrall: 'decks' as const })
-          : ankiMark(db, id) === 'off' ? {} : { anki: ankiMark(db, id) }),
-      },
+      user: { id, name, glyph, role, slug },
       nav: navigation(MODULES, {
         admin: isAdmin(actor),
         family: role !== 'guest',
@@ -568,7 +559,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     const widgets: Record<string, unknown> = {};
     for (const m of MODULES) {
       if (m.parentsOnly && !isAdmin(actor) && !keeperByProxy(db, actor, m.id)) continue;
-      if (hasScope(actor, `${m.id}:read`)) {
+      if (m.widget && hasScope(actor, `${m.id}:read`)) {
         widgets[m.id] = await m.widget(seenAs ? { db, userId, today, seenAs } : { db, userId, today });
       }
     }
@@ -702,7 +693,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     }
     const sub = '/' + rest.slice(modId.length).replace(/^\//, '');
 
-    for (const route of mod.routes) {
+    for (const route of mod.routes ?? []) {
       if (route.method !== req.method) continue;
       const params = matchPath(route.path, sub);
       if (!params) continue;

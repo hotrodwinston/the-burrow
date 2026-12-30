@@ -152,9 +152,9 @@ describe('small print', () => {
     return Number(/font-size: (\d+)px/.exec(CSS.slice(at, CSS.indexOf('}', at)))?.[1]);
   }
 
-  test('small print: the paused reading plan\'s line, the Telly\'s heading and a screen\'s minutes left are over 20 px at a pane\'s 0.85 zoom', () => {
+  test('small print: the reading plan\'s day line, the Telly\'s heading and a screen\'s minutes left are over 20 px at a pane\'s 0.85 zoom', () => {
     for (const selector of [
-      '.wall-view .wall-pane .bread-panel .bread-panel-paused',
+      '.wall-view .wall-pane .bread-panel .bread-panel-day',
       '.wall-view .wall-pane .telly-panel h2',
       '.wall-view .wall-pane .telly-panel .telly-warning',
     ]) expect(size(selector) * 0.85, selector).toBeGreaterThanOrEqual(20);

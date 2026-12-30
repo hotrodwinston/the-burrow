@@ -1,9 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TextNormalization } from './lib/text.ts';
-// Not scriptorium/index.ts: that pulls in the module registry, whose import
-// cycle crashes a process that loads this file first.
-import { deckIdentity } from './modules/scriptorium/deck-identity.ts';
 
 /**
  * Read every text file an export holds, once, before a restore writes anything.
@@ -11,9 +7,8 @@ import { deckIdentity } from './modules/scriptorium/deck-identity.ts';
  * Each module reads its own files with `readFileSync(…, 'utf8')`, which turns
  * bytes that are not UTF-8 into U+FFFD without a word, and JSON can spell a
  * lone surrogate (`"\ud83d"`) that bun:sqlite stores as bytes reading back as
- * `""`. Two deck files whose names derive one id would merge into one deck.
- * Each of these loses family text silently, so the restore refuses the export
- * here, naming the file, while the target database does not exist yet.
+ * `""`. Each of these loses family text silently, so the restore refuses the
+ * export here, naming the file, while the target database does not exist yet.
  *
  * A NUL is well-formed text and passes: older rows hold NUL-bearing needs on
  * purpose. Media is bytes and is not read.
@@ -22,7 +17,6 @@ export function precheckExport(exportDir: string): void {
   const files = textFiles(exportDir, '');
   if (files.length === 0) throw new Error(`restore refused: ${exportDir} holds no .md or .json files`);
 
-  const decks = new Map<string, { file: string; name: string }[]>();
   for (const file of files) {
     const text = decoded(readFileSync(join(exportDir, file)));
     if (text === null) throw new Error(`restore refused: ${file} is not valid UTF-8 text; nothing was restored`);
@@ -37,19 +31,7 @@ export function precheckExport(exportDir: string): void {
       if (at !== null) {
         throw new Error(`restore refused: ${file} holds a broken character (a lone surrogate) at ${at}; nothing was restored`);
       }
-    } else if (/^scriptorium\/[^/]*\.md$/.test(file)) {
-      const name = deckName(file, text);
-      const { id } = deckIdentity(name);
-      decks.set(id, [...(decks.get(id) ?? []), { file, name }]);
     }
-  }
-
-  for (const [id, holders] of decks) {
-    if (holders.length < 2) continue;
-    const named = holders.map(({ file, name }) => `${file} (${JSON.stringify(name)})`);
-    throw new Error(
-      `restore refused: ${named.slice(0, -1).join(', ')} and ${named.at(-1)} would restore as one deck (${id}); nothing was restored`,
-    );
   }
 }
 
@@ -63,16 +45,6 @@ function decoded(bytes: Uint8Array): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * A deck file's name exactly as the scriptorium restore reads it
- * (`restoreScriptorium`), copied here because importing that module pulls in
- * the registry (see the import above).
- */
-function deckName(file: string, text: string): string {
-  const md = new TextNormalization().headings(text, /^(# )([\s\S]*?)(?=\n\n)/, `${file}:name`);
-  return (md.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? file.slice('scriptorium/'.length).replace(/\.md$/, '')).trim();
 }
 
 /** Every .md and .json path under `dir`, relative and sorted; `media/` folders hold bytes. */

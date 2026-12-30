@@ -24,11 +24,6 @@ export type PanelHealth = {
   photos: IntegrationHealth;
 };
 
-export type AnkiStatus = {
-  state: 'not_connected' | 'offline' | 'ok';
-  url?: string;
-  due?: { new: number; learn: number; review: number };
-};
 type GCState = Record<string, unknown>;
 type GCEntry = Record<string, unknown>;
 type GCErrorCode = string;
@@ -45,12 +40,7 @@ type GCMatchesResponse = Record<string, unknown>;
 type GCResolveInput = Record<string, unknown>;
 type GCResolveResponse = Record<string, unknown>;
 type GCSyncResponse = Record<string, unknown>;
-import type { CardNode } from '../../server/modules/scriptorium/study/sanitize.ts';
-import type { GuidedView } from '../../server/modules/scriptorium/guided/store.ts';
-import type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/guided/rules.ts';
 import type { DinnerResult } from '../../server/modules/map/dinner.ts';
-export type { GuidedView, TaskView as GuidedTask } from '../../server/modules/scriptorium/guided/store.ts';
-export type { Answer as GuidedAnswer } from '../../server/modules/scriptorium/guided/rules.ts';
 export type Person = {
   id: string;
   name: string;
@@ -58,9 +48,6 @@ export type Person = {
   glyph: string;
   role: 'admin' | 'member' | 'guest';
   auth_kind: 'password' | 'pin';
-  anki?: 'switching' | 'on';
-  /** Present once the Remembrall has switched to the new decks (P10b); `anki` is then never sent. */
-  remembrall?: 'decks';
   birthday?: string | null;
   blurb?: string | null;
 };
@@ -135,175 +122,7 @@ export type SessionPayload = {
   };
 };
 
-export type NoteKind = 'basic' | 'basic_reversed' | 'cloze' | 'verse';
-export type MediaSlot = { image?: string; audio?: string };
-export type NoteMedia = { front?: MediaSlot; back?: MediaSlot };
-
-export type Deck = {
-  id: string;
-  slug: string;
-  name: string;
-  description: string | null;
-  created_by: string | null;
-  notes: number;
-  members: number;
-  /** SQLite returns 0/1 for EXISTS, not a boolean. */
-  studying: number;
-  learn_in_order: boolean;
-};
-
-export type BrowserNote = {
-  id: string;
-  kind: NoteKind;
-  reference: string | null;
-  text: string;
-  prompt: string | null;
-  tags: string | null;
-  media: string | null;
-  masks?: string | null;
-  extras?: string | null;
-  cards: number;
-};
-
 export type MediaRow = { id: string; kind: 'image' | 'audio'; mime: string; ext: string; bytes: number };
-export type AiImageModel = 'nano-banana-2' | 'gpt-image-2.6-sunburst';
-export type AiImageOutcome = 'unavailable' | 'cap' | 'failed';
-export type AiStatus = {
-  models: Record<AiImageModel, boolean>;
-  remaining_today: number;
-  cap: number;
-};
-export type IllustrateResult = { media_id: string } | { outcome: AiImageOutcome };
-
-export type IlluminatorAiStatus = 'ok' | 'unavailable' | 'declined' | 'failed' | 'cap';
-export type IlluminatorPassage = {
-  canonical: string;
-  verses: { n: number; text: string }[];
-  existing: { note_id: string; reference: string | null } | null;
-};
-export type IlluminatorComponentKind =
-  | 'recite'
-  | 'ladder'
-  | 'first-letters'
-  | 'chain'
-  | 'scramble'
-  | 'illumination'
-  | 'question';
-export type IlluminatorComponent = {
-  id: string;
-  kind: IlluminatorComponentKind;
-  template: string;
-  prompt: string;
-  answer: string;
-  text: string;
-  caption: string;
-  set_aside: boolean;
-  edited: boolean;
-};
-export type IlluminatorLearner = {
-  id: string;
-  name: string;
-  glyph: string;
-  checked: boolean;
-  member: boolean;
-};
-export type IlluminatorDraft = {
-  id: string;
-  reference: string;
-  status: 'draft' | 'approved';
-  created_by: string;
-  created_at: string;
-  updated_at: string;
-  payload: {
-    version: 1;
-    passage: Pick<IlluminatorPassage, 'canonical' | 'verses'>;
-    verse: {
-      kind: 'verse';
-      reference: string;
-      text: string;
-      masks: number[][];
-      extras: Record<string, unknown>;
-    };
-    components: IlluminatorComponent[];
-    learners: IlluminatorLearner[];
-    question_status: IlluminatorAiStatus;
-    art_status: IlluminatorAiStatus;
-    illustration_media_id: string | null;
-    image_model: AiImageModel;
-    custom_prompt?: string | null;
-  };
-};
-export type IlluminatorDraftPatch = {
-  action?: 'regenerate' | 'illustrate';
-  model?: AiImageModel;
-  component_id?: string;
-  set_aside?: boolean;
-  prompt?: string;
-  answer?: string;
-  user_id?: string;
-  checked?: boolean;
-};
-export type IlluminatorApproveResult = {
-  id: string;
-  status: 'approved';
-  notes: string[];
-  cards: number;
-  learners: string[];
-};
-
-export type NoteDraft = {
-  kind: NoteKind;
-  prompt?: string;
-  text: string;
-  reference?: string;
-  tags?: string;
-  media?: NoteMedia;
-};
-
-export type NotePreviewDraft = NoteDraft & {
-  masks?: number[][];
-  extras?: Record<string, unknown>;
-};
-
-export type RenderedCard = {
-  prompt: string;
-  answer: string;
-  caption: string;
-  hidden: string[];
-  /** `read` is the verse ladder's bottom rung: the passage whole, one button. */
-  mode: 'recall' | 'name' | 'cloze' | 'basic' | 'scramble' | 'read';
-  slips?: string[];
-  order?: number[];
-  media?: NoteMedia;
-};
-
-export type StudiedToday = { reviews: number; minutes: number };
-/** `guided`: passages the guided practice would serve from this deck today. */
-export type DeckStudy = { id: string; name: string; due: number; fresh: number; guided?: number };
-
-export function formatStudiedToday(today: StudiedToday): string {
-  if (today.reviews === 0) return '0 · 0 min';
-  if (today.minutes < 1) return `${today.reviews} · under a minute`;
-  return `${today.reviews} · ${Math.round(today.minutes)} min`;
-}
-
-export function formatDeckStudy(deck: DeckStudy): string {
-  const practice = deck.guided ? ` · ${deck.guided} to practise` : '';
-  return `${deck.due} due · ${deck.fresh} new${practice}`;
-}
-
-export type AnkiWidget = { mode: 'anki'; due: number | null; status: AnkiStatus | { state: 'switching' } };
-/** After the switch (tracked issue ISC-18): the sum of her deck list numbers, and the deck list's door. */
-export type StudyWidget = { mode: 'study'; decks: number; waiting: number; href: string };
-export type ScriptoriumWidget = {
-  mode?: undefined;
-  due: number;
-  mastered: number;
-  studied_today: StudiedToday;
-  decks: DeckStudy[];
-  verses: number;
-};
-
 export type PrayerVisibility = 'family' | 'adults' | 'private' | 'people';
 export type PrayedBy = { id: string; name: string; glyph: string };
 export type PrayerUpdate = {
@@ -1572,8 +1391,6 @@ export type TaskItem = {
   habit: boolean; streak: number | null; your_turn: boolean; repeat: string;
   /** What a tick pays her now in whole Burrow Koin (wall beats F9, ISC-121); null when it pays nothing or she does not earn. Her own list only, never the board. */
   pays?: number | null;
-  /** A habit another module keeps (the Remembrall task): it ticks itself, and tapping it opens this page. */
-  href?: string;
 };
 export type TasksToday = { day: string; current_part: TaskPart; user_id: string; read_aloud: boolean; items: TaskItem[] };
 /**
@@ -1969,167 +1786,6 @@ export type OwleryPanelBlock = {
   }[];
 };
 
-export type QueueCard = {
-  card_id: string;
-  note_id: string;
-  template: string;
-  deck: string;
-  state: number;
-  reps: number;
-  /** Failed over and over. Flagged for the grown-ups, never hidden from her. */
-  leech: boolean;
-  render: RenderedCard;
-  previews: { again: string; hard: string; good: string; easy: string };
-  /**
-   * Which scheduler owns this prompt, and therefore how it is answered.
-   *
-   * A `verse` is answered by NOTE — the server knows which rung it served, and
-   * a rung chosen by the screen is a rung a stale tab can rewind. A `card` is
-   * answered by id exactly as it always was.
-   */
-  kind: 'card' | 'verse';
-  /** The rung on screen, and the top of the ladder. Both 0 for a card. */
-  level: number;
-  max_level: number;
-};
-
-/**
- * What is actually happening today, in numbers.
- *
- * `waiting` is the passages held back so a verse is not read to you and then
- * tested on; `growing` is fresh cards held behind the ladder gate; `backlog`
- * is what did not fit under the daily ceiling. None is an error, and all have
- * to be sayable — a count that silently shrinks reads as a bug in the count.
- */
-export type DayCounts = {
-  review: number;
-  fresh: number;
-  backlog: number;
-  waiting: number;
-  growing: number;
-  leeches: number;
-  catchingUp: boolean;
-  budgetSpent: boolean;
-  total: number;
-};
-
-export type CardAction = 'suspend' | 'unsuspend' | 'bury' | 'due' | 'forget' | 'unleech';
-
-/** The verse twin of `CardAction`: the same five moves, done to the verse. */
-export type VerseAction = CardAction;
-
-export type DayLoad = 0 | 1 | 2;
-
-export type SchedulerPrefs = {
-  user_id: string;
-  desired_retention: number;
-  new_per_day: number;
-  /** How many verses she may MEET for the first time today. A grown-up's dial. */
-  new_verses_per_day: number;
-  max_reviews_per_day: number;
-  easy_days: DayLoad[];
-  leech_threshold: number;
-  gate_days: number;
-  params_id: string | null;
-};
-
-export type GuidedPrefs = SchedulerPrefs & { guided_learning: boolean; guided_minutes: number };
-export type ReviewQueue = { user: string; cards: QueueCard[]; day: DayCounts; guided?: GuidedView };
-
-/**
- * One step of a verse's ladder: how hard the prompt is, and whether she is
- * past it, on it, or not there yet.
- *
- * `status` is a pure function of the verse's level — there are no bars and no
- * blockers any more, because a verse is one row with one schedule. Index 0 is
- * always the read-through.
- */
-export type LadderRung = {
-  index: number;
-  /** The rung's card template, or `read` for the bottom rung. */
-  template: string;
-  label: string;
-  fraction: number;
-  status: 'done' | 'current' | 'ahead';
-};
-
-/**
- * What answering did.
- *
- * The card path returns the due date and the card's new state; the verse path
- * adds where she now stands on the ladder and whether the verse comes back
- * later in this same sitting. Everything the verse path adds is optional, so
- * one type reads both answers honestly.
- */
-export type ReviewResult = {
-  due: string;
-  state: number;
-  remaining: number;
-  level?: number;
-  max_level?: number;
-  again_later?: boolean;
-  leech?: true;
-  duplicate?: true;
-};
-
-export type LadderPassage = {
-  user: { id: string; name: string; glyph: string };
-  passage_key: string;
-  deck: { id: string; name: string };
-  reference: string;
-  note_id: string;
-  level: number;
-  max_level: number;
-  rungs: LadderRung[];
-  /** Met at all — read through, or answered. */
-  started: boolean;
-  leech: boolean;
-  due: string;
-  state: number;
-  waiting_for?: {
-    note_id: string;
-    reference: string | null;
-    level: number;
-    needs: number;
-    reason: 'halfway' | 'supported' | 'tomorrow';
-  };
-};
-
-export function waitingLine(waiting: NonNullable<LadderPassage['waiting_for']>): string {
-  return waiting.reason === 'tomorrow'
-    ? 'Opens tomorrow'
-    : waiting.reason === 'supported'
-      ? `Opens when ${waiting.reference ?? 'the previous part'} is ready to practise with first letters`
-      : `Opens when ${waiting.reference ?? 'the previous part'} is halfway learned`;
-}
-
-export type RetentionBucket = { reviewed: number; passed: number; retention: number | null };
-
-export type Stats = {
-  target: number;
-  retention: {
-    mature: RetentionBucket;
-    young: RetentionBucket;
-    all: RetentionBucket;
-    learning: RetentionBucket;
-    relearning: RetentionBucket;
-  };
-  forecast: { day: string; due: number; household: number }[];
-  effort: { day: string; reviews: number; minutes: number }[];
-  shelf: { new: number; learning: number; review: number; mastered: number; suspended: number; leech: number };
-};
-
-export type StuckCard = {
-  user_id: string;
-  person: string;
-  card_id: string;
-  reference: string;
-  template: string;
-  lapses: number;
-  since: string | null;
-  days: number;
-};
-
 /**
  * PENSIEVE — the family's photos, read through the Burrow from the house photo
  * server (run ISA burrow-pensieve, § API contract). Every URL in these payloads
@@ -2225,7 +1881,6 @@ export type HomeWidgets = {
   pensieve?: PensieveWidget;
   gringotts?: GringottsWidget | null;
   videos?: VideosWidget;
-  scriptorium?: ScriptoriumWidget | AnkiWidget | StudyWidget;
   prayer?: PrayerWidget;
   owlery?: OwleryWidget;
   copywork?: CopyworkWidget;
@@ -2291,16 +1946,6 @@ export type VideoFeedItem = {
 };
 export type VideosWidget = {
   videos: { id: string; title: string; owner_name: string; ready_at: string }[];
-};
-
-export type PanelProgress = Progress | (Pick<Progress, 'id' | 'name' | 'glyph'> & AnkiWidget);
-export type Progress = {
-  id: string;
-  name: string;
-  glyph: string;
-  due: number;
-  mastered: number;
-  studied_today: StudiedToday;
 };
 
 export type IntegrationFieldStatus = {
@@ -2383,8 +2028,6 @@ export type AuditRow = {
 
 export type ActivityWeek = {
   start: string;
-  reviews: number;
-  minutes: number;
   letters: number;
   copywork: number;
   map: number;
@@ -2411,7 +2054,7 @@ export type ActivityLogItem = {
   user_id: string;
   name: string;
   glyph: string;
-  feature: 'memory' | 'letters' | 'copywork' | 'map' | 'other';
+  feature: 'letters' | 'copywork' | 'map' | 'other';
   what: string;
 };
 
@@ -2434,29 +2077,6 @@ export type AgentToken = {
 };
 
 export type ScopeOption = { scope: string; label: string; family_only?: boolean };
-
-export type AdminOverview = Progress & {
-  leeches: number;
-  retention: Stats['retention'];
-  last_review: string | null;
-};
-
-export type AdminIlluminator = {
-  image_daily_cap: number;
-  usage: {
-    user_id: string;
-    name: string;
-    glyph: string;
-    generated: number;
-  }[];
-};
-
-export type AdminBulkAction =
-  | 'forget-deck'
-  | 'forget-all'
-  | 'unsuspend-all'
-  | 'clear-leeches'
-  | 'unbury-all';
 
 class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string, readonly body?: unknown) {
@@ -2631,26 +2251,6 @@ export function reportWrite(path: string, method: string, ok: boolean,
   if (ok) announceWrite(path, method.toUpperCase());
 }
 
-export class GuidedConflictError extends Error {
-  constructor(readonly current: GuidedView | null) {
-    super('The saved task changed. Here is where you are now.');
-  }
-}
-
-async function guidedCall(path: string, body?: unknown): Promise<GuidedView> {
-  try {
-    return await call<GuidedView>(`/api/m/scriptorium/guided/${path}`, {
-      cache: 'no-store',
-      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
-    });
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 409) {
-      throw new GuidedConflictError((error.body as { current?: GuidedView })?.current ?? null);
-    }
-    throw error;
-  }
-}
-
 /** GC needs domain conflicts and current health without changing other API callers. */
 export class GCApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: GCErrorCode, readonly state?: GCState) {
@@ -2691,239 +2291,7 @@ function gcQuery(query: GCEntriesQuery | GCPageQuery): string {
   return values.size ? `?${values}` : '';
 }
 
-// ── The new Remembrall, like Anki : the study routes under /api/m/scriptorium/study/* ──
-//
-// Every type below matches `server/modules/scriptorium/study/routes.ts`, field for field. The calls
-// marked "ahead of the server" are typed from the build plan (P7a, P7b) before their routes exist;
-// the piece that writes each route keeps this file in step. Every route answers 409 `not_switched`
-// until the switch marker exists, so nothing here does anything on the live Burrow before then.
-
-/** A card field as a node tree (study/sanitize.ts): rendered as React elements, never as HTML. */
-export type StudyCardNode = CardNode;
-export type StudyCounts = { new: number; learn: number; due: number };
-export type StudyDeckKind = 'verses' | 'plain';
-export type StudyNoteKind = 'basic' | 'basic_reversed' | 'cloze';
-export type StudyPileKind = 'words' | 'phrases' | 'whole' | 'reversed' | 'meaning';
-export type StudyFields = { front: CardNode[]; back: CardNode[] } | { text: CardNode[]; extra: CardNode[] };
-export type StudyGrade = 1 | 2 | 3 | 4;
-export type StudyCardActionId = 'bury' | 'suspend' | 'forget' | 'set_due';
-export type StudyDeckRef = { id: string; slug: string; name: string };
-/** An action the server lists for the screen, by id and Anki's label; the screen picks its own route. */
-export type StudyListAction = { id: string; label: string };
-
-export type StudyDeckRow = StudyDeckRef & {
-  kind: StudyDeckKind;
-  counts: StudyCounts;
-  /** Edit shows on the study screen only to whoever may edit this deck's cards (ISC-32, ISC-96). */
-  may_edit_cards: boolean;
-  may_change_options: boolean;
-};
-export type StudyDeckList = {
-  user: string;
-  columns: readonly string[];
-  decks: StudyDeckRow[];
-  empty: { text: string; link: string; after: string } | null;
-  actions: { top: StudyListAction[]; below: StudyListAction[] };
-  may_create_decks: boolean;
-};
-
-export type StudyButton = { rating: StudyGrade; label: string; time: string };
-export type StudyCard = {
-  id: string;
-  note_id: string;
-  ord: number;
-  queue: 'new' | 'learning' | 'review';
-  note: { kind: StudyNoteKind; fields: StudyFields; pile_kind: StudyPileKind | null };
-  leech: boolean;
-  buttons: StudyButton[];
-};
-export type StudyNext = {
-  user: string;
-  deck: StudyDeckRef;
-  counts: StudyCounts;
-  congratulations: boolean;
-  card: StudyCard | null;
-  more: readonly { id: StudyCardActionId; label: string }[];
-  may_edit: boolean;
-  /** How many steps Undo can take back today. */
-  undo: number;
-};
-export type StudyAnswerReply = { duplicate: boolean; label: string; finished_day: boolean; next: StudyNext };
-export type StudyUndoReply = { undone: { kind: string; card_id: string | null } | null; next: StudyNext | null };
-export type StudyActReply = { action: string; next: StudyNext };
-
-export type StudyOptions = {
-  preset_name: string;
-  new_per_day: number;
-  reviews_per_day: number;
-  learning_steps: number[];
-  relearning_steps: number[];
-  leech_threshold: number;
-  leech_action: 'tag' | 'suspend';
-  desired_retention: number;
-  bury_new: boolean;
-  bury_reviews: boolean;
-  bury_interday: boolean;
-  max_interval_days: number;
-  weights: number[] | null;
-  updated_at: string;
-};
-export type StudyOptionsChange = Partial<Omit<StudyOptions, 'updated_at'>>;
-/** One person who studies a deck, with her own new-cards number on it (a parent's read only). */
-export type StudyOptionsPerson = {
-  id: string;
-  name: string;
-  parent: boolean;
-  new_per_day: number;
-  own_new_per_day: number | null;
-  limit: { method: 'PUT'; path: string };
-};
-export type StudyOptionsReply = {
-  deck: StudyDeckRef;
-  options: StudyOptions;
-  user: string;
-  new_per_day_for_user: number;
-  own_new_per_day: number | null;
-  may_change: boolean;
-  /** Everyone who studies the deck, for a parent; empty for anyone else. */
-  people: StudyOptionsPerson[];
-};
-export type StudyLimitReply = { deck: StudyDeckRef; user: string; own_new_per_day: number | null; new_per_day_for_user: number };
-export type StudyBrowseDeck = StudyDeckRef & {
-  kind: StudyDeckKind;
-  notes: number;
-  cards: number;
-  members: number;
-  studying: boolean;
-  may_edit_cards: boolean;
-  may_change_options: boolean;
-};
-export type StudyNoteType = { kind: StudyNoteKind; label: string; fields: string[] };
-export type StudyBrowse = { user: string; decks: StudyBrowseDeck[]; may_create_decks: boolean; note_types: StudyNoteType[] };
-export type StudyFamilyDay = { day: string; cards: number; ms: number; minutes: number; again: number; again_share: number | null };
-export type StudyFamily = {
-  days: string[];
-  girls: Array<{
-    id: string;
-    name: string;
-    days: StudyFamilyDay[];
-    decks: Array<{ slug: string; name: string; new_per_day: number; own_new_per_day: number | null; limit: { method: 'PUT'; path: string } }>;
-  }>;
-};
-export type StudyStatus = { user: string; counts: StudyCounts; total: number; decks: Array<{ slug: string; name: string; counts: StudyCounts }> };
-
-// Add a verse and Add a card (P7a), meaning drafts (P7b): typed from study/routes.ts and study/pile.ts.
-/** A run of the verse's words by position, both ends included (study/pile.ts `Span`). */
-export type StudySpan = { from: number; to: number };
-/** One note of a verse's pile, as the builder proposes it and Save writes it (study/pile.ts `PileItem`). */
-export type StudyPileItem =
-  | { pile: 'words' | 'phrases'; blanks: StudySpan[] }
-  | { pile: 'whole'; picture: string | null; reverse: boolean }
-  | { pile: 'reversed'; shows: StudySpan };
-/** One card's two faces as text: `[...]` for its blank, `[img:<id>]` for a picture (study/import.ts `faceText`). */
-export type StudyFaceText = { front: string; back: string };
-export type StudyPictureStatus = 'ok' | 'not_asked' | 'parents_only' | 'cap' | 'unavailable' | 'failed' | 'declined';
-export type StudyPictureChoice = 'accept' | 'repaint' | 'remove';
-/** POST /study/piles/build: the proposed (or the editor's own) pile, and each card's faces note by note. */
-export type StudyPile = {
-  reference: string;
-  text: string;
-  words: string[];
-  pile: StudyPileItem[];
-  faces: StudyFaceText[][];
-  picture: { status: StudyPictureStatus; media_id: string | null; choices: StudyPictureChoice[] };
-};
-/** A note as the edit routes return it (study/edit.ts `notePayload`). */
-export type StudyNotePayload = {
-  id: string;
-  deck_id: string;
-  verse_id: string | null;
-  kind: StudyNoteKind;
-  fields: StudyFields;
-  pile_kind: StudyPileKind | null;
-  place: number;
-  cards: Array<{ id: string; ord: number; empty: boolean }>;
-};
-export type StudyVersePayload = { id: string; deck_id: string; reference: string; text: string; position: number; status: 'live' | 'waiting' };
-export type StudyMeaningDraft = {
-  id: string;
-  verse_id: string;
-  reference: string | null;
-  question: string;
-  answer: string;
-  status: 'draft' | 'approved' | 'deleted';
-  origin: string;
-  drafted_at: string;
-  edited_by: string | null;
-  approved_by: string | null;
-  approved_at: string | null;
-  approved_through: string | null;
-  note_id: string | null;
-};
-/** What the writer did with a verse's meaning questions: its status and the drafts it left waiting. */
-export type StudyMeaningDrafting = { status: 'ok' | 'unavailable' | 'declined' | 'failed'; drafts: StudyMeaningDraft[] };
-export type StudySavedVerse = { verse: StudyVersePayload; notes: StudyNotePayload[]; meaning: StudyMeaningDrafting };
-export type StudyVerseOrderRow = { id: string; reference: string; position: number; status: 'live' | 'waiting'; cards: number };
-export type StudyVerseOrder = { deck: StudyDeckRef; verses: StudyVerseOrderRow[]; may_change: boolean };
-export type StudyVerseMoved = { deck: StudyDeckRef; moved: boolean; from: number; to: number; verses: StudyVerseOrderRow[] };
-
-const STUDY = '/api/m/scriptorium/study';
-const enc = encodeURIComponent;
-/** Whose cards: a parent (or a Keeper's agent) may name someone; everyone else studies her own. */
-function studyFor(path: string, user?: string | null): string {
-  return user ? `${path}${path.includes('?') ? '&' : '?'}user=${enc(user)}` : path;
-}
-const studyWrite = <T,>(path: string, method: string, body: unknown = {}) =>
-  call<T>(path, { method, body: JSON.stringify(body) });
-
 export const api = {
-  studyDecks: (user?: string | null) => call<StudyDeckList>(studyFor(`${STUDY}/decks`, user)),
-  studyCreateDeck: (name: string) => studyWrite<StudyDeckRef>(`${STUDY}/decks`, 'POST', { name }),
-  studyNext: (slug: string, user?: string | null) => call<StudyNext>(studyFor(`${STUDY}/decks/${enc(slug)}/next`, user)),
-  /** One answer id per card shown (ISC-125): the same id sent twice is one answer. */
-  studyAnswer: (input: { card_id: string; rating: StudyGrade; answer_id: string; duration_ms: number | null }, user?: string | null) =>
-    studyWrite<StudyAnswerReply>(studyFor(`${STUDY}/answer`, user), 'POST', input),
-  studyUndo: (user?: string | null) => studyWrite<StudyUndoReply>(studyFor(`${STUDY}/undo`, user), 'POST'),
-  studyCardAct: (cardId: string, action: StudyCardActionId | 'unsuspend', days?: number, user?: string | null) =>
-    studyWrite<StudyActReply>(studyFor(`${STUDY}/cards/${enc(cardId)}/act`, user), 'POST', days === undefined ? { action } : { action, days }),
-  studyOptions: (slug: string, user?: string | null) => call<StudyOptionsReply>(studyFor(`${STUDY}/decks/${enc(slug)}/options`, user)),
-  studySetOptions: (slug: string, change: StudyOptionsChange) =>
-    studyWrite<{ deck: StudyDeckRef; options: StudyOptions }>(`${STUDY}/decks/${enc(slug)}/options`, 'PATCH', change),
-  /** `null` gives her the deck's number again. The parents' page carries each girl's path ready-made. */
-  studySetLimit: (slug: string, user: string, newPerDay: number | null) =>
-    studyWrite<StudyLimitReply>(`${STUDY}/decks/${enc(slug)}/limits/${enc(user)}`, 'PUT', { new_per_day: newPerDay }),
-  studySetStudying: (slug: string, studying: boolean, user?: string | null) =>
-    studyWrite<{ studying: boolean; list: StudyDeckList }>(studyFor(`${STUDY}/decks/${enc(slug)}/members`, user), 'POST', { studying }),
-  studyBrowse: (user?: string | null) => call<StudyBrowse>(studyFor(`${STUDY}/browse`, user)),
-  studyFamily: () => call<StudyFamily>(`${STUDY}/family`),
-  studyStatus: (user?: string | null) => call<StudyStatus>(studyFor(`${STUDY}/status`, user)),
-
-  // Add a verse and Add a card (P7a), and parent edits.
-  /** The proposed pile; with `pile`, the faces of the editor's own; with `paint`, a parent's painted picture. */
-  studyBuildPile: (input: { reference: string; text: string; pile?: StudyPileItem[]; paint?: boolean; replaces?: string | null }) =>
-    studyWrite<StudyPile>(`${STUDY}/piles/build`, 'POST', input),
-  studySaveVerse: (slug: string, input: { reference: string; text: string; pile: StudyPileItem[] }) =>
-    studyWrite<StudySavedVerse>(`${STUDY}/decks/${enc(slug)}/verses`, 'POST', input),
-  /** Typed text, as Anki's Add takes it: `front` and `back`, or `text` (with `{{c1::...}}`) and `extra`. */
-  studyAddNote: (slug: string, input: { kind: StudyNoteKind; fields: Record<string, string> }) =>
-    studyWrite<StudyNotePayload>(`${STUDY}/decks/${enc(slug)}/notes`, 'POST', input),
-  studyEditNote: (id: string, input: { fields: StudyFields }) =>
-    studyWrite<{ id: string; cards: number }>(`${STUDY}/notes/${enc(id)}`, 'PATCH', input),
-  studyDeleteNote: (id: string) => call<{ ok: true }>(`${STUDY}/notes/${enc(id)}`, { method: 'DELETE' }),
-  // Meaning drafts, parents only (P7b).
-  studyMeaningDrafts: (slug: string) => call<{ deck: StudyDeckRef; drafts: StudyMeaningDraft[] }>(`${STUDY}/decks/${enc(slug)}/meaning`),
-  studyEditMeaningDraft: (id: string, input: { question?: string; answer?: string }) =>
-    studyWrite<StudyMeaningDraft>(`${STUDY}/meaning/${enc(id)}`, 'PATCH', input),
-  studyDeleteMeaningDraft: (id: string) => call<StudyMeaningDraft>(`${STUDY}/meaning/${enc(id)}`, { method: 'DELETE' }),
-  studyApproveMeaningDraft: (id: string) =>
-    studyWrite<{ draft: StudyMeaningDraft; note: StudyNotePayload }>(`${STUDY}/meaning/${enc(id)}/approve`, 'POST'),
-  /** Draft again: a parent asks for a verse's meaning questions when none is waiting. */
-  studyDraftMeaning: (verseId: string) =>
-    studyWrite<{ verse: StudyVersePayload; meaning: StudyMeaningDrafting }>(`${STUDY}/verses/${enc(verseId)}/meaning`, 'POST'),
-  // Verse order, P7b's real routes: anyone reads it, a parent moves one verse to place `to` (0 is the front).
-  studyVerseOrder: (slug: string) => call<StudyVerseOrder>(`${STUDY}/decks/${enc(slug)}/order`),
-  studySetVerseOrder: (slug: string, input: { verse_id: string; to: number }) =>
-    studyWrite<StudyVerseMoved>(`${STUDY}/decks/${enc(slug)}/order`, 'PATCH', input),
   videoShelf: (owner?: string) => call<{ videos: VideoSummary[] }>(
     '/api/m/videos/shelf' + (owner ? `?owner=${encodeURIComponent(owner)}` : ''),
   ),
@@ -2949,8 +2317,6 @@ export const api = {
   gcMatches: (query: GCPageQuery = {}) => gcCall<GCMatchesResponse>(`/matches${gcQuery(query)}`),
   gcResolve: (id: string, body: GCResolveInput) => gcCall<GCResolveResponse>(`/matches/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify(body) }),
   gcSync: () => gcCall<GCSyncResponse>('/sync', { method: 'POST' }),
-  ankiPublication: () => call<{ pending: boolean; error: string | null }>('/api/m/scriptorium/anki/publication'),
-  retryAnkiPublication: () => call<{ pending: boolean; error: string | null }>('/api/m/scriptorium/anki/publication/retry', { method: 'POST', body: '{}' }),
   session: () => call<SessionPayload>('/api/session'),
   signIn: (username: string, secret: string) =>
     call<Person>('/api/session', { method: 'POST', body: JSON.stringify({ username, secret }) }),
@@ -3746,7 +3112,7 @@ export const api = {
       branding?: HouseBranding;
       blocks: {
         christmas?: ChristmasPanelBlock;
-        scriptorium?: { people: PanelProgress[]; verse: { reference: string; text: string } | null };
+        verse?: { day: string; reference: string; text: string; version: string | null } | null;
         owlery?: OwleryPanelBlock;
         copywork?: CopyworkPanelBlock;
         tasks?: TasksBoard;
@@ -3788,7 +3154,7 @@ export const api = {
     ),
   // ── The Daily Bread ──
   // The family-facing name is The Daily Bread; the mount is `devotions`, frozen
-  // at first migration exactly as the Remembrall's is.
+  // at first migration.
   devotionsToday: () => call<DevotionToday>('/api/m/devotions/today'),
   devotionDays: () => call<DevotionEarlierDays>('/api/m/devotions/days'),
   devotionDay: (day: number) => call<DevotionTodayReading>(`/api/m/devotions/days/${day}`),
@@ -3866,99 +3232,6 @@ export const api = {
       }),
     }),
 
-  // The family-facing name is Memory. This machine-facing mount stays
-  // `/api/m/scriptorium/*` because scopes, tokens, exports and audit history
-  // all derive from the frozen module id.
-  queue: (limit = 40, deckId?: string) =>
-    call<ReviewQueue>(
-      `/api/m/scriptorium/queue?limit=${limit}${
-        deckId ? `&deck=${encodeURIComponent(deckId)}` : ''
-      }`,
-    ),
-  guidedCurrent: (deckId?: string) =>
-    guidedCall(`current${deckId ? `?deck=${encodeURIComponent(deckId)}` : ''}`),
-  guidedStart: (deckId?: string) =>
-    guidedCall(`start${deckId ? `?deck=${encodeURIComponent(deckId)}` : ''}`, {}),
-  // The deck rides every step, so a deck session stays on its deck after the
-  // first answer (2026-11-12).
-  guidedReveal: (revision: number | null, deckId?: string) =>
-    guidedCall(`reveal${deckId ? `?deck=${encodeURIComponent(deckId)}` : ''}`, { revision }),
-  guidedAnswer: (revision: number | null, key: string, outcome: GuidedAnswer, deckId?: string) =>
-    guidedCall(`answer${deckId ? `?deck=${encodeURIComponent(deckId)}` : ''}`, { revision, key, outcome }),
-  guidedContinue: (revision: number | null, deckId?: string) =>
-    guidedCall(`continue${deckId ? `?deck=${encodeURIComponent(deckId)}` : ''}`, { revision }),
-  guidedFinish: () => guidedCall('finish', {}),
-  guidedPrefs: (user?: string) =>
-    call<GuidedPrefs>(`/api/m/scriptorium/prefs?guided=1${user ? `&user=${encodeURIComponent(user)}` : ''}`),
-  setGuidedPrefs: (patch: Partial<Omit<GuidedPrefs, 'user_id'>>, user?: string) =>
-    call<GuidedPrefs>(`/api/m/scriptorium/prefs?guided=1${user ? `&user=${encodeURIComponent(user)}` : ''}`, {
-      method: 'PATCH', body: JSON.stringify(patch),
-    }),
-  undo: () =>
-    call<{ undone: { card_id: string; template: string; reference: string | null } | null; remaining: number }>(
-      '/api/m/scriptorium/undo',
-      { method: 'POST' },
-    ),
-  cardAct: (card_id: string, action: CardAction, days?: number) =>
-    call<{ ok: true; due?: string; remaining: number }>(`/api/m/scriptorium/cards/${card_id}/act`, {
-      method: 'POST',
-      body: JSON.stringify({ action, days }),
-    }),
-  // Parking, burying, postponing and starting over happen to the VERSE, because
-  // since tracked issue that is what holds the schedule. `/cards/:id/act` REFUSES a
-  // verse card, so the screen must pick the route by `kind`.
-  verseAct: (note_id: string, action: VerseAction, days?: number) =>
-    call<{ ok: true; due?: string; remaining: number }>(
-      `/api/m/scriptorium/verses/${note_id}/act`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ action, days }),
-      },
-    ),
-  prefs: (user?: string) =>
-    call<SchedulerPrefs>(`/api/m/scriptorium/prefs${user ? `?user=${user}` : ''}`),
-  setPrefs: (patch: Partial<Omit<SchedulerPrefs, 'user_id'>>, user?: string) =>
-    call<SchedulerPrefs>(`/api/m/scriptorium/prefs${user ? `?user=${user}` : ''}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    }),
-  stats: (user?: string) => call<Stats>(`/api/m/scriptorium/stats${user ? `?user=${user}` : ''}`),
-  stuck: () => call<{ stuck: StuckCard[] }>('/api/m/scriptorium/stuck'),
-  ladder: (user?: string) =>
-    call<{ ladder: LadderPassage[] }>(
-      user
-        ? `/api/m/scriptorium/ladder?user=${encodeURIComponent(user)}`
-        : '/api/m/scriptorium/ladder',
-    ),
-  /**
-   * Answer one prompt.
-   *
-   * TWO SHAPES, and which one you send says which scheduler answers. Pass a
-   * card id (a plain string) for the card path, exactly as before; pass
-   * `{ note_id }` for a verse. Rating 0 is "I read it" and is only ever sent
-   * from the read rung — the server refuses it anywhere else.
-   */
-  review: (
-    target: string | { note_id: string },
-    rating: 0 | 1 | 2 | 3 | 4,
-    duration_ms?: number,
-  ) =>
-    call<ReviewResult>('/api/m/scriptorium/review', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...(typeof target === 'string' ? { card_id: target } : { note_id: target.note_id }),
-        rating,
-        duration_ms,
-      }),
-    }),
-  progress: () => call<Progress[]>('/api/m/scriptorium/progress'),
-  adminOverview: () => call<AdminOverview[]>('/api/m/scriptorium/overview'),
-  adminBulk: (user: string, action: AdminBulkAction, deck?: string) =>
-    call<{ acted: number }>('/api/m/scriptorium/bulk', {
-      method: 'POST',
-      body: JSON.stringify({ user, action, ...(deck ? { deck } : {}) }),
-    }),
-
   // ── keeper's desk ──
   myActivity: () => call<ActivityPerson>('/api/me/activity'),
   adminActivityOverview: () => call<ActivityOverview>('/api/admin/stats/overview'),
@@ -4034,83 +3307,6 @@ export const api = {
       body: JSON.stringify(input),
     }),
   adminScopes: () => call<ScopeOption[]>('/api/admin/scopes'),
-  adminIlluminator: () => call<AdminIlluminator>('/api/admin/illuminator'),
-  adminSetIlluminatorCap: (image_daily_cap: number) =>
-    call<AdminIlluminator>('/api/admin/illuminator', {
-      method: 'PATCH',
-      body: JSON.stringify({ image_daily_cap }),
-    }),
-
-  // ── authoring ──
-  decks: () => call<Deck[]>('/api/m/scriptorium/decks'),
-  ankiStatus: () => call<AnkiStatus>('/api/m/scriptorium/anki/status'),
-  updateDeckOrder: (slug: string, learn_in_order: boolean) =>
-    call<Pick<Deck, 'id' | 'slug' | 'name' | 'description' | 'learn_in_order'>>(
-      `/api/m/scriptorium/decks/${encodeURIComponent(slug)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ learn_in_order }),
-      },
-    ),
-  createDeck: (name: string, description?: string) =>
-    call<{ id: string; slug: string }>('/api/m/scriptorium/decks', {
-      method: 'POST',
-      body: JSON.stringify({ name, description }),
-    }),
-  study: (slug: string, studying: boolean) =>
-    call<{ ok: true; studying: boolean; due: number }>(`/api/m/scriptorium/decks/${slug}/study`, {
-      method: 'POST',
-      body: JSON.stringify({ studying }),
-    }),
-  deckNotes: (slug: string, q = '') =>
-    call<{ deck: { id: string; slug: string; name: string; description: string | null }; notes: BrowserNote[]; can_change: boolean; can_delete_verse: boolean; delete_everywhere: boolean }>(
-      `/api/m/scriptorium/decks/${slug}/notes${q ? `?q=${encodeURIComponent(q)}` : ''}`,
-    ),
-  createNote: (slug: string, draft: NoteDraft) =>
-    call<{ id: string; cards: number }>(`/api/m/scriptorium/decks/${slug}/notes`, {
-      method: 'POST',
-      body: JSON.stringify(draft),
-    }),
-  updateNote: (id: string, draft: Partial<NoteDraft>) =>
-    call<{ id: string; cards: number }>(`/api/m/scriptorium/notes/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(draft),
-    }),
-  previewNote: (draft: NotePreviewDraft) =>
-    call<RenderedCard[]>('/api/m/scriptorium/preview', {
-      method: 'POST',
-      body: JSON.stringify(draft),
-    }),
-  deleteNote: (id: string) =>
-    call<{ ok: true }>(`/api/m/scriptorium/notes/${id}`, { method: 'DELETE' }),
-  aiStatus: () => call<AiStatus>('/api/m/scriptorium/ai-status'),
-  illustrate: (body: { prompt: string; model: AiImageModel; raw: boolean }) =>
-    call<IllustrateResult>('/api/m/scriptorium/illustrate', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
-  passage: (reference: string) =>
-    call<IlluminatorPassage>(
-      `/api/m/scriptorium/passage?ref=${encodeURIComponent(reference)}`,
-    ),
-  generateIlluminatorSet: (reference: string) =>
-    call<IlluminatorDraft>('/api/m/scriptorium/generate-set', {
-      method: 'POST',
-      body: JSON.stringify({ ref: reference }),
-    }),
-  updateIlluminatorDraft: (id: string, patch: IlluminatorDraftPatch) =>
-    call<IlluminatorDraft>(`/api/m/scriptorium/draft/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    }),
-  approveIlluminatorDraft: (id: string, userIds: string[]) =>
-    call<IlluminatorApproveResult>(
-      `/api/m/scriptorium/draft/${encodeURIComponent(id)}/approve`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ user_ids: userIds }),
-      },
-    ),
-
   /** Multipart, so it deliberately does not go through `call`. */
   async uploadMedia(file: File): Promise<MediaRow> {
     const form = new FormData();

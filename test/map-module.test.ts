@@ -167,7 +167,7 @@ describe("Marauder's Map registry contract", () => {
       { path: 'map/spells.json', content: '[]\n' },
       { path: 'map/dog-sightings.json', content: '[]\n' },
     ]);
-    expect(map.widget({ db: freshDb(), userId: '', today: new Date() })).toEqual({
+    expect(map.widget!({ db: freshDb(), userId: '', today: new Date() })).toEqual({
       candles: 0,
       quiet: true,
     });
@@ -181,7 +181,7 @@ describe("Marauder's Map registry contract", () => {
     });
 
     expect(
-      map.routes.map(({ method, path, scope, admin }) => ({
+      (map.routes ?? []).map(({ method, path, scope, admin }) => ({
         method,
         path,
         scope,
@@ -304,8 +304,8 @@ describe("Marauder's Map registry contract", () => {
     ).toBe(false);
     expect(
       without
-        .flatMap((module) => module.routes)
-        .some((route) => map.routes.includes(route)),
+        .flatMap((module) => module.routes ?? [])
+        .some((route) => (map.routes ?? []).includes(route)),
     ).toBe(false);
   });
 

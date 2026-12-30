@@ -28,7 +28,7 @@ import * as motion from '../server/modules/pensieve/motion.ts';
 import { pensieve } from '../server/modules/pensieve/index.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
 import { syncPensieve } from '../server/modules/pensieve/sync.ts';
-import { seedContent, seedUsers } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 import { fakeImmich, library, localToday, ZONE } from './fixtures/pensieve-immich.ts';
 
 const KEY = 'SENTINEL';
@@ -173,7 +173,7 @@ describe('ISC-51: the front page reads only the panel, which answers 404 through
       expect((await h.wall(`${WALL}/motion/${item.id}`, HOUSE)).status).toBe(404);
     }
     // The routes the lane adds are the parents' two, both signed-in and admin; none is a wall route.
-    const added = pensieve.routes.filter((route) => route.path === '/front');
+    const added = (pensieve.routes ?? []).filter((route) => route.path === '/front');
     expect(added.map((route) => `${route.method} ${route.admin}`)).toEqual(['GET true', 'PUT true']);
   });
 });
@@ -218,7 +218,6 @@ describe('the night hours round-trip through pensieve/front.json, and the drill 
     const live = openDb(join(dir, 'live.sqlite'), allMigrations());
     cleanups.push(() => live.close());
     seedUsers(live);
-    seedContent(live);
     live.query("INSERT INTO pensieve_front (id, rest_from, wake_at, set_by, set_at) VALUES (1, '22:00', '05:45', ?, '2026-11-22T03:00:00.000Z')").run(seededPeople(live).parent);
     const out = join(dir, 'export');
     writeExport(live, out);

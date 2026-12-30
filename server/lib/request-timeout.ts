@@ -13,19 +13,12 @@ export const PROBE_DEADLINE_MS = 10_000;
  */
 export function requestTimeoutSeconds(method: string, pathname: string, listener: 'burrow' | 'anki' = 'burrow'): number | null {
   if (listener === 'anki') return 75;
-  if (method === 'GET' && ['/api/m/scriptorium/anki/open', '/api/m/scriptorium/anki/status'].some(path => matchPath(path, pathname))) return 75;
   // Dinner awaits HA's bounded bootstrap and then its bounded service POST
   // (up to eight seconds each); keep the reply alive until acceptance/refusal.
   if (method === 'POST' && pathname.startsWith('/api/m/map/')
     && matchPath('/dinner', pathname.slice('/api/m/map'.length))) return 20;
   // Pensieve's reads wait on the house Immich: a search, or an asset check and then its bytes.
   if (method === 'GET' && (pathname.startsWith('/api/m/pensieve/') || pathname.startsWith('/api/panel/m/pensieve/'))) return PENSIEVE_QUIET_SECONDS;
-  // The Remembrall's Add a verse Save, and a parent's Draft again, wait on the question writer for a
-  // verse's meaning questions (study/meaning.ts) after the verse is saved.
-  if (method === 'POST' && pathname.startsWith('/api/m/scriptorium/study/')) {
-    const rest = pathname.slice('/api/m/scriptorium'.length);
-    if (matchPath('/study/decks/:slug/verses', rest) || matchPath('/study/verses/:id/meaning', rest)) return 75;
-  }
   // The wall's add waits on up to four Google calls of 6 s each (token, access proof, insert, get),
   // and a parent's check on two (wall beats F7, calendar write plan v3 section 8).
   if (method === 'POST' && (pathname === '/api/panel/m/calendar/wall/events' || pathname === '/api/m/calendar/wall/check')) return 35;

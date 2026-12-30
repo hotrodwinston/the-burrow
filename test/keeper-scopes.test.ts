@@ -51,20 +51,21 @@ function agentActor(scopes: string[], boundTo: string | null): Actor {
 describe('the keeper-by-proxy vocabulary', () => {
   test('(a) every registered module carries a hand-written keeper scope', () => {
     // Audit the audit: a non-empty corpus before a single verdict.
-    expect(MODULES.length).toBe(7);
-    const missing = MODULES.filter(
+    const scoped = MODULES.filter((module) => module.routes?.length);
+    expect(scoped.length).toBe(6);
+    const missing = scoped.filter(
       (module) => !KEEPER_SCOPES.includes(`${module.id}:keeper`),
     );
     expect(missing.map(({ id }) => id)).toEqual([]);
-    expect(MODULES.every((module) => KEEPER_SCOPES.includes(`${module.id}:keeper`))).toBe(
+    expect(scoped.every((module) => KEEPER_SCOPES.includes(`${module.id}:keeper`))).toBe(
       true,
     );
     // Every keeper scope is mintable, and names a module that really exists.
     const vocabulary = mintableScopes();
     const keeperScopes = vocabulary.filter((scope) => scope.endsWith(':keeper'));
-    expect(keeperScopes.length).toBe(MODULES.length);
+    expect(keeperScopes.length).toBe(scoped.length);
     expect(keeperScopes.sort()).toEqual(
-      MODULES.map(({ id }) => `${id}:keeper`).sort(),
+      scoped.map(({ id }) => `${id}:keeper`).sort(),
     );
     // The wall is untouched: the privileged names are still not in the
     // vocabulary at all.
@@ -177,13 +178,13 @@ describe("every keeper scope is named on the Keeper's desk", () => {
     const options = (await response.json()) as { scope: string; label: string }[];
     // Audit the audit: a real corpus, and it covers the whole vocabulary.
     expect(options.length).toBe(mintableScopes().length);
-    expect(options.length).toBeGreaterThan(2 + MODULES.length * 2);
+    expect(options.length).toBeGreaterThan(2 + MODULES.filter((m) => m.routes?.length).length * 2);
     expect(options.filter((option) => !option.label)).toEqual([]);
     expect(options.filter((option) => option.label === undefined)).toEqual([]);
     // Every keeper scope is labelled, and says out loud that it acts for a
     // Keeper — the sentence a parent reads before ticking the box.
     const keeperOptions = options.filter((option) => option.scope.endsWith(':keeper'));
-    expect(keeperOptions.length).toBe(MODULES.length);
+    expect(keeperOptions.length).toBe(MODULES.filter((m) => m.routes?.length).length);
     expect(
       keeperOptions.filter((option) => !option.label.includes('acts for a Keeper')),
     ).toEqual([]);

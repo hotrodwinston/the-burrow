@@ -3,32 +3,19 @@ import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   ageSince,
-  bulkConfirmation,
   createDraftAfterNameChange,
   GuestAccessFields,
   guestModuleOptions,
-  LadderRungRow,
-  ladderRungPresentation,
   labelsForScopes,
   visibleScopeOptions,
 } from '../client/src/screens/Admin.tsx';
 import type {
-  AdminBulkAction,
   AdminPerson,
-  LadderRung,
   ScopeOption,
 } from '../client/src/api.ts';
 
 const adminSource = readFileSync(
   new URL('../client/src/screens/Admin.tsx', import.meta.url),
-  'utf8',
-);
-const statsSource = readFileSync(
-  new URL('../client/src/screens/Stats.tsx', import.meta.url),
-  'utf8',
-);
-const shelfSource = readFileSync(
-  new URL('../client/src/screens/Shelf.tsx', import.meta.url),
   'utf8',
 );
 const apiSource = readFileSync(new URL('../client/src/api.ts', import.meta.url), 'utf8');
@@ -40,14 +27,14 @@ describe('keeper desk client policy', () => {
   test('only named registry permissions can become checkboxes', () => {
     const options: ScopeOption[] = [
       { scope: 'core:read', label: 'The Burrow (core) — read' },
-      { scope: 'memory:write', label: 'Memory — write' },
+      { scope: 'grocery:write', label: 'Groceries — write' },
       { scope: '*', label: 'Everything' },
       { scope: 'admin', label: 'Administrator' },
     ];
 
     expect(visibleScopeOptions(options)).toEqual(options.slice(0, 2));
-    expect(labelsForScopes(['memory:write', 'gone:read'], options)).toEqual([
-      'Memory — write',
+    expect(labelsForScopes(['grocery:write', 'gone:read'], options)).toEqual([
+      'Groceries — write',
       'retired scope',
     ]);
   });
@@ -56,15 +43,15 @@ describe('keeper desk client policy', () => {
     const options: ScopeOption[] = [
       { scope: 'core:read', label: 'The Burrow (core) — read' },
       { scope: 'core:write', label: 'The Burrow (core) — write' },
-      { scope: 'scriptorium:read', label: 'Memory — read' },
-      { scope: 'scriptorium:write', label: 'Memory — write' },
+      { scope: 'grocery:read', label: 'Groceries — read' },
+      { scope: 'grocery:write', label: 'Groceries — write' },
       { scope: 'map:read', label: "House map — read" },
       { scope: 'map:write', label: "House map — write" },
       { scope: 'retired:read', label: 'Retired — read' },
     ];
 
     expect(guestModuleOptions(options)).toEqual([
-      { id: 'scriptorium', label: 'Memory' },
+      { id: 'grocery', label: 'Groceries' },
       { id: 'map', label: "House map" },
     ]);
   });
@@ -91,7 +78,7 @@ describe('keeper desk client policy', () => {
     const html = renderToStaticMarkup(GuestAccessFields({
       person: guest,
       modules: [
-        { id: 'scriptorium', label: 'Memory' },
+        { id: 'grocery', label: 'Groceries' },
         { id: 'map', label: "House map" },
       ],
       pending: false,
@@ -100,7 +87,7 @@ describe('keeper desk client policy', () => {
     }));
 
     expect(html).toContain('Rooms this guest can enter');
-    expect(html).toContain('Memory');
+    expect(html).toContain('Groceries');
     expect(html).toContain('House map');
     expect(html.match(/type="checkbox"/g)).toHaveLength(2);
     expect(html).toMatch(/<input(?=[^>]*value="map")(?=[^>]*checked="")[^>]*>/);
@@ -137,24 +124,6 @@ describe('keeper desk client policy', () => {
     expect(homeSource).not.toContain('api.progress(');
     expect(appSource).toContain("path === '/admin' && me.role === 'admin'");
     expect(appSource).toContain("path !== '/admin' || !me || me.role === 'admin'");
-  });
-
-  test('every whole-shelf action names the person and its blast radius', () => {
-    const actions: AdminBulkAction[] = [
-      'forget-deck',
-      'forget-all',
-      'unsuspend-all',
-      'clear-leeches',
-      'unbury-all',
-    ];
-    const copy = actions.map((action) => bulkConfirmation(action, 'Nora', 'Family Verses'));
-
-    expect(copy).toHaveLength(5);
-    expect(new Set(copy).size).toBe(5);
-    expect(copy.every((line) => line.includes('Nora'))).toBe(true);
-    expect(copy[0]).toContain('Family Verses');
-    expect(copy[0]).toContain('review history stays');
-    expect(copy[4]).toContain('every due date stays');
   });
 
   test('session ages stay readable at the minute, hour and day scales', () => {
@@ -221,181 +190,9 @@ describe('keeper desk client policy', () => {
   test('stale cross-person responses and one-time reveals are structurally guarded', () => {
     expect(adminSource.length).toBeGreaterThan(1_000);
     expect(adminSource).toContain('editGeneration.current === requestGeneration');
-    expect(adminSource).toContain('selectedRef.current !== user');
     expect(adminSource).toContain("secretFlow?.step === 'revealed'");
     expect(adminSource).toContain('if (revealed)');
     expect(adminSource).not.toContain('scriptorium');
-  });
-
-  test("the Remembrall refreshes the selected person's ladder after its grown-up gate changes", () => {
-    expect(adminSource).toContain('api.ladder(selected)');
-    expect(adminSource).toContain('selectedRef.current !== user');
-    expect(adminSource).toContain('patch.gate_days === undefined');
-    expect(adminSource).toContain('api.ladder(user)');
-    expect(adminSource).toMatch(
-      /const next = await api\.setPrefs\(patch, user\);[\s\S]*api\.ladder\(user\)[\s\S]*selectedRef\.current !== user[\s\S]*setLadder\(ladderResult\.ladder\)/,
-    );
-  });
-
-  test("the selected person's dials and ladder load independently", () => {
-    const selectionEffect = adminSource.match(
-      /useEffect\(\(\) => \{\n    if \(!selected\)[\s\S]*?\n  \}, \[selected\]\);/,
-    )?.[0] ?? '';
-    expect(selectionEffect.length).toBeGreaterThan(400);
-    expect(selectionEffect).not.toContain('Promise.all');
-    expect(selectionEffect).toMatch(
-      /api\.prefs\(user\)[\s\S]*selectedRef\.current !== user[\s\S]*setPrefs\(next\)/,
-    );
-    expect(selectionEffect).toMatch(
-      /api\.ladder\(selected\)[\s\S]*selectedRef\.current !== user[\s\S]*setLadder\(result\.ladder\)/,
-    );
-    expect(selectionEffect.match(/\.catch\(/g)).toHaveLength(2);
-    expect(selectionEffect.match(/selectedRef\.current !== user/g)).toHaveLength(4);
-  });
-
-  test('a gate refresh failure cannot suppress the saved dials', () => {
-    const changePrefs = adminSource.match(
-      /async function changePrefs[\s\S]*?(?=\n  async function runBulk)/,
-    )?.[0] ?? '';
-    expect(changePrefs.length).toBeGreaterThan(600);
-    expect(changePrefs.indexOf('setPrefs(next)')).toBeGreaterThan(-1);
-    expect(changePrefs.indexOf('api.ladder(user)')).toBeGreaterThan(
-      changePrefs.indexOf('setPrefs(next)'),
-    );
-    const refreshStart = changePrefs.indexOf('api.ladder(user)');
-    const refresh = changePrefs.slice(
-      refreshStart,
-      changePrefs.indexOf('\n    } catch (error) {', refreshStart),
-    );
-    expect(refresh).toContain('selectedRef.current !== user');
-    expect(refresh).not.toContain('setNotice(message(error))');
-  });
-
-  test("the Remembrall pairs tricky-card policy before the gate, then hands a grown-up the new-verses dial", () => {
-    const leechDial = adminSource.indexOf('When a card becomes tricky');
-    const gateDial = adminSource.indexOf('When the next level appears');
-    expect(leechDial).toBeGreaterThan(-1);
-    expect(gateDial).toBeGreaterThan(leechDial);
-    expect(adminSource).toContain("value={plural(prefs.gate_days, 'day')}");
-    expect(adminSource).toContain('When a card becomes tricky');
-    // Successor to the retired `ladderBlockerDiagnosis(...)` assertion: since
-    // tracked issue there are no blockers to diagnose, and what now sits beside the
-    // gate is the grown-up's new-verses dial. Same strength — the label, its
-    // placement after the gate, the exact patch it sends, and its range.
-    const versesDial = adminSource.indexOf('New verses a day');
-    expect(versesDial).toBeGreaterThan(gateDial);
-    expect(adminSource).toContain('value={String(prefs.new_verses_per_day)}');
-    expect(adminSource).toContain(
-      'changePrefs({ new_verses_per_day: Number(event.currentTarget.value) })',
-    );
-    const versesInput = adminSource.slice(versesDial, versesDial + 600);
-    expect(versesInput).toContain('min={0}');
-    expect(versesInput).toContain('max={20}');
-    expect(adminSource).not.toContain('ladderBlockerDiagnosis');
-    expect(adminSource).not.toContain('ad-ladder-blockers');
-    expect(cssSource).not.toContain('ad-ladder-blockers');
-    expect(apiSource).toContain('gate_days: number');
-    expect(apiSource).toContain('new_verses_per_day: number');
-    expect(apiSource).toContain("'/api/m/scriptorium/ladder'");
-    expect(statsSource).not.toContain('gate_days');
-
-    const dialCss = cssSource.match(/\.ad-dial-pair[\s\S]*?(?=\.ad-ladder-list)/)?.[0] ?? '';
-    expect(dialCss).toMatch(
-      /\.ad-dial-pair \{[\s\S]*border-top: 1px dotted var\(--line-soft\);/,
-    );
-    expect(dialCss).toMatch(
-      /\.ad-dial-pair > \.ad-dial \{ border-top: 0; \}/,
-    );
-    expect(dialCss).toMatch(
-      /\.ad-dial-pair > \.ad-dial \+ \.ad-dial \{ border-top: 1px dotted var\(--line-soft\); \}/,
-    );
-    expect(dialCss).not.toContain('border-left');
-    expect(cssSource).toMatch(
-      /@media \(min-width: 900px\)[\s\S]*\.ad-dial-pair > \.ad-dial \+ \.ad-dial \{[\s\S]*border-top: 0;[\s\S]*border-left: 1px dotted var\(--line-soft\);/,
-    );
-  });
-
-  // Successor to 'unstarted ladder cards are distinct from cards that have
-  // begun growing': the desk lists RUNGS now, not cards, and the three states a
-  // rung can be in are behind her, under her, and ahead of her. Same strength —
-  // exhaustive over the status values, pinned to the CSS, and rendered.
-  test('a climbed rung, the rung she is on, and a rung ahead are three distinct rows', () => {
-    expect(ladderRungPresentation({ status: 'done' })).toEqual({
-      className: 'ad-ladder-rung-done',
-      status: 'climbed',
-    });
-    expect(ladderRungPresentation({ status: 'current' })).toEqual({
-      className: 'ad-ladder-rung-current',
-      status: 'current rung',
-    });
-    expect(ladderRungPresentation({ status: 'ahead' })).toEqual({
-      className: 'ad-ladder-rung-ahead',
-      status: 'not yet',
-    });
-    expect(adminSource).toContain('ladderRungPresentation(rung)');
-    expect(cssSource).toMatch(
-      /\.ad-ladder-rung-ahead \{[\s\S]*border-left: 2px dotted var\(--line-soft\);/,
-    );
-    expect(cssSource).toMatch(
-      /\.ad-ladder-rung-done \{[\s\S]*border-left: 2px solid var\(--line\);/,
-    );
-    // The current rung is the strongest ink on the card, NOT --accent: the
-    // Keeper's ladder block is contrast-guarded against accent and --ink-3.
-    expect(cssSource).toMatch(
-      /\.ad-ladder-rung-current \{[\s\S]*border-left: 4px solid var\(--ink\);/,
-    );
-
-    const base: LadderRung = {
-      index: 2,
-      template: 'cloze:2',
-      label: 'Psalm 46:10 blank #2',
-      fraction: 0.2,
-      status: 'ahead',
-    };
-    const ahead = renderToStaticMarkup(LadderRungRow({ rung: base }));
-    const done = renderToStaticMarkup(
-      LadderRungRow({ rung: { ...base, status: 'done' } }),
-    );
-    const current = renderToStaticMarkup(
-      LadderRungRow({ rung: { ...base, status: 'current' } }),
-    );
-    expect(ahead).toContain('class="ad-ladder-rung-ahead"');
-    expect(ahead).toContain('not yet');
-    expect(ahead).not.toContain('climbed');
-    expect(done).toContain('class="ad-ladder-rung-done"');
-    expect(done).toContain('climbed');
-    expect(current).toContain('class="ad-ladder-rung-current"');
-    expect(current).toContain('current rung');
-    // The rung's own index IS its level — no separate card level any more.
-    for (const html of [ahead, done, current]) {
-      expect(html).toContain('Level 2');
-      expect(html).toContain('Psalm 46:10 blank #2');
-    }
-  });
-
-  test('changing shelf membership refreshes the passage ladder markers', () => {
-    const toggle = shelfSource.match(
-      /async function toggle\(deck: Deck, at\?: TapPoint\)[\s\S]*?(?=\n  const studying)/,
-    )?.[0] ?? '';
-    expect(toggle.length).toBeGreaterThan(250);
-    expect(toggle).toMatch(
-      /finally \{[\s\S]*void load\(\);[\s\S]*void loadStudy\(\);[\s\S]*void loadLadder\(\);/,
-    );
-  });
-
-  test('the Keeper names an empty ladder and keeps every new cream-card status readable', () => {
-    expect(adminSource).toContain('No verse passages are on this shelf yet.');
-
-    const ladderCss = cssSource.match(/\.ad-ladder-list[\s\S]*?(?=\.ad-bulk-grid)/)?.[0] ?? '';
-    const shelfCss = cssSource.match(/\.rm-growing-passages[\s\S]*?(?=\.field\.area)/)?.[0] ?? '';
-    expect(ladderCss.length).toBeGreaterThan(500);
-    expect(shelfCss.length).toBeGreaterThan(100);
-    expect(ladderCss).not.toMatch(/var\(--(?:accent|ink-3)\)/);
-    expect(shelfCss).not.toMatch(/var\(--(?:accent|ink-3)\)/);
-    expect(ladderCss).toMatch(/\.ad-ladder-passage header p \{[\s\S]*font-size: 12px;/);
-    expect(ladderCss).toMatch(/\.ad-ladder-rungs small \{[\s\S]*font-size: 12px;/);
-    expect(ladderCss).toMatch(/\.ad-ladder-empty \{[\s\S]*font-size: 12px;/);
-    expect(shelfCss).toMatch(/\.rm-growing-passages \.label \{[\s\S]*font-size: 12px;/);
   });
 
   test('the route has both the admin render gate and the member redirect', () => {

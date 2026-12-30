@@ -169,13 +169,14 @@ describe('the agent-reach audit', () => {
     expect(routes.length).toBeGreaterThanOrEqual(MIN_ROUTES);
     const groups = new Set(routes.map((route) => route.group));
     // Every registered module contributes at least one route…
-    const silent = MODULES.filter((module) => !groups.has(module.id));
+    // A panel-only module (Today's Verse) has no API routes of its own.
+    const silent = MODULES.filter((module) => (module.routes ?? []).length > 0 && !groups.has(module.id));
     expect(silent.map(({ id }) => id)).toEqual([]);
     // …and the two hand-written groups are there too.
     expect(groups.has('core')).toBe(true);
     expect(groups.has('admin')).toBe(true);
     // The admin group covers the whole Keeper's-desk surface in `admin.ts`.
-    expect(ADMIN_ROUTES.length).toBeGreaterThanOrEqual(21);
+    expect(ADMIN_ROUTES.length).toBeGreaterThanOrEqual(20);
     expect(ADMIN_ROUTES.every((route) => route.path.startsWith('/api/admin/'))).toBe(true);
   });
 
@@ -186,7 +187,7 @@ describe('the agent-reach audit', () => {
     expect(result.crashes.map((row) => `${row.method} ${row.path} → ${row.keeper}`)).toEqual([]);
     // Every module's keeper scope really was minted, so a "cannot reach" below
     // is a door and never a missing scope.
-    expect(result.grantedKeeperScopes.length).toBe(MODULES.length);
+    expect(result.grantedKeeperScopes.length).toBe(MODULES.filter((module) => (module.routes ?? []).length > 0).length);
     expect(result.missingKeeperScopes).toEqual([]);
 
     // Pat's voice doors (PAT_ALONE) and Coin's phone-only routes

@@ -11,10 +11,10 @@ for(const key of Object.keys(process.env))if(key.startsWith('BURROW_'))delete pr
 Object.assign(process.env,{BURROW_MEDIA:join(root,'media'),BURROW_NARRATION:join(root,'narration'),BURROW_ANKI_MANIFEST:''});
 const DateBase=Date;let at=DateBase.parse('2026-10-20T19:40:00Z');
 globalThis.Date=class extends DateBase {constructor(value?:string|number|Date){super(typeof value==='string'?DateBase.parse(value):value instanceof DateBase?value.getTime():value??at);}static now(){return at;}} as DateConstructor;
-const {createApp}=await import('../../server/app.ts'),{seedUsers,seedContent,userId}=await import('../../server/seed.ts');
+const {createApp}=await import('../../server/app.ts'),{seedUsers,userId}=await import('../../server/seed.ts');
 const {COOKIE}=await import('../../server/auth.ts'),{sha256}=await import('../../server/lib/ids.ts');
 const {tokenThemes}=await import('./christmas-looks.ts'),{LOOKS}=await import('../../shared/christmas.ts');
-const app=createApp(':memory:');seedUsers(app.db);seedContent(app.db);
+const app=createApp(':memory:');seedUsers(app.db);
 const cookies=new Map<string,string>();
 function cookie(name:string){let value=cookies.get(name);if(!value){const raw=crypto.randomUUID();app.db.query("INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,'2099-01-01')").run(sha256(raw),userId(name),new Date().toISOString());value=`${COOKIE}=${raw}`;cookies.set(name,value);}return value;}
 async function call(name:string,path:string,method='GET',body?:unknown){const response=await app.fetch(new Request(`http://burrow.local${path}`,{method,headers:{host:'burrow.local',cookie:cookie(name),'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}));if(!response.ok)throw new Error(`${method} ${path}: ${response.status}`);return response;}

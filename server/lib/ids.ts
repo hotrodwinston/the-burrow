@@ -26,7 +26,7 @@ export function sha256(s: string): string {
   return new Bun.CryptoHasher('sha256').update(s).digest('hex');
 }
 
-/** A URL-safe slug. Used for deck slugs and user slugs. */
+/** A URL-safe slug. Used for user slugs. */
 export function slugify(s: string): string {
   return s
     .toLowerCase()

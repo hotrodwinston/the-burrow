@@ -701,8 +701,8 @@ describe('ISC-2 a heading inside a pane\'s split section never ends a page alone
 describe('ISC-3 behind the doors: type in a pane is 20 px or more as drawn at the floor zoom', () => {
   test('every fixed font size wall-views.css sets inside a pane, times WALL_PANE_MIN_ZOOM, is 20 px or more', () => {
     const css = readFileSync(new URL('../client/src/wall/wall-views.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    // What a pane hosts and zooms: its own rules, and the sections drawn only inside one (the Remembrall's table, the groceries).
-    const inPane = /\.wall-pane(?![\w-])|\.wall-remembrall|\.wall-groceries/;
+    // What a pane hosts and zooms: its own rules, and the sections drawn only inside one (the groceries).
+    const inPane = /\.wall-pane(?![\w-])|\.wall-groceries/;
     const sized: { selector: string; px: number }[] = [];
     for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const px = /font-size:\s*(\d+(?:\.\d+)?)px/.exec(body!)?.[1];

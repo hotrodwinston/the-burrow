@@ -8,18 +8,19 @@ const ROOT = join(import.meta.dir, '..');
 describe('ISC-9 starter module registry', () => {
   test('registers exactly the 7 starter modules in canonical order', () => {
     expect(MODULES.map((m) => m.id)).toEqual([
-      'scriptorium',
       'owlery',
       'grocery',
       'calendar',
       'pensieve',
       'tasks',
       'map',
+      'verse',
     ]);
   });
 
   test('excluded private modules and arcade proxy are removed from the starter tree', () => {
     const excludedModules = [
+      'scriptorium',
       'prayer',
       'devotions',
       'cycle',

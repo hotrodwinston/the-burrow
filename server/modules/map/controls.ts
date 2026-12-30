@@ -3,7 +3,7 @@ import { isAdmin } from '../../actor.ts';
 import type { DB } from '../../db.ts';
 import type { HomeAssistantClient } from '../../ha.ts';
 import { badRequest, HttpError, notFound } from '../../lib/http.ts';
-import type { BurrowModule, Ctx } from '../../module.ts';
+import type { Ctx, Route } from '../../module.ts';
 import { houseEnvironment } from './environment.ts';
 import { mediaArtwork } from './artwork.ts';
 import { lightControlExtra, mediaControlExtra } from './capabilities.ts';
@@ -26,7 +26,7 @@ type Dependencies = {
   person: (ctx: Ctx) => string;
   actor: (ctx: Ctx) => string;
 };
-export function houseControlRoutes(deps: Dependencies): BurrowModule['routes'] {
+export function houseControlRoutes(deps: Dependencies): Route[] {
   const client = async () => { try { return await deps.homeAssistant(); } catch { return deps.current(); } };
   const required = async () => {
     const ha = await client();

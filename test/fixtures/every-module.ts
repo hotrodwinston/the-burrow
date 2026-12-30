@@ -1,32 +1,20 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createUser, setGrants } from '../../server/auth.ts';
 import type { DB } from '../../server/db.ts';
-import { classifyMedia } from '../../server/media.ts';
+import { classifyMedia, MEDIA_DIR } from '../../server/media.ts';
 import { claimOwl, sendLetter } from '../../server/modules/owlery/index.ts';
-import { addMember, saveNote, upsertDeck } from '../../server/modules/scriptorium/index.ts';
-import { resolvePassage } from '../../server/modules/scriptorium/esv.ts';
-import { generateVerseNote } from '../../server/modules/scriptorium/generate.ts';
-import { forgetGuidedPassage } from '../../server/modules/scriptorium/guided/lifecycle.ts';
-import { guidedAnswer, guidedStart } from '../../server/modules/scriptorium/guided/store.ts';
-import { setPrefs } from '../../server/modules/scriptorium/prefs.ts';
-import { ensureStates, gradeCard } from '../../server/modules/scriptorium/queue.ts';
-import type { Grade } from '../../server/modules/scriptorium/scheduler.ts';
-import { ensureVerseStates, gradeVerse } from '../../server/modules/scriptorium/verse-queue.ts';
-import { seedContent, seedUsers, userId } from '../../server/seed.ts';
+import { seedUsers, userId } from '../../server/seed.ts';
 
 /**
- * A house with something in every starter module that exports: the seeded family
- * and scripture, one guest, and at least one row in every durable table, plus
- * media the export carries.
+ * A house with something in every starter module that exports: the seeded family,
+ * one guest, and at least one row in every durable table, plus media the export carries.
  */
 export function populateEveryModule(db: DB, exportDir: string): void {
   seedUsers(db);
-  seedContent(db);
   populatePeople(db);
-  const media = populateMedia(db, exportDir);
-  populateScriptorium(db, media.picture, media.plate);
-  populateOwlery(db);
+  const voiceId = populateMedia(db, exportDir);
+  populateOwlery(db, voiceId);
   populateGrocery(db);
   populatePensieve(db);
   populateTasks(db);
@@ -35,6 +23,11 @@ export function populateEveryModule(db: DB, exportDir: string): void {
 }
 
 const AT = '2026-09-01T10:00:00.000Z';
+const writtenMedia: string[] = [];
+/** Remove the fixture media files written to the live media folder. */
+export function cleanupEveryModuleMedia(): void {
+  for (const path of writtenMedia.splice(0)) rmSync(path, { force: true });
+}
 
 const alex = () => userId('Alex');
 const sam = () => userId('Sam');
@@ -67,77 +60,23 @@ function addMedia(db: DB, exportDir: string, bytes: Uint8Array, uploadedBy: stri
     `INSERT INTO media (id, kind, mime, ext, bytes, original, uploaded_by, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, type.kind, type.mime, type.ext, bytes.byteLength, `fixture.${type.ext}`, uploadedBy, AT);
+  // The Owlery export reads a voice clip from the live media folder as well as the export folder.
   mkdirSync(join(exportDir, 'media'), { recursive: true });
   writeFileSync(join(exportDir, 'media', `${id}.${type.ext}`), bytes);
+  mkdirSync(MEDIA_DIR, { recursive: true });
+  const live = join(MEDIA_DIR, `${id}.${type.ext}`);
+  writeFileSync(live, bytes);
+  writtenMedia.push(live);
   return id;
 }
 
-function populateMedia(db: DB, exportDir: string): { picture: string; plate: string } {
-  const png = (tail: string) =>
-    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Buffer.from(tail)]);
-  return {
-    picture: addMedia(db, exportDir, png('every-module verse picture'), alex()),
-    plate: addMedia(db, exportDir, png('every-module illuminator plate'), alex()),
-  };
+function populateMedia(db: DB, exportDir: string): string {
+  // An audio clip, referenced by an Owlery letter: media stays alive through a restore.
+  const wav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, ...Buffer.from('fmt Zz fixture voice')]);
+  return addMedia(db, exportDir, wav, alex());
 }
 
-function populateScriptorium(db: DB, picture: string, plate: string): void {
-  const at = new Date();
-  const deck = upsertDeck(db, 'Every Module Verses', 'Verses the round trip carries.', alex());
-  saveNote(db, deck, {
-    kind: 'verse', reference: 'Psalm 23:1', text: 'The LORD is my shepherd; I shall not want.',
-    media: { front: { image: picture } }, sort: 0,
-  }, { createdBy: alex() });
-  saveNote(db, deck, { kind: 'basic', prompt: 'Zz fixture question?', text: 'Zz fixture answer.', sort: 1 });
-  for (const person of [alex(), sam(), nora()]) {
-    addMember(db, deck, person);
-    ensureStates(db, person, at);
-    ensureVerseStates(db, person, at);
-  }
-
-  const card = db
-    .query<{ card_id: string }, [string]>('SELECT card_id FROM review_state WHERE user_id = ? ORDER BY card_id LIMIT 1')
-    .get(alex())!;
-  gradeCard(db, alex(), card.card_id, 3 as Grade, 4200, at);
-  const verse = db
-    .query<{ note_id: string }, [string]>('SELECT note_id FROM verse_state WHERE user_id = ? AND level = 0 ORDER BY note_id LIMIT 1')
-    .get(alex())!;
-  gradeVerse(db, alex(), verse.note_id, 0, 9000, at);
-
-  setPrefs(db, sam(), { desired_retention: 0.88 });
-
-  const passage = resolvePassage('Psalm 23:1');
-  if (passage.kind !== 'ok') throw new Error('the starter corpus has no Psalm 23:1');
-  const payload = {
-    version: 1,
-    passage: { canonical: passage.canonical, verses: passage.verses },
-    verse: generateVerseNote(passage, false),
-    components: [],
-    learners: [{ id: nora(), name: 'Nora', glyph: '🦉', member: true, checked: true }],
-    question_status: 'unavailable',
-    art_status: 'ok',
-    illustration_media_id: plate,
-    image_model: 'nano-banana-2',
-  };
-  db.query(
-    `INSERT INTO draft_sets (id, reference, payload, status, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, 'draft', ?, ?, ?)`,
-  ).run('draft_every_module', passage.canonical, JSON.stringify(payload), alex(), AT, AT);
-
-  setPrefs(db, nora(), { guided_learning: true, guided_minutes: 12 });
-  const started = guidedStart(db, nora());
-  const revision = (started.body as { revision?: unknown }).revision;
-  guidedAnswer(db, nora(), { revision, key: 'every-module-first-answer', outcome: 'ready' });
-  const forgotten = db
-    .query<{ note_id: string; text: string }, [string]>(
-      `SELECT g.note_id, n.text FROM guided_passages g JOIN notes n ON n.id = g.note_id
-        WHERE g.user_id = ? ORDER BY g.note_id LIMIT 1`,
-    )
-    .get(nora());
-  if (forgotten) forgetGuidedPassage(db, nora(), forgotten.note_id, forgotten.text);
-}
-
-function populateOwlery(db: DB): void {
+function populateOwlery(db: DB, voiceId: string): void {
   const sent = new Date('2026-09-01T10:00:00.000Z');
   claimOwl(db, leo(), 2, 'Zz Fixture Owl A', sent);
   claimOwl(db, nora(), 3, 'Zz Fixture Owl B', sent);
@@ -146,6 +85,7 @@ function populateOwlery(db: DB): void {
     audience: 'everyone',
     ink_json: JSON.stringify({ strokes: [{ p: [[10, 10], [40, 60], [80, 20]] }] }),
   }, new Date('2026-09-01T11:00:00.000Z'));
+  sendLetter(db, nora(), { audience: leo(), voice_media_id: voiceId, voice_seconds: 3 }, new Date('2026-09-01T12:00:00.000Z'));
 }
 
 function populateGrocery(db: DB): void {

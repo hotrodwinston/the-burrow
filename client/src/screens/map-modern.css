@@ -258,6 +258,28 @@
   color: var(--on-bg-3);
 }
 
+/* The Keeper's way from the family map to the room desk. */
+.map-screen .map-keeper-link {
+  display: block;
+  width: 100%;
+  min-height: var(--tap-target);
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  cursor: pointer;
+  touch-action: manipulation;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.map-screen .map-keeper-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Quick actions (the old spells strip), in plain language. */
 .map-screen .map-spells-strip {
   margin: var(--sp-4) 0 0;

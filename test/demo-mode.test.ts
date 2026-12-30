@@ -70,10 +70,12 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       };
       expect(body.branding.houseName).toBe('The Burrow');
 
-      for (const id of ['scriptorium', 'owlery', 'grocery', 'calendar', 'pensieve', 'tasks', 'map']) {
+      for (const id of ['owlery', 'grocery', 'calendar', 'pensieve', 'tasks', 'map']) {
         expect(body.blocks).toHaveProperty(id);
         expect(body.blocks[id]).not.toBeNull();
       }
+      // Today's Verse reads bible.com; with no network it is present but empty.
+      expect(body.blocks).toHaveProperty('verse');
       expect(body.blocks.map.weather).not.toBeNull();
       expect(typeof body.blocks.map.weather?.now?.temperature).toBe('number');
       expect(body.blocks.map.weather?.forecast?.length).toBeGreaterThanOrEqual(5);

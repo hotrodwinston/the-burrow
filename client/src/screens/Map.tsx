@@ -136,6 +136,8 @@ type MapViewProps = {
   busySpell?: string | null;
   spellProblem?: string;
   onSpellCast?: (spell: MapSpell, verb: MapSpellVerb) => void;
+  /** Opens the Keeper's room desk; only the family screen passes it, and only for a Keeper. */
+  onKeeper?: () => void;
 };
 
 export type MapPresentationProps = {
@@ -156,6 +158,8 @@ export type MapPresentationProps = {
   onCameraOpen?: (device: MapDevice) => void;
   onMediaOpen?: (device: MapDevice) => void;
   onRemoteOpen?: (device: MapDevice) => void;
+  /** Shown only when the signed-in person may open the Keeper's room desk. */
+  onKeeper?: () => void;
   /** Phase-5 PanelMap compatibility; clusters are no longer rendered. */
   onClusterOpen?: (devices: readonly MapDevice[]) => void;
   onMediaAction?: (device: MapDevice, action: 'play' | 'pause') => void;
@@ -1612,10 +1616,12 @@ export function MapView({
   busySpell = null,
   spellProblem = '',
   onSpellCast,
+  onKeeper,
 }: MapViewProps) {
   return (
     <MapPresentation
       state={state}
+      onKeeper={onKeeper}
       still={still}
       problem={problem}
       busyDevices={busyDevices}
@@ -1667,6 +1673,7 @@ export function MapPresentation({
   spellStrip,
   dinnerControl,
   stickerSpots,
+  onKeeper,
 }: MapPresentationProps) {
   const [localRoomId, setLocalRoomId] = useState<string | null>(null);
   const [selectedFloor, setSelectedFloor] = useState<1 | 2>(() => {
@@ -1789,6 +1796,11 @@ export function MapPresentation({
         <p className="map-hint">
           A tile turns a light or switch, opens a camera, or shows what a speaker is playing.
         </p>
+        {onKeeper ? (
+          <button className="map-keeper-link" type="button" onClick={onKeeper}>
+            Assign items to rooms
+          </button>
+        ) : null}
         {stickerSpots?.legend}
       </div>
       {unfold ? <div
@@ -1826,7 +1838,13 @@ export function MapPresentation({
   );
 }
 
-export function Map() {
+export function Map({
+  keeper = false,
+  onKeeper,
+}: {
+  keeper?: boolean;
+  onKeeper?: () => void;
+} = {}) {
   const still = typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).has('still');
   const [state, setState] = useState<MapState | null>(null);
@@ -2069,6 +2087,7 @@ export function Map() {
         state={state}
         still={still}
         problem={problem}
+        onKeeper={keeper ? onKeeper : undefined}
         busySpell={busySpell}
         spellProblem={spellProblem}
         onSpellCast={(spell, verb) => void castMapSpell(spell, verb)}

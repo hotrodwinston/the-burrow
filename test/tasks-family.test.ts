@@ -141,7 +141,7 @@ test('family refuses children, guests, tokens without keeper scope, and a demote
   app.db.query("UPDATE users SET role='member' WHERE id=?").run(userId('Sam'));
   expect((await call('Sam', path)).status).toBe(403);
   expect((await tokenCall(keeper)).status).toBe(403);
-  const route = tasks.routes.find(r => r.method === 'GET' && r.path === '/family')!;
+  const route = (tasks.routes ?? []).find(r => r.method === 'GET' && r.path === '/family')!;
   expect(() => route.handler({ db: app.db, actor: staleActor, req: new Request(`http://burrow.local${path}`), url: new URL(`http://burrow.local${path}`), ip: '127.0.0.1', params: {}, body: async <T>() => ({} as T) })).toThrow();
 });
 

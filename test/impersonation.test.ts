@@ -373,7 +373,7 @@ describe('impersonation routes and payloads', () => {
     expect(sessionIdFor(request())).toBeNull();
   });
 
-  test('the real app impersonates Nora, attributes two module writes, and restores the exact session payload', async () => {
+  test('the real app impersonates Nora, attributes a module write, and restores the exact session payload', async () => {
     const app = freshApp();
     const alex = sessionFor(app, userId('Alex'), null);
     const otherAlexSession = sessionFor(app, userId('Alex'), null);
@@ -425,19 +425,6 @@ describe('impersonation routes and payloads', () => {
     expect(homePayload.nav.some(({ href }) => href === '/admin')).toBe(false);
     expect(homePayload.impersonating).toEqual(sessionPayload.impersonating);
 
-    const deckRes = await app.fetch(
-      request('/api/m/scriptorium/decks', {
-        method: 'POST',
-        cookie: alex.cookie,
-        body: {
-          name: 'The route contract',
-          description: 'Wisdom for the impersonation route',
-        },
-      }),
-    );
-    expect(deckRes.status).toBe(200);
-    const deckId = (await json<{ id: string }>(deckRes)).id;
-
     const grocery = await app.fetch(
       request('/api/m/grocery/items', {
         method: 'POST',
@@ -450,13 +437,6 @@ describe('impersonation routes and payloads', () => {
 
     expect(
       app.db
-        .query<{ created_by: string }, [string]>(
-          'SELECT created_by FROM decks WHERE id = ?',
-        )
-        .get(deckId),
-    ).toEqual({ created_by: userId('Nora') });
-    expect(
-      app.db
         .query<{ added_by: string | null }, [string]>(
           'SELECT added_by FROM grocery_items WHERE id = ?',
         )
@@ -466,16 +446,11 @@ describe('impersonation routes and payloads', () => {
       app.db
         .query<{ action: string; actor: string; via: string | null }, []>(
           `SELECT action, actor, via FROM audit_log
-            WHERE action IN ('scriptorium.deck.create', 'grocery.item.add')
+            WHERE action IN ('grocery.item.add')
             ORDER BY id`,
         )
         .all(),
     ).toEqual([
-      {
-        action: 'scriptorium.deck.create',
-        actor: `user:${userId('Nora')}`,
-        via: `user:${userId('Alex')}`,
-      },
       {
         action: 'grocery.item.add',
         actor: `user:${userId('Nora')}`,
@@ -848,8 +823,9 @@ describe('impersonation client', () => {
     expect(positions[1]!).toBeLessThan(positions[2]!);
 
     expect(source).toContain("if (path === '/panel' || path === '/panel/ipad') return <Panel />;");
-    // Before the Remembrall's switch the old review is still its own chromeless screen (no door opened).
-    expect(source).toContain("if (!door && path === '/review') return <Review onLeave={() => go('/')} />;");
+    // The Memory section is gone: its shelves, review and study have no route into the app.
+    expect(source).not.toContain("path === '/review'");
+    expect(source).not.toContain("path === '/memory'");
   });
 
   test('the person editor offers safe impersonation only for enabled non-admin people', () => {

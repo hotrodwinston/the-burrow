@@ -17,7 +17,6 @@
     "roundtrip": "bun server/roundtrip.ts",
     "snapshot": "bun server/snapshot.ts",
     "media-sweep": "bun server/media-sweep.ts",
-    "optimize": "bun tools/optimize.ts",
     "agent-reach": "bun tools/agent-reach.ts",
     "test": "bun test"
   },

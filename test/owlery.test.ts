@@ -175,7 +175,7 @@ describe('owlery registry and schema', () => {
     ]);
 
     expect(
-      owlery.routes.map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
+      (owlery.routes ?? []).map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
     ).toEqual([
       { method: 'GET', path: '/mailbox', scope: 'owlery:read', admin: undefined },
       { method: 'GET', path: '/outbox', scope: 'owlery:read', admin: undefined },
@@ -202,8 +202,8 @@ describe('owlery registry and schema', () => {
     expect(without.some((module) => module.panel === owlery.panel)).toBe(false);
     expect(
       without
-        .flatMap((module) => module.routes)
-        .some((route) => owlery.routes.includes(route)),
+        .flatMap((module) => module.routes ?? [])
+        .some((route) => (owlery.routes ?? []).includes(route)),
     ).toBe(false);
   });
 
@@ -884,7 +884,7 @@ describe('owlery public panel, widget, and audits', () => {
     openLetter(db, leo, opened, new Date());
     openLetter(db, leo, alsoOpened, new Date());
 
-    expect(owlery.widget({ db, userId: leo, today: new Date() })).toEqual({ sealed: 1 });
+    expect(owlery.widget!({ db, userId: leo, today: new Date() })).toEqual({ sealed: 1 });
   });
 
   test('all four mutating routes write their exact audit actions at runtime', async () => {

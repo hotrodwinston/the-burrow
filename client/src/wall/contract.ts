@@ -14,9 +14,9 @@ export const WALL_H = 1080;
  * DAY, never a door. It counts as a view so the idle return closes it and the
  * wall never reloads itself under it.
  */
-export type WallView = 'home' | 'day' | 'family' | 'house' | 'memories';
-/** The three doors the dock opens, named, so a new view is never a door by accident. */
-export type WallDoor = 'day' | 'family' | 'house';
+export type WallView = 'home' | 'day' | 'family' | 'house' | 'grocery' | 'memories';
+/** The doors the dock opens, named, so a new view is never a door by accident. */
+export type WallDoor = 'day' | 'family' | 'house' | 'grocery';
 
 /** What GET /api/panel answers. */
 export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
@@ -24,9 +24,10 @@ export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
 /** The dock, left to right (ISC-28). pat is her button, not a view. */
 export const WALL_DOCK = [
   { id: 'day', label: 'Today', sub: 'calendar · photos' },
-  { id: 'family', label: 'Family', sub: 'tasks · verses' },
+  { id: 'family', label: 'Family', sub: 'tasks · typing' },
   { id: 'pat', label: 'Ask', sub: 'questions · answers' },
   { id: 'house', label: 'Rooms', sub: 'rooms · lights' },
+  { id: 'grocery', label: 'Groceries', sub: 'the shopping list' },
 ] as const;
 
 /** Where each /api/panel block is shown: the home board, a door, or both (ISC-13). */
@@ -38,7 +39,8 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   // The Owlery's approved position is behind THE DAY (test/owlery.test.ts pins this line).
   owlery: ['day'],
   tasks: ['home', 'family'],
-  scriptorium: ['home', 'family'],
+  // Today's Verse from bible.com sits on the home board's verse card.
+  verse: ['home'],
   map: ['home', 'house'],
 };
 

@@ -28,5 +28,5 @@ export function wallSizeFor(width: number, height: number, pathname = '', search
   return width / Math.max(1, height) < WALL_IPAD_BELOW ? 'ipad' : 'wide';
 }
 
-/** The stage the wall is drawing on, for the cards that fit text to their box (Today's rows, This week's verse, a memory photo). */
+/** The stage the wall is drawing on, for the cards that fit text to their box (Today's rows, Today's verse, a memory photo). */
 export const WallSizeShown = createContext<WallSize>('wide');

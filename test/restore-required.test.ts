@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { openDb, type DB } from '../server/db.ts';
 import { TextNormalization } from '../server/lib/text.ts';
 import { allMigrations, MODULES } from '../server/modules/index.ts';
-import { populateEveryModule } from './fixtures/every-module.ts';
+import { cleanupEveryModuleMedia, populateEveryModule } from './fixtures/every-module.ts';
 
 // The seam is the registry (#131): every module whose export writes a file
 // must read that file back itself. The restore drill holds no module's
@@ -13,6 +13,7 @@ import { populateEveryModule } from './fixtures/every-module.ts';
 const roots: string[] = [];
 const dbs: DB[] = [];
 afterEach(() => {
+  cleanupEveryModuleMedia();
   for (const db of dbs.splice(0)) db.close();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });

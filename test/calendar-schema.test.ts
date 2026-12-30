@@ -128,7 +128,7 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
     expect(navigation().find(({ href }) => href === '/calendar')).toEqual(calendar.nav);
     expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql', 'calendar/004_holidays.sql', 'calendar/005_public_feeds.sql', 'calendar/006_feed_note.sql']);
     expect(
-      calendar.routes.map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
+      (calendar.routes ?? []).map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
     ).toEqual([
       { method: 'GET', path: '/state', scope: 'calendar:read', admin: undefined },
       { method: 'GET', path: '/events', scope: 'calendar:read', admin: undefined },
@@ -283,7 +283,7 @@ describe('who may look at The Calendar', () => {
   test('a scope outside the <id>:read/write convention opens nothing', async () => {
     const db = openDb(':memory:', allMigrations());
     seedUsers(db);
-    const state = calendar.routes.find(({ path }) => path === '/state')!;
+    const state = (calendar.routes ?? []).find(({ path }) => path === '/state')!;
     // The route names `calendar:read`; a hand-written neighbour does not pass.
     expect(state.scope).toBe('calendar:read');
     expect(mintableScopes()).not.toContain('calendar:admin');

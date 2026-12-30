@@ -16,15 +16,16 @@ type ModuleParts = {
   /** URL and table namespace. Lowercase, no spaces. */
   id: string;
   title: string;
-  nav: NavEntry;
+  /** Its sidebar door; omit for a panel-only module (Today's Verse). */
+  nav?: NavEntry;
   /** Navigation requires an explicitly identified parent; unknown viewers fail closed. */
   parentsOnly?: boolean;
   /** Applied after core migrations, named `<id>/<name>` in `_migrations`. */
   migrations: Migration[];
-  /** Mounted under `/api/m/<id>`. */
-  routes: Route[];
-  /** Rendered on the personal home screen. */
-  widget: (ctx: ViewCtx) => unknown;
+  /** Mounted under `/api/m/<id>`; omit when the module serves no routes. */
+  routes?: Route[];
+  /** Rendered on the personal home screen; omit when it adds no home widget. */
+  widget?: (ctx: ViewCtx) => unknown;
   /** Rendered on the ambient wall panel. Omit to stay off the panel. */
   panel?: (ctx: ViewCtx) => unknown;
   /** Login-free LAN-only routes mounted under `/api/panel/m/<id>`. */
@@ -48,25 +49,7 @@ type ModuleParts = {
    * It reads and never writes. A module that owns no season omits it.
    */
   season?: (ctx: SeasonCtx) => SeasonAnswer | null;
-  /**
-   * Optional: the daily habits this module keeps itself, for one person on one
-   * family day (the Remembrall task P9). Tasks asks the registered
-   * modules (`server/daily-habits.ts`) and shows each answer on her Today list,
-   * her kitchen wall list and the parents' family lists, beside the habits a
-   * parent wrote. The module says whether it is done and how long the streak
-   * is; no Tasks mark is ever written for it, and every Tasks mark route
-   * refuses its `provided:` id. `at` is the instant of the read; `day` may be
-   * another day (a parent's week view), answered without writing. A module
-   * that keeps no habit omits it.
-   */
-  dailyHabits?: (ctx: DailyHabitsCtx) => ProvidedHabit[];
 };
-
-/** What the daily-habits hook is asked with. */
-export type DailyHabitsCtx = { db: DB; userId: string; day: string; at: number };
-
-/** One habit a module keeps itself. `id` starts `provided:`; `href` is where tapping it goes. */
-export type ProvidedHabit = { id: `provided:${string}`; name: string; picture: string; done: boolean; streak: number; href: string };
 
 /** What the season hook is asked with. `today` is the app's reading of the wall clock. */
 export type SeasonCtx = { db: DB; userId: string | null; family: boolean; today: Date };

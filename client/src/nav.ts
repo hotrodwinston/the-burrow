@@ -12,7 +12,6 @@ import type { IconName } from './icons.tsx';
  */
 export const NAV_GROUPS: readonly { id: string; title: string | null; hrefs: readonly string[] }[] = [
   { id: 'today', title: null, hrefs: ['/'] },
-  { id: 'scripture', title: 'Scripture & memory', hrefs: ['/memory'] },
   { id: 'house', title: 'The house', hrefs: ['/calendar', '/map', '/tasks', '/grocery', '/wall-settings'] },
   { id: 'together', title: 'Together', hrefs: ['/mail', '/memories', '/family'] },
 ];
@@ -44,7 +43,6 @@ export function groupNavigation(nav: readonly NavItem[]): { groups: NavGroup[]; 
 
 const NAV_ICON: Record<string, IconName> = {
   '/': 'home',
-  '/memory': 'book',
   '/calendar': 'cal',
   '/wall-settings': 'tv',
   '/map': 'map',
@@ -68,12 +66,12 @@ export function navLabel(item: Pick<NavItem, 'href' | 'label'>): string {
 /**
  * THE PHONE BAR: four places and More — five slots.
  */
-export const MOBILE_PINNED_HREFS = ['/', '/memory', '/tasks', '/mail'] as const;
+export const MOBILE_PINNED_HREFS = ['/', '/calendar', '/tasks', '/mail'] as const;
 
 /** One short word each, so no label is cut short on a 320px phone. */
 export const BAR_LABELS: Record<(typeof MOBILE_PINNED_HREFS)[number], string> = {
   '/': 'Today',
-  '/memory': 'Memory',
+  '/calendar': 'Calendar',
   '/tasks': 'Tasks',
   '/mail': 'Mail',
 };

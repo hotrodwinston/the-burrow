@@ -151,7 +151,7 @@ describe('never-stale', () => {
 
   test('near misses stay keepable: the gate names data, not whole modules', () => {
     for (const address of ['/api/home', '/api/m/tasks/zone-mode/settings', '/api/m/prayer/book/audio', '/api/m/telly/history?days=7',
-      '/api/m/scriptorium/ladder?user=x', '/api/m/map/rooms', '/api/m/grocery/state', '/api/people']) {
+      '/api/m/tasks/keeper?user=x', '/api/m/map/rooms', '/api/m/grocery/state', '/api/people']) {
       expect(keepable(address), address).toBe(true);
     }
   });
@@ -506,7 +506,7 @@ describe('lost authorization', () => {
 // ── withheld (ISC-85) ────────────────────────────────────────────────────────
 
 describe('withheld', () => {
-  const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, scriptorium: { due: 4 } } };
+  const home = { nav: [], widgets: { telly: { line: '30 min' }, calendar: { line: 'free' }, grocery: { needs: 2 } } };
 
   test('a kept /api/home holds none of the never-stale fields; the screen still gets the whole answer', async () => {
     openAs(STAMP.a);
@@ -515,13 +515,13 @@ describe('withheld', () => {
     const page = keptPage(() => api.home());
     expect(page).toBeDefined();
     expect([...page!.withheld].sort()).toEqual([...WITHHELD['/api/home']].sort());
-    expect(page!.value).toEqual({ nav: [], widgets: { scriptorium: { due: 4 } } } as never);
+    expect(page!.value).toEqual({ nav: [], widgets: { grocery: { needs: 2 } } } as never);
     expect(JSON.stringify(page!.value)).not.toMatch(/30 min|free/);
   });
 
   test('a field absent from the real answer is not reported as withheld', () => {
     openAs(STAMP.a);
-    land('/api/home', { nav: [], widgets: { calendar: { line: 'busy' }, scriptorium: { due: 1 } } });
+    land('/api/home', { nav: [], widgets: { calendar: { line: 'busy' }, grocery: { needs: 1 } } });
     const page = keptPage(() => api.home());
     expect([...page!.withheld]).toEqual(['widgets.calendar']);
   });

@@ -29,7 +29,7 @@ import { peopleInTitle } from '../client/src/wall/people/match.ts';
 import { pensieve } from '../server/modules/pensieve/index.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
 import { syncPensieve } from '../server/modules/pensieve/sync.ts';
-import { seedContent, seedUsers, userId } from '../server/seed.ts';
+import { seedUsers, userId } from '../server/seed.ts';
 import { fakeImmich, JPEG, library, localToday, PEOPLE, ZONE } from './fixtures/pensieve-immich.ts';
 
 const KEY = 'SENTINEL';
@@ -404,7 +404,6 @@ describe('the restore drill reads the faces table column by column', () => {
     const live = openDb(join(dir, 'live.sqlite'), allMigrations());
     cleanups.push(() => live.close());
     seedUsers(live);
-    seedContent(live);
     const add = live.query('INSERT INTO pensieve_faces (user_id, person_id, names) VALUES (?, ?, ?)');
     add.run(userId('Nora'), PEOPLE.nora.id, JSON.stringify(['Mils']));
     add.run(userId('Eli'), null, JSON.stringify(['Gigi']));

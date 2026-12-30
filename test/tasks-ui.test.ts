@@ -127,7 +127,7 @@ test('Tasks UI uses token colours and shared atoms, with no inline styling or ba
   const css=readFileSync(join(root,'client/src/tasks.css'),'utf8');expect(css.length).toBeGreaterThan(5000);
   expect(css).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(|hsla?\(|transition[^;]*background/i);
   expect(css).not.toMatch(/color:\s*(?:white|black|red|green|teal|orange)\b/i);
-  expect(css).toContain('height: 84px');expect(css).toContain('min-width: 84px');expect(css).toContain('100dvh');
+  expect(css).toContain('100dvh');
   expect(css).toContain('.tasks-wall-page > .tasks-board-base');
   expect(css).not.toMatch(/\.tasks-wall-page\s*>\s*div\s*\{/);
   expect(css).toMatch(/\.tasks-overlay\s*\{\s*position:\s*fixed/);

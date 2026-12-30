@@ -96,8 +96,8 @@ const baseOf = (value: string): string => value.replace(/\/+$/, '');
 
 /**
  * The chat endpoint. The documented variable wins; an existing OpenAI key is the
- * only fallback, so a household already using the Remembrall's AI can ask
- * questions without learning a second provider.
+ * only fallback, so a household with an OpenAI key can ask questions without
+ * learning a second provider.
  */
 export function assistantChatConfig(env: Record<string, string | undefined> = process.env): ChatConfig | null {
   if (assistantOff(env)) return null;

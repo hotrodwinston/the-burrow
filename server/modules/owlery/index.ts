@@ -10,7 +10,7 @@ import { rid } from '../../lib/ids.ts';
 import { getMedia } from '../../media.ts';
 import { fileText, jsonArray, textOrNull } from '../../lib/restore.ts';
 import type { BurrowModule, Ctx, ExportFile, ViewCtx } from '../../module.ts';
-import { dayKey } from '../scriptorium/day.ts';
+import { dayKey } from '../../lib/day.ts';
 import { inkPoints } from './ink.ts';
 
 export type Owl = {

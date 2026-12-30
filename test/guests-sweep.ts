@@ -1,38 +1,12 @@
 import ts from 'typescript';
 
-// Whole files or named functions only: these are durable reconstruction paths,
-// or already-filtered sites in a file fenced by the parallel build briefs.
+// Whole files only: durable reconstruction paths.
 const files: Record<string, string | undefined> = {
   'server/restore-drill.ts': 'export/restore/migration: reconstructs household-readable exports',
   'server/seed.ts': 'export/restore/migration: reconciles seeded identities',
 };
-const functions: Record<string, Record<string, string>> = {
-  'server/modules/scriptorium/index.ts': {
-    exportScriptorium: 'export/restore/migration: durable learning state',
-    learnersFor: "Keeper-only route: the Illuminator's learner list is served only by its admin draft routes",
-    familyProgress: 'filtered by helper: SQL role clause, then namePeople names the roster for the viewer',
-    'GET /ladder': 'already filters guests: family roster SQL role clause',
-  },
-  'server/modules/scriptorium/verse-queue.ts': {
-    verseLadder: 'Keeper-only route: /ladder?user= targeting another person is a named-person management view (principal decision); otherwise self',
-  },
-};
 
 const disposition = /^(?:filtered by helper|already filters guests|returns no other person's name|Keeper-only route|export\/restore\/migration): \S.*$/;
-
-function declarationName(node: ts.Node, file: ts.SourceFile): string | undefined {
-  if ((ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isVariableDeclaration(node)) && node.name) {
-    if (!ts.isVariableDeclaration(node) || (node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))))
-      return node.name.getText(file);
-  }
-  if (ts.isPropertyAssignment(node) && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) return node.name.getText(file);
-  if (ts.isObjectLiteralExpression(node)) {
-    const value = (key: string) => node.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && p.name.getText(file) === key);
-    const method = value('method')?.initializer;
-    const route = value('path')?.initializer;
-    if (method && route && ts.isStringLiteral(method) && ts.isStringLiteral(route)) return `${method.text} ${route.text}`;
-  }
-}
 
 function queryCall(node: ts.Node): node is ts.CallExpression & { expression: ts.PropertyAccessExpression } {
   return ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
@@ -42,27 +16,13 @@ function queryCall(node: ts.Node): node is ts.CallExpression & { expression: ts.
 function parseSource(path: string, bytes: Uint8Array) {
   const source = new TextDecoder().decode(bytes);
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  const names = functions[path] ?? {};
-  const declarations = new Map<string, ts.Node[]>();
   const anchors: number[] = [];
   function visit(node: ts.Node) {
-    const name = declarationName(node, file);
-    if (name && Object.hasOwn(names, name)) {
-      const declared = declarations.get(name) ?? [];
-      declared.push(node);
-      declarations.set(name, declared);
-    }
     if (queryCall(node)) anchors.push(node.expression.name.getStart(file) - 1);
     ts.forEachChild(node, visit);
   }
   visit(file);
-  return { source, file, names, declarations, anchors };
-}
-
-/** A missing or duplicate declaration must fail the real-tree corpus check. */
-export function guestFunctionCounts(path: string, bytes: Uint8Array): Record<string, number> {
-  const { names, declarations } = parseSource(path, bytes);
-  return Object.fromEntries(Object.keys(names).map(name => [name, declarations.get(name)?.length ?? 0]));
+  return { source, file, anchors };
 }
 
 function nodeAt(node: ts.Node, offset: number, file: ts.SourceFile): ts.Node {
@@ -116,11 +76,8 @@ export function guestSites(path: string, bytes: Uint8Array) {
 }
 
 function scanSites(path: string, bytes: Uint8Array) {
-  const { source, file, names, declarations, anchors } = parseSource(path, bytes);
+  const { source, file, anchors } = parseSource(path, bytes);
   const lines = source.split('\n');
-  const ranges = [...declarations].flatMap(([name, nodes]) => nodes.length === 1
-    ? [{ start: nodes[0]!.getStart(file), end: nodes[0]!.end, reason: names[name]! }]
-    : []);
   const sites: { path: string; line: number; text: string; reason: string | null; selectsName: boolean }[] = [];
   // AST string ownership excludes TypeScript arrays and comments. Identifier
   // boundaries exclude users_archive; the quoted form includes escaped TS quotes.
@@ -158,7 +115,6 @@ function scanSites(path: string, bytes: Uint8Array) {
     };
     const reason = files[path]
       ?? (path.startsWith('server/migrations/') ? 'export/restore/migration: schema migration' : undefined)
-      ?? ranges.find((range) => range.start <= offset && offset < range.end)?.reason
       ?? commentAbove(line)
       ?? commentAbove(file.getLineAndCharacterOfPosition(ownAnchor ?? start).line)
       ?? commentAbove(file.getLineAndCharacterOfPosition(start).line);

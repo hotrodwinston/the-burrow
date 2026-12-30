@@ -621,8 +621,7 @@ describe("Marauder's Map Phase 7 live layer", () => {
     expect(css).not.toContain('.map-revealing');
     expect(batchCss).not.toContain('.map-revealing');
     expect(css).not.toContain('@keyframes map-ink-spread');
-    expect(css).toMatch(/\.map-still \.map-floor-art\s*\{[^}]*mask-image:\s*none/s);
-    expect(css).toMatch(/\.map-still \.map-floor-art\s*\{[^}]*opacity:\s*1/s);
+    expect(css).not.toContain('.map-floor-art');
     expect(css).toMatch(/\.map-still \.map-device\s*\{[^}]*animation:\s*none/s);
 
     // One --wash and one --candle-halo per theme block, every theme read from

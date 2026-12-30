@@ -3,11 +3,13 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type Pointer
 import { flushSync } from 'react-dom';
 import {
   api,
+  WRITE_EVENT,
   type HouseBranding,
   type NavItem,
   type Person,
   type SessionPayload,
   type KeeperLoginState,
+  type WriteEventDetail,
 } from './api.ts';
 import { Icon } from './icons.tsx';
 import { setCoinName } from './coin-name.ts';
@@ -26,18 +28,11 @@ import {
 import { SignIn } from './screens/SignIn.tsx';
 import { Home } from './screens/Home.tsx';
 import { Owlery } from './screens/Owlery.tsx';
-import { Review } from './screens/Review.tsx';
 import { makeSessionReader } from './live-session.ts';
 import { Family } from './screens/Family.tsx';
 import { Profile } from './screens/Profile.tsx';
 import { Panel } from './screens/Panel.tsx';
-import { Shelf } from './screens/Shelf.tsx';
-import { DeckBrowser } from './screens/DeckBrowser.tsx';
-import { Stats } from './screens/Stats.tsx';
 import { Admin } from './screens/Admin.tsx';
-import { RemembrallRouter } from './screens/remembrall/Router.tsx';
-import { oldRemembrallPath, remembrallDoor, switchedRemembrall } from './screens/remembrall/door.ts';
-import { Illuminator } from './screens/Illuminator.tsx';
 import { Map } from './screens/Map.tsx';
 import { Tasks } from './screens/Tasks.tsx';
 import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
@@ -46,6 +41,7 @@ import { TasksWall } from './screens/TasksWall.tsx';
 import { Grocery } from './screens/Grocery.tsx';
 import { Calendar } from './screens/Calendar.tsx';
 import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
+import { MapKeeper, canOpenMapKeeper } from './screens/MapKeeper.tsx';
 import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
 import { wallSettingsPage } from './screens/wall-settings/sections.ts';
 import { Pensieve } from './screens/Pensieve.tsx';
@@ -78,10 +74,6 @@ export function navHrefIsActive(href: string, path: string): boolean {
   return (
     href === path ||
     (href === '/family' && path.startsWith('/family/')) ||
-    (href === '/memory' &&
-      (path.startsWith('/decks/') ||
-        path.startsWith('/memory/') ||
-        path === '/illuminator')) ||
     (['/calendar', '/tasks', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
   );
 }
@@ -187,16 +179,7 @@ export function familyMoreDialogKey(
   }
 }
 
-/** Keep old bookmarks alive without treating similarly named paths as ours. */
-export function remembrallRedirect(location: LegacyLocation): string | null {
-  const { pathname, search, hash } = location;
-  if (pathname !== '/scriptorium' && !pathname.startsWith('/scriptorium/')) return null;
-  return `/memory${pathname.slice('/scriptorium'.length)}${search}${hash}`;
-}
-
 function routedPath(): string {
-  const redirect = remembrallRedirect(window.location);
-  if (redirect) window.history.replaceState(window.history.state, '', redirect);
   return window.location.pathname;
 }
 
@@ -356,10 +339,15 @@ export function App() {
   useEffect(() => {
     const refresh = () => { void loadSession(); };
     refresh();
+    // A saved integration setting can rename the house or the coin. Read the
+    // session again at once so every label follows without a reload.
+    const onWrite = (event: Event) => {
+      const detail = (event as CustomEvent<WriteEventDetail>).detail;
+      if (detail?.path === '/api/admin/integrations') void loadSession();
+    };
     window.addEventListener('focus', refresh);
-    const inRemembrall = !switchedRemembrall(me) && (path === '/review' || path === '/memory' || path.startsWith('/memory/') || path.startsWith('/decks/'));
-    const timer = inRemembrall ? setInterval(refresh, 5000) : undefined;
-    return () => { sessionReader.invalidate(); clearInterval(timer); window.removeEventListener('focus', refresh); };
+    window.addEventListener(WRITE_EVENT, onWrite);
+    return () => { sessionReader.invalidate(); window.removeEventListener('focus', refresh); window.removeEventListener(WRITE_EVENT, onWrite); };
   }, [path, me?.id]);
 
   useEffect(() => {
@@ -367,21 +355,6 @@ export function App() {
     window.history.replaceState({}, '', '/');
     restamp();
     setPath('/');
-  }, [me, path]);
-
-  useEffect(() => {
-    if (path !== '/illuminator' || !me || me.role === 'admin') return;
-    window.history.replaceState({}, '', '/');
-    restamp();
-    setPath('/');
-  }, [me, path]);
-
-  useEffect(() => {
-    const to = me ? remembrallDoor(path, window.location.search, me)?.replace : null;
-    if (!to) return;
-    window.history.replaceState({}, '', to);
-    restamp();
-    setPath(to);
   }, [me, path]);
 
   useEffect(() => {
@@ -428,11 +401,6 @@ export function App() {
     return <SignIn onDone={loadSession} />;
   }
 
-  const door = oldRemembrallPath(path) ? remembrallDoor(path, window.location.search, me) : null;
-
-  if (!door && path === '/review') return <Review onLeave={() => go('/')} />;
-
-  const deckSlug = path.startsWith('/decks/') ? path.slice('/decks/'.length) : null;
   const familySlug = path.startsWith('/family/') ? safeSegment(path.slice('/family/'.length)) : null;
 
   const active = (href: string) => navHrefIsActive(href, path);
@@ -440,17 +408,17 @@ export function App() {
   const visibleNav = nav;
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
-  const routed = (door ? (
-    <RemembrallRouter me={me} path={door.path} search={door.search} go={go} />
-  ) : null) ?? (
+  const routed = (
     path === '/family' ? (
       <Family me={me} go={go} seenAs={!!impersonating} />
     ) : familySlug ? (
       <Profile me={me} slug={familySlug} go={go} />
     ) : path === '/mail' ? (
       <Owlery me={me} />
+    ) : path === '/map/keeper' && canOpenMapKeeper(me.role) ? (
+      <MapKeeper />
     ) : path === '/map' ? (
-      <Map />
+      <Map keeper={canOpenMapKeeper(me.role)} onKeeper={() => go('/map/keeper')} />
     ) : path === '/memories' && me.role !== 'guest' ? (
       <Pensieve key={me.id} />
     ) : path === '/tasks/family' && me.role === 'admin' ? (
@@ -467,21 +435,13 @@ export function App() {
       <CalendarKeeper />
     ) : path === '/calendar' ? (
       <Calendar me={me} go={go} />
-    ) : path === '/memory/stats' ? (
-      <Stats me={me} />
-    ) : deckSlug ? (
-      <DeckBrowser slug={deckSlug} me={me} go={go} />
-    ) : path === '/memory' ? (
-      <Shelf go={go} me={me} />
-    ) : path === '/illuminator' && me.role === 'admin' ? (
-      <Illuminator go={go} />
     ) : path === '/admin' && me.role === 'admin' ? (
-      <Admin remembrall={me.remembrall} />
+      <Admin />
     ) : null);
 
   const screen = routed ?? (
     <HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>
-      <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} go={go} />
+      <Home key={me.id} me={me} go={go} />
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;

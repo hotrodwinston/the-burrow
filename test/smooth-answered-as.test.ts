@@ -8,7 +8,7 @@ import { createApp } from '../server/app.ts';
 import { COOKIE, createUser, getUser, getUserByUsername, mintToken, setDisabled, setGrants, setSecret, stampOf, updateUser } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { MODULES } from '../server/modules/index.ts';
-import type { BurrowModule } from '../server/module.ts';
+import type { Route } from '../server/module.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { ADMIN_ROUTES, CORE_ROUTES, moduleRoutes, type RouteProbe } from '../tools/agent-reach.ts';
 import {
@@ -96,11 +96,13 @@ describe('the stamp on every answer (A1)', () => {
     // A handler that throws something the router does not know: the answer is a 500 and still names its caller.
     const grocery = MODULES.find((m) => m.id === 'grocery')!;
     const thrower = { method: 'GET' as const, path: '/synthetic-thrower', scope: 'core:read', handler: () => { throw new Error('synthetic crash'); } };
-    grocery.routes.push(thrower as unknown as BurrowModule['routes'][number]);
+    const groceryRoutes = grocery.routes ?? [];
+    grocery.routes = groceryRoutes;
+    groceryRoutes.push(thrower as unknown as Route);
     const quiet = spyOn(console, 'error').mockImplementation(() => undefined);   // the router logs the synthetic crash
     try {
       const routes = [...CORE_ROUTES, ...ADMIN_ROUTES, ...moduleRoutes()];
-      expect(routes.length).toBeGreaterThan(150);                          // the corpus is not empty (CLAUDE.md: audit the audit)
+      expect(routes.length).toBeGreaterThan(120);                          // the corpus is not empty (CLAUDE.md: audit the audit)
       const seen: Record<string, Set<string>> = {};
       const kinds: Record<string, Set<Outcome>> = {};
       for (const [who, headers] of Object.entries(callers)) {
@@ -130,7 +132,7 @@ describe('the stamp on every answer (A1)', () => {
       for (const who of Object.keys(callers).filter((w) => w !== 'nobody')) expect([...seen[who]!][0], who).toMatch(ANSWERED_AS_STAMP);
     } finally {
       quiet.mockRestore();
-      grocery.routes.splice(grocery.routes.indexOf(thrower as unknown as BurrowModule['routes'][number]), 1);
+      groceryRoutes.splice(groceryRoutes.indexOf(thrower as unknown as Route), 1);
     }
   }, 120_000);
 
@@ -260,7 +262,7 @@ describe('what the stamp holds (A2)', () => {
     const guest = h.session(h.guest.id).headers;
     setGrants(h.app.db, h.guest.id, ['grocery']);
     const before = [await stampFor(h, member), await stampFor(h, parent), await stampFor(h, guest)];
-    const extra = { ...MODULES.find((m) => m.id === 'grocery')!, id: 'synthetic-new-room', routes: [], migrations: [] } as BurrowModule;
+    const extra = { ...MODULES.find((m) => m.id === 'grocery')!, id: 'synthetic-new-room', routes: [], migrations: [] } as (typeof MODULES)[number];
     MODULES.push(extra);
     try {
       expect([await stampFor(h, member), await stampFor(h, parent), await stampFor(h, guest)]).toEqual(before);

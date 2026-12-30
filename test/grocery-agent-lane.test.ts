@@ -85,14 +85,14 @@ describe('Groceries person-bound agent lane', () => {
     const sectionStart = reference.indexOf('## Groceries');
     expect(sectionStart).toBeGreaterThan(-1);
     const groceries = reference.slice(sectionStart);
-    const agentRoutes = grocery.routes.filter(({ admin }) => !admin);
+    const agentRoutes = (grocery.routes ?? []).filter(({ admin }) => !admin);
     expect(agentRoutes.length).toBeGreaterThan(0);
     for (const { method, path } of agentRoutes) {
       expect(groceries).toContain(`${method} ${path}`);
     }
     // 2026-09-06: a Keeper's agent reaches the admin routes through `grocery:keeper`,
     // so the reference documents them too, marked `[admin]` (there are none today).
-    for (const { admin, method, path } of grocery.routes) {
+    for (const { admin, method, path } of grocery.routes ?? []) {
       if (admin) expect(groceries).toContain(`\`${method} ${path}\` [admin]`);
     }
     expect(groceries).toContain('Authorization: Bearer');
@@ -181,7 +181,7 @@ describe('Groceries person-bound agent lane', () => {
     ] as const;
 
     expect(writeCases.map(({ method, route }) => `${method} ${route}`).sort()).toEqual(
-      grocery.routes
+      (grocery.routes ?? [])
         .filter(({ method }) => method !== 'GET')
         .map(({ method, path }) => `${method} ${path}`)
         .sort(),

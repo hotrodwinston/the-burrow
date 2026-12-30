@@ -1,7 +1,7 @@
 /**
  * FAMILY (ISC-21, ISC-29, ISC-32): the tasks board for every child, ticking
- * behind each child's own PIN, then a second page with the Remembrall counts,
- * typing and the Telly. Two pages, so neither scrolls (ISC-2).
+ * behind each child's own PIN, then a second page with typing and the Telly.
+ * Two pages, so neither scrolls (ISC-2).
  *
  * The tasks board stays mounted on both pages, because it is also how the wall
  * hears Zone Mode: while a session runs or holds its ending the board is the
@@ -9,8 +9,6 @@
  * aside (ISC-85), as the old page's `.is-zone` did.
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { formatStudiedToday, type PanelProgress } from '../../api.ts';
-import { PersonMark } from '../people/PersonMark.tsx';
 import { TasksWall } from '../../screens/TasksWall.tsx';
 import { TellyPanelSection } from '../../screens/Panel.tsx';
 import { zoneWallScreen, type ZoneWallScreen } from '../../zone-mode.ts';
@@ -21,7 +19,7 @@ import type { WallAutoView } from './auto-view.ts';
 
 export const FAMILY_PAGES: readonly WallPage[] = [
   { id: 'tasks', label: 'Tasks' },
-  { id: 'more', label: 'Verses · typing · TV' },
+  { id: 'more', label: 'Typing · TV' },
 ];
 
 /**
@@ -38,32 +36,6 @@ function useWallZone() {
   const auto = shellZone;
   const reading = useSyncExternalStore(auto?.subscribe ?? noShell, () => auto?.reading() ?? null, () => auto?.reading() ?? null);
   return useMemo(() => (auto && reading ? { ...reading, refresh: () => { void auto.poll(); }, accept: auto.accept } : null), [auto, reading]);
-}
-
-function due(p: PanelProgress) {
-  if ('mode' in p) {
-    return <div className="meta">{p.due === null ? ('state' in p.status && p.status.state === 'switching' ? 'moving to Anki' : 'Anki not connected') : `${p.due} due in Anki`}</div>;
-  }
-  return p.due === 0 ? <div className="pill done">✓ done</div> : <div className="num">{p.due} <small>due</small></div>;
-}
-
-/** The Memory counts the old wall carried: due now, studied today, known by heart, one row per person. */
-export function WallRemembrall({ people }: { people: readonly PanelProgress[] }) {
-  if (people.length === 0) return <p className="wall-pane-empty">Nobody has verses on the wall yet.</p>;
-  return (
-    <section className="wall-remembrall" aria-label="Memory">
-      <p className="label">Memory</p>
-      <div className="wall-remembrall-head" aria-hidden="true"><span /><span>due</span><span>studied today</span><span>by heart</span></div>
-      {people.map((p) => (
-        <div className="wall-remembrall-row" key={p.id}>
-          <div className="wall-remembrall-who"><PersonMark shape="avatar" id={p.id} glyph={p.glyph} /><span className="name">{p.name}</span></div>
-          {due(p)}
-          <div className="meta">{'mode' in p ? 'See Anki' : formatStudiedToday(p.studied_today)}</div>
-          <div className="meta">{'mode' in p ? 'See Anki' : p.mastered}</div>
-        </div>
-      ))}
-    </section>
-  );
 }
 
 export function WallFamily({
@@ -112,9 +84,6 @@ export function WallFamily({
         ) : <p className="wall-pane-empty">No task lists are on the wall today.</p>}
       </div>
       <div className="wall-view-body wall-family-more" hidden={shown !== 'more'}>
-        <WallFit className="wall-family-verses" label="Memory">
-          <WallRemembrall people={blocks.scriptorium?.people ?? []} />
-        </WallFit>
         <div className="wall-family-side">
           <WallFit className="wall-family-typing" label="Typing">
             <p className="wall-pane-empty">No typing runs this week.</p>

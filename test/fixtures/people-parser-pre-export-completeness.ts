@@ -1,8 +1,19 @@
 // Frozen verbatim from main a1e1f8ef1d83d49343c269a65beda3a95e117069:
 // server/restore-drill.ts parsePeople. Only the export keyword/imports are added.
 // Keeps the rollback test runnable in shallow CI checkouts.
-import { parseSections } from '../../server/seed.ts';
 import { normalizeLine, TextNormalization } from '../../server/lib/text.ts';
+
+/** The `## Heading` / body sections an export markdown file is written in. */
+function parseSections(markdown: string): { heading: string; body: string }[] {
+  return markdown
+    .split(/^## /m)
+    .slice(1)
+    .map((part) => {
+      const nl = part.indexOf('\n');
+      return { heading: part.slice(0, nl).trim(), body: part.slice(nl).trim() };
+    })
+    .filter((s) => s.heading && s.body);
+}
 import type { Role } from '../../server/auth.ts';
 
 export function parsePeople(md: string, normalization: TextNormalization) {

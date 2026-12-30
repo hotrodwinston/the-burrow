@@ -15,7 +15,6 @@ import type {
   SchoolState,
   DevotionsWidget,
   HomeWidgets,
-  ScriptoriumWidget,
   TellyState,
 } from '../client/src/api.ts';
 import {
@@ -47,17 +46,6 @@ const READING: DevotionsWidget = {
   read: false,
 };
 
-const VERSES: ScriptoriumWidget = {
-  due: 30,
-  mastered: 12,
-  studied_today: { reviews: 0, minutes: 0 },
-  decks: [
-    { id: 'd1', name: 'Catechism', due: 18, fresh: 0 },
-    { id: 'd2', name: 'Family Verses', due: 12, fresh: 2 },
-    { id: 'd3', name: 'Japanese', due: 0, fresh: 5 },
-  ],
-  verses: 40,
-};
 
 const TELLY_ON: TellyState = {
   now: '2026-09-26T19:00:00.000Z',
@@ -99,7 +87,7 @@ describe('ISC-11 one Up next: the first unfinished thing today', () => {
     };
     const day = planDay({
       role: 'admin', userId: 'u_alex', now: MORNING, bread,
-      widgets: { devotions: READING, scriptorium: VERSES, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } } },
+      widgets: { devotions: READING, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } } },
     });
 
     expect(day.next?.key).toBe('bread');
@@ -108,34 +96,23 @@ describe('ISC-11 one Up next: the first unfinished thing today', () => {
     expect(day.next?.href).toBe('/bread');
     expect(day.next?.cta).toBe('Begin reading');
     expect(day.next?.note).toBe('Sam and Nora have read it today.');
-    expect(keys(day.today)).toEqual(['verses', 'prayer']);
-    expect(day.today[0]!.meta).toBe('30 waiting · Catechism and Family Verses');
-    expect(day.toGo).toBe(3);
+    expect(keys(day.today)).toEqual(['prayer']);
+    expect(day.toGo).toBe(2);
   });
 
   test('once the reading is read, the next unfinished thing takes the card', () => {
-    const day = plan({ devotions: { ...READING, read: true }, scriptorium: VERSES, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } } });
-    expect(day.next?.key).toBe('verses');
-    // Three decks: the button opens the picker, not everything (2026-11-12).
-    expect(day.next?.href).toBe('/memory');
-    expect(day.next?.cta).toBe('Choose what to study');
-    const single = plan({ devotions: { ...READING, read: true }, scriptorium: { ...VERSES, decks: [VERSES.decks[0]!] } });
-    expect(single.next?.href).toBe('/review');
-    expect(single.next?.cta).toBe('Begin');
+    const day = plan({ devotions: { ...READING, read: true }, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } } });
+    expect(day.next?.key).toBe('prayer');
     expect(keys(day.done)).toEqual(['bread']);
-    expect(keys(day.today)).toEqual(['prayer']);
+    expect(keys(day.today)).toEqual([]);
   });
 
   test('nothing left to do: no Up next, and the done list carries the day', () => {
-    const day = plan({
-      devotions: { ...READING, read: true },
-      scriptorium: { ...VERSES, due: 0, studied_today: { reviews: 30, minutes: 12 } },
-    });
+    const day = plan({ devotions: { ...READING, read: true } });
     expect(day.next).toBeNull();
     expect(day.toGo).toBe(0);
-    expect(keys(day.done)).toEqual(['bread', 'verses']);
-    expect(day.done[1]!.meta).toBe('30 reviewed');
-    expect(doneLine(day.done)).toBe('Your reading and your verses are done.');
+    expect(keys(day.done)).toEqual(['bread']);
+    expect(doneLine(day.done)).toBe('Your reading is done.');
   });
 
   test("a guest's empty payload plans an empty day and throws nothing", () => {
@@ -151,35 +128,32 @@ describe('ISC-12 Yours today: only what needs her, morning before evening', () =
       {
         devotions: READING,
         owlery: { sealed: 1 },
-        scriptorium: { ...VERSES, due: 21 },
         school: { enabled: true, admin: false, latest_grade: null },
       },
       { school: null, now: SCHOOL_MORNING },
     );
-    expect(keys([day.next, ...day.today])).toEqual(['bread', 'letters', 'verses', 'school']);
+    expect(keys([day.next, ...day.today])).toEqual(['bread', 'letters', 'school']);
     expect(words(day)).not.toMatch(/morning rooms|evening rooms|open my rooms/i);
     const letter = day.today.find((item) => item.key === 'letters')!;
     expect(letter.title).toBe('A letter is waiting for you');
     expect(letter.letter).toBe(true);
   });
 
-  test('verses and copywork retain their order when the room line is retired', () => {
+  test('copywork keeps its place as an anytime line when the room line is retired', () => {
     const day = plan(
       {
-        scriptorium: VERSES,
         copywork: { assignments: [{ id: 'c', reference: 'Psalm 23', text: '…', reps_done: 1, reps_assigned: 3 }] },
       },
       { now: MORNING },
     );
-    expect(keys([day.next, ...day.today])).toEqual(['verses', 'copywork']);
-    expect(day.today.at(-1)!.slot).toBe('any');
-    expect(day.today[0]!.meta).toBe('Psalm 23 · 1 of 3 times');
+    expect(keys([day.next, ...day.today])).toEqual(['copywork']);
+    expect(day.next?.slot).toBe('any');
+    expect(day.next?.meta).toBe('Psalm 23 · 1 of 3 times');
   });
 
   test('a module with nothing for her says nothing at all', () => {
     const day = plan({
       devotions: { plan: null },
-      scriptorium: { ...VERSES, due: 0, studied_today: { reviews: 0, minutes: 0 } },
       owlery: { sealed: 0 },
       copywork: { assignments: [] },
       prayer: { carrying: 0, today: { dealt: false, cards: 0, prayed: 0, done: false } },
@@ -197,7 +171,7 @@ describe('ISC-12 Yours today: only what needs her, morning before evening', () =
   test('the words the old home said and the new one never does, over a busy corpus', () => {
     const corpus: HomeWidgets[] = [
       { map: { candles: 0, quiet: true }, tasks: { day: '2026-10-24', current_part: 'morning', user_id: 'u', read_aloud: false, items: [] }, typing: { on_board: true, best_this_week: null, gain: null, status: 'none' } },
-      { devotions: READING, scriptorium: VERSES, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } }, owlery: { sealed: 3 }, grocery: { needs: 5 }, telly: TELLY_ON },
+      { devotions: READING, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } }, owlery: { sealed: 3 }, grocery: { needs: 5 }, telly: TELLY_ON },
       { devotions: { ...READING, finished: true } },
     ];
     const said = corpus.flatMap((widgets) => (['admin', 'member'] as const).map((role) =>
@@ -375,10 +349,10 @@ describe('narration is asked on school days only (Alex, 2026-09-26)', () => {
     }
     // With other work on a Saturday, the order simply has no narration in it.
     const busy = plan(
-      { devotions: READING, scriptorium: VERSES, school: STUDENT },
+      { devotions: READING, school: STUDENT },
       { school: empty, now: MORNING },
     );
-    expect(keys([busy.next, ...busy.today])).toEqual(['bread', 'verses']);
+    expect(keys([busy.next, ...busy.today])).toEqual(['bread']);
   });
 
   test('a narration handed in on a weekend still shows as done today', () => {
@@ -446,13 +420,3 @@ describe('no prayer card on Today', () => {
   });
 });
 
-test('a recitation with parts waiting keeps the verses line after the shared day is spent', () => {
-  const spent: ScriptoriumWidget = { ...VERSES, due: 0, decks: [
-    { id: 'd1', name: 'Family Verses', due: 0, fresh: 0, guided: 0 },
-    { id: 'd2', name: 'Recitation', due: 0, fresh: 0, guided: 1 },
-  ] };
-  const day = plan({ devotions: { ...READING, read: true }, scriptorium: spent });
-  expect(day.next?.key).toBe('verses');
-  expect(day.next?.meta).toBe('1 waiting · Recitation');
-  expect(day.next?.href).toBe('/memory');
-});

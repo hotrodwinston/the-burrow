@@ -10,13 +10,6 @@ import {
 } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { claimOwl } from '../server/modules/owlery/index.ts';
-import {
-  addMember,
-  ensureStates,
-  gradeCard,
-  type IlluminatorDraftPayload,
-} from '../server/modules/scriptorium/index.ts';
-import { Rating } from '../server/modules/scriptorium/scheduler.ts';
 import { seed, userId } from '../server/seed.ts';
 
 type App = ReturnType<typeof createApp>;
@@ -84,13 +77,6 @@ describe('guest exclusion from every family-facing surface', () => {
     });
     expect(setGrants(app.db, guest.id, ['map'])).toEqual(['map']);
 
-    // Give the guest stale family-linked rows too. A role change must hide
-    // existing rows, not merely stop the UI from creating new ones.
-    const familyDeck = app.db
-      .query<{ id: string }, []>("SELECT id FROM decks WHERE slug = 'family-verses'")
-      .get()!;
-    addMember(app.db, familyDeck.id, guest.id);
-    ensureStates(app.db, guest.id);
 
     const now = new Date();
     const keeper = sessionFor(app, userId('Alex'));
@@ -118,99 +104,6 @@ describe('guest exclusion from every family-facing surface', () => {
     expect(addressGuest.status).toBe(400);
     expect(await addressGuest.text()).toContain('choose somebody who lives here');
 
-    const progressResponse = await app.fetch(request('/api/m/scriptorium/progress', {
-      cookie: keeper,
-    }));
-    expect(progressResponse.status).toBe(200);
-    const progress = await json<{ id: string }[]>(progressResponse);
-    expect(progress.length).toBeGreaterThan(0);
-
-    const ladderResponse = await app.fetch(request('/api/m/scriptorium/ladder', {
-      cookie: keeper,
-    }));
-    expect(ladderResponse.status).toBe(200);
-    const ladder = await json<{ ladder: { user_id: string }[] }>(ladderResponse);
-    expect(ladder.ladder.length).toBeGreaterThan(0);
-
-    const scheduleAt = new Date('2026-08-05T12:00:00.000Z');
-    const learner = userId('Leo');
-    // A CARD-path card: this claim is that a guest's pile cannot move a family
-    // member's due date, and the card path is where a due date is moved by id.
-    // The guest's verse ladders are piled onto the same evening below, so the
-    // balancer is asked about both halves of the house either way.
-    const card = app.db
-      .query<{ id: string }, []>(
-        `SELECT c.id FROM cards c JOIN notes n ON n.id = c.note_id
-          WHERE n.kind <> 'verse' ORDER BY c.id LIMIT 1`,
-      )
-      .get()!;
-    const mature = () => app.db.query(
-      `UPDATE review_state
-          SET state = 2, reps = 6, stability = 25, difficulty = 7,
-              scheduled_days = 25, last_review = ?, due = ?
-        WHERE card_id = ? AND user_id = ?`,
-    ).run(
-      new Date(scheduleAt.getTime() - 25 * 86_400_000).toISOString(),
-      scheduleAt.toISOString(),
-      card.id,
-      learner,
-    );
-    app.db.query('UPDATE review_state SET suspended = 1 WHERE user_id = ?').run(guest.id);
-    app.db.query('UPDATE verse_state SET suspended = 1 WHERE user_id = ?').run(guest.id);
-    mature();
-    const familyOnlyDue = gradeCard(
-      app.db,
-      learner,
-      card.id,
-      Rating.Good,
-      null,
-      scheduleAt,
-    ).due;
-    // A guest's whole shelf piled onto that one evening — BOTH schedules,
-    // because the balancer counts both and a guest must not be able to move a
-    // family member's card from either.
-    app.db.query(
-      'UPDATE review_state SET suspended = 0, due = ? WHERE user_id = ?',
-    ).run(familyOnlyDue, guest.id);
-    app.db.query(
-      'UPDATE verse_state SET suspended = 0, due = ? WHERE user_id = ?',
-    ).run(familyOnlyDue, guest.id);
-    mature();
-    const withGuestPile = gradeCard(
-      app.db,
-      learner,
-      card.id,
-      Rating.Good,
-      null,
-      new Date(scheduleAt.getTime() + 3_000),
-    ).due;
-    expect(withGuestPile.slice(0, 10)).toBe(familyOnlyDue.slice(0, 10));
-
-    const originalKeys = {
-      BURROW_GEMINI_KEY: process.env.BURROW_GEMINI_KEY,
-      BURROW_OPENAI_KEY: process.env.BURROW_OPENAI_KEY,
-      BURROW_ANTHROPIC_KEY: process.env.BURROW_ANTHROPIC_KEY,
-    };
-    delete process.env.BURROW_GEMINI_KEY;
-    delete process.env.BURROW_OPENAI_KEY;
-    delete process.env.BURROW_ANTHROPIC_KEY;
-    let draftResponse: Response;
-    try {
-      draftResponse = await app.fetch(request('/api/m/scriptorium/generate-set', {
-        method: 'POST',
-        cookie: keeper,
-        body: { ref: 'Philippians 4:6-7' },
-      }));
-    } finally {
-      for (const [key, value] of Object.entries(originalKeys)) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-    }
-    expect(draftResponse.status).toBe(200);
-    const draft = await json<{ payload: IlluminatorDraftPayload }>(draftResponse);
-    expect(draft.payload.learners.length).toBeGreaterThan(0);
-
     const peopleResponse = await app.fetch(request('/api/people', { cookie: keeper }));
     expect(peopleResponse.status).toBe(200);
     const people = await json<{ id: string; slug: string }[]>(peopleResponse);
@@ -220,13 +113,8 @@ describe('guest exclusion from every family-facing surface', () => {
 
     const panelResponse = await app.fetch(request('/api/panel'));
     expect(panelResponse.status).toBe(200);
-    const panel = await json<{
-      blocks: {
-        scriptorium: { people: { id: string }[] };
-      };
-    }>(panelResponse);
+    const panel = await json<{ blocks: Record<string, unknown> }>(panelResponse);
     expect(Object.keys(panel.blocks).length).toBeGreaterThan(0);
-    expect(panel.blocks.scriptorium.people.length).toBeGreaterThan(0);
 
     const perchResponse = await app.fetch(request('/api/perch', { cookie: keeper }));
     expect(perchResponse.status).toBe(200);
@@ -236,14 +124,7 @@ describe('guest exclusion from every family-facing surface', () => {
       copywork: { count: number };
     }>(perchResponse);
 
-    const familyPayloads: unknown[] = [
-      progress,
-      ladder.ladder,
-      draft.payload.learners,
-      people,
-      panel,
-      perch,
-    ];
+    const familyPayloads: unknown[] = [people, panel, perch];
     expect(familyPayloads.length).toBeGreaterThan(0);
     for (const payload of familyPayloads) {
       const serialized = JSON.stringify(payload);

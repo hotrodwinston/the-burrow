@@ -1,9 +1,8 @@
 /**
  * The person mark (run ISA wall-kit F1, ISC-10): the one
  * component that draws a family member wherever the wall shows a person. It
- * stands in a girl's progress ring on the home board (TasksCard), beside each
- * name in FAMILY's Remembrall rows (WallFamily), and in each ring an event's
- * row wears (EventPeople, through FaceRing).
+ * stands in a girl's progress ring on the home board (TasksCard) and in each
+ * ring an event's row wears (EventPeople, through FaceRing).
  *
  * `face` is the wall address of the face a parent chose for this person (a
  * crop served by the faces read, lane C). Left out, it is the face the wall's

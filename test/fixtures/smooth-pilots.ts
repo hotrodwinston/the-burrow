@@ -15,9 +15,7 @@ export function pilotAnswers(): Record<string, unknown> {
   const events = (span: { from: string; to: string }) => `/api/m/calendar/events?from=${encodeURIComponent(span.from)}&to=${encodeURIComponent(span.to)}`;
   return {
     '/api/m/grocery/state': { viewer: { user_id: PILOT_ME.id }, items: [{ id: 'g1', name: 'Synthetic oats', qty_note: null, added_by_name: 'Synthetic Reader', requesters: [], created_at: '2026-11-12T10:00:00Z' }], history_names: [] },
-    '/api/m/scriptorium/decks': [{ id: 'deck_syn', slug: 'synthetic-deck', name: 'Synthetic deck of verses', description: null, created_by: null, notes: 3, members: 1, studying: 1, learn_in_order: false }],
-    '/api/home': { nav: [], widgets: { scriptorium: { due: 4, mastered: 0, verses: 1, studied_today: { reviews: 0, minutes: 0 }, decks: [{ id: 'deck_syn', name: 'Synthetic deck of verses', due: 4, fresh: 1 }] }, telly: { line: 'never kept' } } },
-    [`/api/m/scriptorium/ladder?user=${PILOT_ME.id}`]: { ladder: [] },
+    '/api/home': { nav: [], widgets: { grocery: { needs: 1 }, telly: { line: 'never kept' } } },
     [events(month)]: range(month),
     [events(week)]: range(week),
   };

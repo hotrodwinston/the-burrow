@@ -119,7 +119,7 @@ describe('the lane is on', () => {
     expect(motion.READY).toBe(true);
     expect(motion.MIGRATIONS).toEqual([]);
     expect(pensieve.migrations.map((m) => m.name).filter((name) => name.includes('motion'))).toEqual([]);
-    expect(pensieve.routes.filter((route) => route.path.includes('motion'))).toEqual([]);
+    expect((pensieve.routes ?? []).filter((route) => route.path.includes('motion'))).toEqual([]);
     const h = await house();
     const tables = h.db.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%motion%'").all();
     expect(tables).toEqual([]);

@@ -57,7 +57,7 @@ function plantToken(app: App, name: string, boundTo: string | null): string {
       name,
       sha256(raw),
       'core:read core:write owlery:read owlery:write ' +
-        'map:read map:write scriptorium:read scriptorium:write',
+        'map:read map:write tasks:read tasks:write',
       boundTo,
       new Date().toISOString(),
     );
@@ -110,11 +110,11 @@ const SITES = [
     keeperMayName: false,
   },
   {
-    site: 'scriptorium /ladder',
-    path: '/api/m/scriptorium/ladder',
+    site: 'tasks /today',
+    path: '/api/m/tasks/today',
     method: 'GET',
     body: undefined as unknown,
-    keeperMayName: true,
+    keeperMayName: false,
   },
   {
     site: 'core /api/home',
@@ -175,7 +175,7 @@ describe('An agent acts only as the person it is bound to (ISC-532)', () => {
     app.db.close();
   });
 
-  test('a Keeper-bound token reaches further only where a Keeper already could', async () => {
+  test('a Keeper-bound token reaches no further: every remaining site refuses naming another person', async () => {
     const app = freshApp();
     const maya = userId('Maya');
     claimOwl(app.db, userId('Nora'), 1, 'Nora Sweep');
@@ -191,35 +191,8 @@ describe('An agent acts only as the person it is bound to (ISC-532)', () => {
       seen.push(`${site} → ${response.status}`);
       want.push(`${site} → ${keeperMayName ? 200 : 403}`);
     }
-    expect(new Set(want.map((line) => line.slice(-3))).size).toBe(2);
+    expect(want.every((line) => line.endsWith('403'))).toBe(true);
     expect(seen).toEqual(want);
-
-    updateUser(app.db, userId('Alex'), { role: 'member' });
-    const widening = SITES.filter((s) => s.keeperMayName);
-    expect(widening.length).toBeGreaterThan(0);
-    for (const { site, path, method, body } of widening) {
-      const join = path.includes('?') ? '&' : '?';
-      const after = await call(app, `${path}${join}user=${maya}`, { bearer: keeper }, method, body);
-      expect(`${site} demoted → ${after.status}`).toBe(`${site} demoted → 403`);
-    }
-    app.db.close();
-  });
-
-  test('ISC-534 the EIGHTH site: scriptorium /decks names only its own person', async () => {
-    const app = freshApp();
-    const nora = userId('Nora');
-    const hers = plantToken(app, 'nora decks', nora);
-    const unbound = plantToken(app, 'unbound decks', null);
-    const path = '/api/m/scriptorium/decks';
-
-    expect((await call(app, path, { bearer: hers })).status).toBe(200);
-    expect((await call(app, `${path}?user=${nora}`, { bearer: hers })).status).toBe(200);
-    const forged = await call(app, `${path}?user=${userId('Maya')}`, { bearer: hers });
-    expect(forged.status).toBe(403);
-    expect(((await forged.json()) as { message: string }).message).toBe(
-      'a bound token acts only as its own person',
-    );
-    expect((await call(app, `${path}?user=${nora}`, { bearer: unbound })).status).toBe(403);
     app.db.close();
   });
 

@@ -13,13 +13,11 @@ import './tick.css';
 /** The ids of the tick inventory (tools/ticks.ts INVENTORY), the corpus ISC-59 to ISC-63 and ISC-60's Decisions check
  *  read, for every type a TickGuard serves (§11.2). Same words, so Decisions, the probe and the code name one thing. */
 export type TickType = 'task' | 'task-upnext' | 'habit' | 'task-step' | 'wall-task' | 'grocery' | 'prayer-request'
-  | 'prayer-book' | 'prayer-gc' | 'training-meal' | 'training-movement' | 'margin-react' | 'shelf-study';
+  | 'prayer-book' | 'prayer-gc' | 'training-meal' | 'training-movement' | 'margin-react';
 
 /** The types that paint before the server answers (ISC-61, ISC-62). ISA Decisions 2026-11-13 07:50 names grocery: it
- *  already shows checked before the answer on today's app. The study pill joins it (the fix5 ruling, run Decisions): it
- *  has always shown its new state at the tap, and the guard now puts it back when the save fails. Every other type
- *  waits for the server. */
-export const TICK_AHEAD: ReadonlySet<TickType> = new Set<TickType>(['grocery', 'shelf-study']);
+ *  already shows checked before the answer on today's app. Every other type waits for the server. */
+export const TICK_AHEAD: ReadonlySet<TickType> = new Set<TickType>(['grocery']);
 
 /** How long after an accepted tap a second tap at the same spot still counts as the same double tap. Phones settle a
  *  double tap in about 300 ms; the walk taps at 40, 120 and 250 ms; 500 ms is the longest common desktop setting. */

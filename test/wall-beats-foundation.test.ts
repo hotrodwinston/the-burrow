@@ -80,7 +80,7 @@ describe('a module route sees the address the request came from', () => {
         return { ok: true };
       },
     };
-    calendar.routes.push(probe);
+    calendar.routes!.push(probe);
     try {
       const ask = (ip?: string) =>
         app.fetch(new Request('http://burrow.local/api/m/calendar/address-probe', { headers: { cookie } }), ip);
@@ -88,10 +88,10 @@ describe('a module route sees the address the request came from', () => {
       expect((await ask('198.51.100.204')).status).toBe(200);
       expect((await ask()).status).toBe(200);
     } finally {
-      calendar.routes.splice(calendar.routes.indexOf(probe), 1);
+      calendar.routes!.splice(calendar.routes!.indexOf(probe), 1);
     }
     expect(seen).toEqual(['192.0.2.42', '198.51.100.204', '127.0.0.1']);
-    expect(calendar.routes.some(({ path }) => path === '/address-probe')).toBe(false);
+    expect((calendar.routes ?? []).some(({ path }) => path === '/address-probe')).toBe(false);
     app.db.close();
   });
 });

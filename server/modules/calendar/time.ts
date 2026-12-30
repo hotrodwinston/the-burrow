@@ -6,8 +6,7 @@
  * file is `Intl` arithmetic — no dependency, no offset table, and no assumption
  * that a day is 24 hours long (it isn't, twice a year).
  *
- * `server/modules/scriptorium/day.ts` pins its TZ at module load because its
- * callers are long-lived. This one reads the environment per call so a test can
+ * This reads the environment per call so a test can
  * stand in a different zone without a fresh process.
  */
 

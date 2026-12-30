@@ -101,12 +101,14 @@ describe('the wall panel and the home screen gain a block, and nothing else move
       .then((res) => res.json())) as { today: string; blocks: Record<string, unknown> };
 
     const expected = Object.fromEntries(
-      withoutCalendar()
-        .filter(({ panel }) => panel)
-        .map((module) => [
-          module.id,
-          module.panel!({ db: app.db, userId: '', today: new Date(NOW) }),
-        ]),
+      await Promise.all(
+        withoutCalendar()
+          .filter(({ panel }) => panel)
+          .map(async (module) => [
+            module.id,
+            await module.panel!({ db: app.db, userId: '', today: new Date(NOW) }),
+          ]),
+      ),
     );
 
     // Audit the audit: the comparison must be over a real, populated payload.
@@ -147,13 +149,15 @@ describe('the wall panel and the home screen gain a block, and nothing else move
 
     const alex = userId('Alex');
     const expected = Object.fromEntries(
-      withoutCalendar().map((module) => [
-        module.id,
-        module.widget({ db: app.db, userId: alex, today: new Date(NOW) }),
-      ]),
+      withoutCalendar()
+        .filter(({ widget }) => widget)
+        .map((module) => [
+          module.id,
+          module.widget!({ db: app.db, userId: alex, today: new Date(NOW) }),
+        ]),
     );
 
-    expect(Object.keys(expected).length).toBeGreaterThan(5);
+    expect(Object.keys(expected).length).toBeGreaterThan(4);
     expect(Object.keys(served.widgets)).toContain('calendar');
     for (const key of Object.keys(expected)) {
       expect({ key, widget: JSON.stringify(served.widgets[key]) }).toEqual({
@@ -177,7 +181,7 @@ describe('the wall panel and the home screen gain a block, and nothing else move
     const cookie = sessionFor(app, 'Alex');
     const today = new Date(NOW);
 
-    const widget = JSON.stringify(calendar.widget({ db: app.db, userId: userId('Alex'), today }));
+    const widget = JSON.stringify(calendar.widget!({ db: app.db, userId: userId('Alex'), today }));
     // The wall's panel is the same day plus the fields only the wall reads (Phase 56 lane D4's countdowns).
     const wall = calendar.panel!({ db: app.db, userId: '', today }) as Record<string, unknown>;
     const { countdowns: _countdowns, ...day } = wall;

@@ -37,7 +37,7 @@ function actor(id: string, role: 'admin' | 'member' = 'member'): Actor {
 }
 
 async function state(db: ReturnType<typeof openDb>, viewer: Actor) {
-  const route = grocery.routes.find(
+  const route = (grocery.routes ?? []).find(
     ({ method, path }) => method === 'GET' && path === '/state',
   )!;
   return route.handler({
@@ -80,7 +80,7 @@ describe('grocery module skeleton', () => {
       'grocery/003_dinner.sql',
     ]);
     expect(
-      grocery.routes.map(({ method, path, scope, admin }) => ({
+      (grocery.routes ?? []).map(({ method, path, scope, admin }) => ({
         method,
         path,
         scope,
@@ -145,7 +145,7 @@ describe('grocery module skeleton', () => {
       ...empty,
     });
 
-    expect(grocery.widget({ db, userId: alex, today: new Date() })).toEqual({
+    expect(grocery.widget!({ db, userId: alex, today: new Date() })).toEqual({
       needs: 0,
     });
     expect(grocery.panel!({ db, userId: alex, today: new Date() })).toEqual({

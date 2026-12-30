@@ -1,0 +1,203 @@
+/* THE ROOMS DESK — assign each smart home item to a room.
+
+   The page sits on the ground, so its masthead, count, notices and empty
+   lines use --on-* ink. Every card paints itself, so text in a card uses
+   --ink* tokens. Nothing here transitions a colour. */
+
+.map-keeper {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 780px;
+  margin: 0 auto;
+  padding-bottom: var(--sp-7);
+  color: var(--on-bg);
+}
+
+.map-keeper *,
+.map-keeper *::before,
+.map-keeper *::after {
+  box-sizing: border-box;
+}
+
+.map-keeper .subline {
+  text-wrap: balance;
+}
+
+.map-keeper-stack {
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--sp-4);
+}
+
+.map-keeper-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+}
+
+.map-keeper-count {
+  margin: 0;
+  color: var(--on-bg-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.map-keeper-notice,
+.map-keeper-empty {
+  margin: 0 0 var(--sp-4);
+  color: var(--on-bg-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.map-keeper-refresh,
+.map-keeper-action {
+  min-height: var(--tap-target);
+  padding: var(--sp-2) var(--sp-4);
+  cursor: pointer;
+  touch-action: manipulation;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.map-keeper-refresh:disabled {
+  cursor: default;
+  color: var(--ink-2);
+}
+
+.map-keeper-refresh:focus-visible,
+.map-keeper-action:focus-visible,
+.map-keeper-filter-buttons button:focus-visible,
+.map-keeper-room select:focus-visible,
+.map-keeper-search input:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+.map-keeper-filters {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-4);
+  color: var(--ink);
+}
+
+.map-keeper-search {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.map-keeper-search input,
+.map-keeper-room select {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.map-keeper-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.map-keeper-filter-buttons button {
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.map-keeper-filter-buttons button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.map-keeper-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-keeper-row {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--ink);
+}
+
+.map-keeper-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.map-keeper-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.map-keeper-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.map-keeper-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.map-keeper-copy small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.map-keeper-room {
+  display: grid;
+  gap: 4px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+@media (min-width: 640px) {
+  .map-keeper-row {
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    align-items: center;
+  }
+}

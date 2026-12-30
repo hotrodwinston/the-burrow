@@ -28,17 +28,17 @@ const session = (h: ReturnType<typeof zoneHouse>) => h.app.db.query<any, []>('SE
 // ── F0 · cross-cutting ───────────────────────────────────────────────────────
 
 test('C1: Zone Mode adds no registry entry and moves no registry position', () => {
-  expect(MODULES[5]).toBe(tasks);
-  expect(MODULES[6]!.id).toBe('map');
+  expect(MODULES[4]).toBe(tasks);
+  expect(MODULES[5]!.id).toBe('map');
   expect(MODULES.filter(m => /zone/i.test(m.id) || /zone/i.test(m.title))).toEqual([]);
   expect(MODULES.filter(m => m.id === 'tasks')).toHaveLength(1);
-  const zoneRoutes = tasks.routes.filter(r => r.path.startsWith('/zone-mode')).map(r => `${r.method} ${r.path}`);
+  const zoneRoutes = (tasks.routes ?? []).filter(r => r.path.startsWith('/zone-mode')).map(r => `${r.method} ${r.path}`);
   expect(zoneRoutes).toEqual(['GET /zone-mode', 'POST /zone-mode/start', 'POST /zone-mode/stop', 'POST /zone-mode/restart', 'POST /zone-mode/extend', 'POST /zone-mode/unlock', 'POST /zone-mode/girls/:user_id/done', 'GET /zone-mode/settings', 'PATCH /zone-mode/settings']);
 });
 
 test('C2: every mutating zone-mode handler writes an audit row naming the action and the via', async () => {
   const h = zoneHouse();
-  const mutating = tasks.routes.filter(r => r.path.startsWith('/zone-mode') && r.method !== 'GET');
+  const mutating = (tasks.routes ?? []).filter(r => r.path.startsWith('/zone-mode') && r.method !== 'GET');
   expect(mutating.length).toBe(7); // + POST /zone-mode/unlock (F6), + POST /zone-mode/girls/:user_id/done (C47)
   for (const r of mutating) expect(r.handler.toString()).toContain('audit(');
   for (const action of ACTIONS) expect((await h.control(action === 'start' ? 'start' : action)).status).toBe(200);
