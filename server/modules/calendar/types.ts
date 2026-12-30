@@ -36,6 +36,11 @@ export type CalendarFeed = {
   /** ISO. null until the first successful sync. */
   last_synced_at: string | null;
   last_error: string | null;
+  /**
+   * A Keeper-only remark on a connected feed, such as an unknown time zone that
+   * fell back to the house zone. Null unless the feed is connected and has one.
+   */
+  note?: string | null;
   /** No successful sync within STALE_AFTER (2 h), or never synced. */
   stale: boolean;
 };

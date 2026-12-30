@@ -403,6 +403,33 @@ describe('grid: a month of events in a Sunday-to-Saturday grid (ISC-102)', () =>
     expect((html.match(/<button type="button" class="wall-month-cell[^"]*" data-month-day="/g) ?? []).length).toBe(35);
   });
 
+  test('grid: added calendars name and colour their events on the month and the open day', () => {
+    const school: CalendarFeed = {
+      id: 'extra-1', label: 'School', person: null, state: 'connected',
+      account_email: null, last_synced_at: FRESH, last_error: null, stale: false,
+    };
+    const extraChip: WallMonthEvent = { ...ev('s', '2026-11-04', '15:00', 'Picture day'), id: 'extra-1:s', feed: 'extra-1' };
+    const extraBar: WallMonthEvent = { ...span('p', ['2026-11-05'], 'No school'), id: 'extra-1:p', feed: 'extra-1' };
+    const data = answer('2026-11', [...NOVEMBER, extraChip, extraBar], { feeds: [...feeds(), school] });
+    const m = model(data);
+    const cell = cells(m).find((c) => c.day === '2026-11-04')!;
+    const chip = cell.chips.find((c) => c.title === 'Picture day')!;
+    expect(chip.work).toBe(false);
+    expect(chip.extra).toEqual({ feed: 'extra-1', label: 'School' });
+    const bar = m.weeks.flatMap((week) => week.bars).find((b) => b.title === 'No school')!;
+    expect(bar.extra).toEqual({ feed: 'extra-1', label: 'School' });
+    const card = dayCard('2026-11-04', data, null, NOW, false);
+    expect(card.rows.find((row) => row.title === 'Picture day')!.extra).toEqual({ feed: 'extra-1', label: 'School' });
+
+    const html = renderToStaticMarkup(createElement(WallMonth, { model: m, data, kept: null, failed: false, now: NOW, visible: false }));
+    expect(html).toContain('data-feed="extra-1"');
+    expect(html).toContain('wall-month-extra-tag');
+    expect(html).toContain('>School<');
+    const sheet = renderToStaticMarkup(createElement(WallDaySheet, { card, mark: 'DAD', onClose: () => undefined }));
+    expect(sheet).toContain('class="wall-month-tag wall-month-extra-tag" data-feed="extra-1">School</span>Picture day');
+    expect(CSS()).toContain('.wall-month-chip[data-feed="extra-1"]');
+  });
+
   test('grid: six-week months get six rows, and a month the read has not answered still draws every day', () => {
     const january = model(null, { year: 2027, month: 0 });
     expect(january.weeks).toHaveLength(6);

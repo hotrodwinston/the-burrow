@@ -147,12 +147,13 @@ function MonthFaces({ title, work, model, size }: { title: string; work: boolean
 function Chip({ chip, work, model }: { chip: MonthChip; work: string; model: MonthModel }) {
   const owner = workOwner(work);
   return (
-    <div className={`wall-month-chip${chip.work ? ' is-work' : ''}${chip.done ? ' is-done' : ''}${chip.dates ? ' has-dates' : ''}`} data-month-chip="">
+    <div className={`wall-month-chip${chip.work ? ' is-work' : ''}${chip.extra ? ' is-extra' : ''}${chip.done ? ' is-done' : ''}${chip.dates ? ' has-dates' : ''}`} data-feed={chip.extra?.feed} data-month-chip="">
       <span>
         <time>{chip.time}</time>
         {/* Real spaces either side of the dates, so the line breaks between words, never inside the title. */}
         {chip.dates ? <>{' '}<time className="wall-month-dates">{chip.dates}</time>{' '}</> : null}
         {chip.work ? <WorkCase label={owner ? `${owner}'s work` : 'Work'} /> : null}
+        {chip.extra ? <span className="wall-month-tag wall-month-extra-tag" data-feed={chip.extra.feed}>{chip.extra.label}</span> : null}
         {chip.title}
       </span>
       <MonthFaces title={chip.title} work={chip.work} model={model} size="chip" />
@@ -161,12 +162,13 @@ function Chip({ chip, work, model }: { chip: MonthChip; work: string; model: Mon
 }
 
 function Bar({ bar, mark, model }: { bar: MonthBar; mark: string; model: MonthModel }) {
-  const cls = ['wall-month-bar', bar.past ? 'is-past' : bar.work ? 'is-work' : 'is-family', bar.startsHere ? '' : 'runs-in', bar.endsHere ? '' : 'runs-on']
+  const cls = ['wall-month-bar', bar.past ? 'is-past' : bar.extra ? 'is-extra' : bar.work ? 'is-work' : 'is-family', bar.startsHere ? '' : 'runs-in', bar.endsHere ? '' : 'runs-on']
     .filter(Boolean).join(' ');
   return (
-    <div className={cls} data-month-bar={bar.id} style={{ gridColumn: `${bar.from + 1} / ${bar.to + 2}`, gridRow: bar.lane + 2 }}>
+    <div className={cls} data-feed={bar.extra?.feed} data-month-bar={bar.id} style={{ gridColumn: `${bar.from + 1} / ${bar.to + 2}`, gridRow: bar.lane + 2 }}>
       {bar.startsHere ? null : <Arrow way="left" />}
       {bar.work ? <b className="wall-month-tag">{mark}</b> : null}
+      {bar.extra ? <b className="wall-month-tag wall-month-extra-tag">{bar.extra.label}</b> : null}
       <span className="wall-month-bar-title">
         {bar.title}
         {bar.range ? <span className="wall-month-range"> · {bar.range}</span> : null}
@@ -466,8 +468,9 @@ export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra =
           {card.rows.length === 0 ? <p className="wall-month-none">{card.none}</p> : drawn.map((row) => (
             <div
               key={row.id}
-              className={`wall-month-row${row.work ? ' is-work' : ''}${row.done ? ' is-done' : ''}${row.next ? ' is-next' : ''}${faces ? ' has-faces' : ''}`}
+              className={`wall-month-row${row.work ? ' is-work' : ''}${row.extra ? ' is-extra' : ''}${row.done ? ' is-done' : ''}${row.next ? ' is-next' : ''}${faces ? ' has-faces' : ''}`}
               data-month-row=""
+              data-feed={row.extra?.feed}
               // A window into a row no page holds whole: moved up to this window's start; the box clips (no scroll).
               style={shown.shift > 0 ? { translate: `0px ${-shown.shift}px` } : undefined}
             >
@@ -475,6 +478,7 @@ export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra =
               <b>
                 {rowLead(row) ? <small>{rowLead(row)}</small> : null}
                 {row.work ? <span className="wall-month-tag">{mark}</span> : null}
+                {row.extra ? <span className="wall-month-tag wall-month-extra-tag" data-feed={row.extra.feed}>{row.extra.label}</span> : null}
                 {row.title}
               </b>
               {faces ? <span className="wall-month-row-faces"><EventPeople title={row.title} past={row.done} work={row.work ? card.workPerson ?? null : null} /></span> : null}

@@ -77,9 +77,12 @@
 .cal-legend-row[data-feed="work"] .cal-legend-swatch {
   background-color: var(--on-cal-work);
 }
-.cal-legend-row[data-feed^="extra-"] .cal-legend-swatch {
-  background-color: var(--accent-2);
-}
+.cal-legend-row[data-feed="extra-1"] .cal-legend-swatch { background-color: var(--on-cal-extra-1); }
+.cal-legend-row[data-feed="extra-2"] .cal-legend-swatch { background-color: var(--on-cal-extra-2); }
+.cal-legend-row[data-feed="extra-3"] .cal-legend-swatch { background-color: var(--on-cal-extra-3); }
+.cal-legend-row[data-feed="extra-4"] .cal-legend-swatch { background-color: var(--on-cal-extra-4); }
+.cal-legend-row[data-feed="extra-5"] .cal-legend-swatch { background-color: var(--on-cal-extra-5); }
+.cal-legend-row[data-feed="extra-6"] .cal-legend-swatch { background-color: var(--on-cal-extra-6); }
 
 .cal-legend-label {
   color: var(--on-bg);
@@ -89,7 +92,12 @@
 
 .cal-legend-row[data-feed="family"] .cal-legend-label { color: var(--on-cal-family); }
 .cal-legend-row[data-feed="work"] .cal-legend-label { color: var(--on-cal-work); }
-.cal-legend-row[data-feed^="extra-"] .cal-legend-label { color: var(--accent-2); }
+.cal-legend-row[data-feed="extra-1"] .cal-legend-label { color: var(--on-cal-extra-1); }
+.cal-legend-row[data-feed="extra-2"] .cal-legend-label { color: var(--on-cal-extra-2); }
+.cal-legend-row[data-feed="extra-3"] .cal-legend-label { color: var(--on-cal-extra-3); }
+.cal-legend-row[data-feed="extra-4"] .cal-legend-label { color: var(--on-cal-extra-4); }
+.cal-legend-row[data-feed="extra-5"] .cal-legend-label { color: var(--on-cal-extra-5); }
+.cal-legend-row[data-feed="extra-6"] .cal-legend-label { color: var(--on-cal-extra-6); }
 
 .cal-legend-note {
   color: var(--on-bg-2);
@@ -330,7 +338,12 @@
 
 .cal-chip[data-feed="family"] { color: var(--cal-family); }
 .cal-chip[data-feed="work"] { color: var(--cal-work); }
-.cal-chip[data-feed^="extra-"] { color: var(--cal-work); }
+.cal-chip[data-feed="extra-1"] { color: var(--cal-extra-1); }
+.cal-chip[data-feed="extra-2"] { color: var(--cal-extra-2); }
+.cal-chip[data-feed="extra-3"] { color: var(--cal-extra-3); }
+.cal-chip[data-feed="extra-4"] { color: var(--cal-extra-4); }
+.cal-chip[data-feed="extra-5"] { color: var(--cal-extra-5); }
+.cal-chip[data-feed="extra-6"] { color: var(--cal-extra-6); }
 
 .cal-chip-dot {
   width: 7px;
@@ -434,7 +447,12 @@
 
 .cal-wk-chip[data-feed="family"] { color: var(--cal-family); }
 .cal-wk-chip[data-feed="work"] { color: var(--cal-work); }
-.cal-wk-chip[data-feed^="extra-"] { color: var(--cal-work); }
+.cal-wk-chip[data-feed="extra-1"] { color: var(--cal-extra-1); }
+.cal-wk-chip[data-feed="extra-2"] { color: var(--cal-extra-2); }
+.cal-wk-chip[data-feed="extra-3"] { color: var(--cal-extra-3); }
+.cal-wk-chip[data-feed="extra-4"] { color: var(--cal-extra-4); }
+.cal-wk-chip[data-feed="extra-5"] { color: var(--cal-extra-5); }
+.cal-wk-chip[data-feed="extra-6"] { color: var(--cal-extra-6); }
 
 .cal-wk-time {
   margin-right: .3em;
@@ -526,7 +544,12 @@
 
 .cal-detail-item[data-feed="family"] { border-left-color: var(--cal-family); }
 .cal-detail-item[data-feed="work"] { border-left-color: var(--cal-work); }
-.cal-detail-item[data-feed^="extra-"] { border-left-color: var(--cal-work); }
+.cal-detail-item[data-feed="extra-1"] { border-left-color: var(--cal-extra-1); }
+.cal-detail-item[data-feed="extra-2"] { border-left-color: var(--cal-extra-2); }
+.cal-detail-item[data-feed="extra-3"] { border-left-color: var(--cal-extra-3); }
+.cal-detail-item[data-feed="extra-4"] { border-left-color: var(--cal-extra-4); }
+.cal-detail-item[data-feed="extra-5"] { border-left-color: var(--cal-extra-5); }
+.cal-detail-item[data-feed="extra-6"] { border-left-color: var(--cal-extra-6); }
 
 .cal-detail-time {
   color: var(--ink-2);
@@ -543,7 +566,12 @@
 
 .cal-detail-item[data-feed="family"] .cal-detail-feed { color: var(--cal-family); }
 .cal-detail-item[data-feed="work"] .cal-detail-feed { color: var(--cal-work); }
-.cal-detail-item[data-feed^="extra-"] .cal-detail-feed { color: var(--cal-work); }
+.cal-detail-item[data-feed="extra-1"] .cal-detail-feed { color: var(--cal-extra-1); }
+.cal-detail-item[data-feed="extra-2"] .cal-detail-feed { color: var(--cal-extra-2); }
+.cal-detail-item[data-feed="extra-3"] .cal-detail-feed { color: var(--cal-extra-3); }
+.cal-detail-item[data-feed="extra-4"] .cal-detail-feed { color: var(--cal-extra-4); }
+.cal-detail-item[data-feed="extra-5"] .cal-detail-feed { color: var(--cal-extra-5); }
+.cal-detail-item[data-feed="extra-6"] .cal-detail-feed { color: var(--cal-extra-6); }
 
 .cal-detail-where {
   color: var(--ink-2);
@@ -643,7 +671,12 @@
 
 .cal-keeper-feed[data-feed="family"] .cal-keeper-feed-head h3 { color: var(--cal-family); }
 .cal-keeper-feed[data-feed="work"] .cal-keeper-feed-head h3 { color: var(--cal-work); }
-.cal-keeper-feed[data-feed^="extra-"] .cal-keeper-feed-head h3 { color: var(--cal-work); }
+.cal-keeper-feed[data-feed="extra-1"] .cal-keeper-feed-head h3 { color: var(--cal-extra-1); }
+.cal-keeper-feed[data-feed="extra-2"] .cal-keeper-feed-head h3 { color: var(--cal-extra-2); }
+.cal-keeper-feed[data-feed="extra-3"] .cal-keeper-feed-head h3 { color: var(--cal-extra-3); }
+.cal-keeper-feed[data-feed="extra-4"] .cal-keeper-feed-head h3 { color: var(--cal-extra-4); }
+.cal-keeper-feed[data-feed="extra-5"] .cal-keeper-feed-head h3 { color: var(--cal-extra-5); }
+.cal-keeper-feed[data-feed="extra-6"] .cal-keeper-feed-head h3 { color: var(--cal-extra-6); }
 
 .cal-keeper-extra {
   min-width: 0;
@@ -683,6 +716,22 @@
   border-top: 1px solid var(--line-soft);
 }
 
+.cal-keeper-confirm,
+.cal-keeper-extra-edit {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.cal-keeper-confirm-text {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .cal-keeper-state {
   color: var(--ink-2);
   font-size: 12px;
@@ -715,6 +764,12 @@
 .cal-keeper-error {
   margin: var(--sp-3) 0 0;
   color: var(--accent-ink);
+  font-size: 13px;
+}
+
+.cal-keeper-note {
+  margin: var(--sp-3) 0 0;
+  color: var(--ink-2);
   font-size: 13px;
 }
 

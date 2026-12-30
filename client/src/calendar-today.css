@@ -147,6 +147,32 @@
   color: var(--on-cal-work, var(--on-accent));
 }
 
+.cal-event-card[data-cal-feed='extra-1'] .cal-title,
+.cal-event-card[data-cal-feed='extra-1'] .cal-feed-label { color: var(--cal-extra-1); }
+.cal-event-card[data-cal-feed='extra-2'] .cal-title,
+.cal-event-card[data-cal-feed='extra-2'] .cal-feed-label { color: var(--cal-extra-2); }
+.cal-event-card[data-cal-feed='extra-3'] .cal-title,
+.cal-event-card[data-cal-feed='extra-3'] .cal-feed-label { color: var(--cal-extra-3); }
+.cal-event-card[data-cal-feed='extra-4'] .cal-title,
+.cal-event-card[data-cal-feed='extra-4'] .cal-feed-label { color: var(--cal-extra-4); }
+.cal-event-card[data-cal-feed='extra-5'] .cal-title,
+.cal-event-card[data-cal-feed='extra-5'] .cal-feed-label { color: var(--cal-extra-5); }
+.cal-event-card[data-cal-feed='extra-6'] .cal-title,
+.cal-event-card[data-cal-feed='extra-6'] .cal-feed-label { color: var(--cal-extra-6); }
+
+.cal-event-ground[data-cal-feed='extra-1'] .cal-title,
+.cal-event-ground[data-cal-feed='extra-1'] .cal-feed-label { color: var(--on-cal-extra-1); }
+.cal-event-ground[data-cal-feed='extra-2'] .cal-title,
+.cal-event-ground[data-cal-feed='extra-2'] .cal-feed-label { color: var(--on-cal-extra-2); }
+.cal-event-ground[data-cal-feed='extra-3'] .cal-title,
+.cal-event-ground[data-cal-feed='extra-3'] .cal-feed-label { color: var(--on-cal-extra-3); }
+.cal-event-ground[data-cal-feed='extra-4'] .cal-title,
+.cal-event-ground[data-cal-feed='extra-4'] .cal-feed-label { color: var(--on-cal-extra-4); }
+.cal-event-ground[data-cal-feed='extra-5'] .cal-title,
+.cal-event-ground[data-cal-feed='extra-5'] .cal-feed-label { color: var(--on-cal-extra-5); }
+.cal-event-ground[data-cal-feed='extra-6'] .cal-title,
+.cal-event-ground[data-cal-feed='extra-6'] .cal-feed-label { color: var(--on-cal-extra-6); }
+
 /* ---------------- the honest quiet states ---------------- */
 
 .cal-empty,

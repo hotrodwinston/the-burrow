@@ -250,6 +250,22 @@ export function calendarHealth(feeds: readonly CalendarFeed[], zone: string): Ca
  */
 export type KeptState = 'kept' | 'before' | 'after' | 'unread' | 'unknown';
 
+/** An added public calendar: which slot it is, for its colour, and the name the household gave it. */
+export type MonthExtra = { feed: CalendarFeed['id']; label: string };
+
+/** The added calendar an event belongs to, or null for Family and Work. */
+function extraOf(event: WallMonthEvent, feeds: readonly CalendarFeed[]): MonthExtra | null {
+  if (!event.feed.startsWith('extra-')) return null;
+  const label = feeds.find((feed) => feed.id === event.feed)?.label?.trim() || 'Added calendar';
+  return { feed: event.feed, label };
+}
+
+/** The optional `extra` field for a model item: only added calendars carry it. */
+function extraField(event: WallMonthEvent, feeds: readonly CalendarFeed[]): { extra?: MonthExtra } {
+  const extra = extraOf(event, feeds);
+  return extra ? { extra } : {};
+}
+
 export type MonthChip = {
   id: string;
   title: string;
@@ -261,6 +277,8 @@ export type MonthChip = {
   /** A timed event a week or longer, on its first and last day: its dates beside its time. Otherwise null. */
   dates: string | null;
   work: boolean;
+  /** Added calendar only: its slot and name, so the line names and colours it. */
+  extra?: MonthExtra;
   /** Today, and already over: struck, listed last, folded first. */
   done: boolean;
 };
@@ -269,6 +287,8 @@ export type MonthBar = {
   id: string;
   title: string;
   work: boolean;
+  /** Added calendar only: its slot and name, so the bar names and colours it. */
+  extra?: MonthExtra;
   /** 0 to 6: the columns this week the bar lies across. */
   from: number;
   to: number;
@@ -386,6 +406,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
   const grid = monthWeeks(cursor);
   const inMonth = (day: string) => day.slice(0, 7) === key;
   const events = data && data.month === key ? [...data.events].sort(byStart) : [];
+  const feeds = data && data.month === key ? data.feeds : [];
   const health = data ? calendarHealth(data.feeds, data.tz) : null;
   const thisSunday = addDays(today, -noonUtc(today).getUTCDay());
   const anyAhead = grid.some((week) => week[0]! >= thisSunday);
@@ -416,6 +437,7 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
         id: event.id,
         title: event.title,
         work: event.feed === 'work',
+        ...extraField(event, feeds),
         from,
         to,
         lane,
@@ -440,12 +462,13 @@ export function buildMonth({ cursor, data, kept, now, failed }: MonthInput): Mon
         title: event.title,
         ...chipTime(event, day),
         work: event.feed === 'work',
+        ...extraField(event, feeds),
         done: isToday && eventDone(event, now),
       }));
       // Today lists what is still to come first; what is over goes last, struck, and folds first.
       if (isToday) timed.sort((a, b) => Number(a.done) - Number(b.done));
       const spilled = (overflow.get(day) ?? []).map((event): MonthChip => ({
-        id: event.id, title: event.title, time: 'All day', dates: longDates(event), work: event.feed === 'work', done: false,
+        id: event.id, title: event.title, time: 'All day', dates: longDates(event), work: event.feed === 'work', ...extraField(event, feeds), done: false,
       }));
       const top = bars.reduce((lane, bar) => (bar.from <= column && bar.to >= column ? Math.max(lane, bar.lane) : lane), -1);
       return {
@@ -669,7 +692,7 @@ export function capLanes(week: MonthWeek, lanes: number): MonthWeek {
     days: week.days.map((cell) => ({
       ...cell,
       chips: [
-        ...moved.filter((bar) => covers(bar, cell.column)).map((bar): MonthChip => ({ id: bar.id, title: bar.title, time: 'All day', dates: bar.dates ?? null, work: bar.work, done: false })),
+        ...moved.filter((bar) => covers(bar, cell.column)).map((bar): MonthChip => ({ id: bar.id, title: bar.title, time: 'All day', dates: bar.dates ?? null, work: bar.work, ...(bar.extra ? { extra: bar.extra } : {}), done: false })),
         ...cell.chips,
       ],
       listRow: bars.reduce((row, bar) => (covers(bar, cell.column) ? Math.max(row, bar.lane + 1) : row), 0),
@@ -693,6 +716,8 @@ export type DayRow = {
   time: string;
   title: string;
   work: boolean;
+  /** Added calendar only: its slot and name, so the row names and colours it. */
+  extra?: MonthExtra;
   done: boolean;
   next: boolean;
   /** 'Day 2 of 3' on an event over several days; 'Next up' is shown in its place on the next one. */
@@ -773,6 +798,7 @@ export function dayCard(day: string, data: WallCalendarMonth | null, kept: KeptW
       : timedPart(event, day),
     title: event.title,
     work: event.feed === 'work',
+    ...extraField(event, data.feeds),
     done: isToday && eventDone(event, now),
     next: event === next,
     nth: event.days.length > 1 ? `Day ${event.days.indexOf(day) + 1} of ${event.days.length}` : null,

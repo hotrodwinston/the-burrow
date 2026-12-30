@@ -12,6 +12,7 @@ import { allMigrations } from '../server/modules/index.ts';
 import {
   ICAL_URL_HELP,
   PUBLIC_ICAL_URL_HELP,
+  icalEventsWithWarnings,
   publicIcalUrl,
 } from '../server/modules/calendar/ical.ts';
 import {
@@ -25,7 +26,7 @@ import {
 } from '../server/modules/calendar/google.ts';
 import { dormantReason, stopCalendar, syncFeed } from '../server/modules/calendar/sync.ts';
 import { CalendarLegend } from '../client/src/screens/Calendar.tsx';
-import { CalendarKeeperView } from '../client/src/screens/CalendarKeeper.tsx';
+import { CalendarKeeperView, FeedRow } from '../client/src/screens/CalendarKeeper.tsx';
 import type { CalendarFeed, CalendarState } from '../client/src/api.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 
@@ -419,6 +420,232 @@ describe('public-link calendars through the Keeper routes', () => {
     db.close();
   });
 
+  test('tests a public link before saving, and edits a calendar name or link', async () => {
+    const app = freshApp();
+    const alex = sessionFor(app, 'Alex');
+    const nora = sessionFor(app, 'Nora');
+    setCalendarFetch(async () => new Response(upcomingIcs(), { status: 200 }));
+
+    expect((await post(app, '/api/m/calendar/feeds/test', nora, { url: PUBLIC_LINK })).status).toBe(403);
+    expect((await post(app, '/api/m/calendar/feeds/test', alex, { url: 'https://127.0.0.1/x.ics' })).status).toBe(400);
+    const tested = await post(app, '/api/m/calendar/feeds/test', alex, { url: 'webcal://school.example/calendar/term.ics' });
+    expect(tested.status).toBe(200);
+    const testedBody = await tested.json();
+    expect(testedBody).toMatchObject({ ok: true, events: 1 });
+    expect(testedBody.message).toContain('1 event');
+    expect(JSON.stringify(testedBody)).not.toContain('http');
+    expect(app.db.query('SELECT * FROM calendar_public_feeds').all()).toEqual([]);
+
+    setCalendarFetch(async () => new Response('no', { status: 404 }));
+    const failed = await post(app, '/api/m/calendar/feeds/test', alex, { url: PUBLIC_LINK });
+    expect(failed.status).toBe(200);
+    const failedBody = await failed.json();
+    expect(failedBody).toMatchObject({ ok: false, events: 0 });
+    expect(failedBody.message).toContain('refused this request (404)');
+    expect(JSON.stringify(failedBody)).not.toContain('term.ics');
+
+    setCalendarFetch(async () => new Response(upcomingIcs(), { status: 200 }));
+    expect((await post(app, '/api/m/calendar/feeds', alex, { label: 'School', url: PUBLIC_LINK })).status).toBe(200);
+    await post(app, '/api/m/calendar/feeds/extra-1/sync', alex);
+    expect(app.db.query('SELECT feed_id FROM calendar_events').all()).toEqual([{ feed_id: 'extra-1' }]);
+
+    // A rename keeps the events and the connection.
+    const renamed = await post(app, '/api/m/calendar/feeds/extra-1/edit', alex, { label: '  School   news  ' });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({ id: 'extra-1', label: 'School news' });
+    expect(app.db.query('SELECT * FROM calendar_events').all().length).toBe(1);
+
+    // Another calendar's link is refused without echoing it.
+    expect(
+      (await post(app, '/api/m/calendar/feeds', alex, { label: 'Other', url: 'https://other.example/o.ics' })).status,
+    ).toBe(200);
+    const duplicate = await post(app, '/api/m/calendar/feeds/extra-1/edit', alex, { url: 'https://other.example/o.ics' });
+    expect(duplicate.status).toBe(400);
+    expect(JSON.stringify(await duplicate.json())).not.toContain('o.ics');
+
+    // A new link clears the old mirror and starts fresh.
+    const changed = await post(app, '/api/m/calendar/feeds/extra-1/edit', alex, {
+      label: 'School',
+      url: 'https://school.example/new.ics',
+    });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({ id: 'extra-1', label: 'School', state: 'not_connected' });
+    expect(app.db.query("SELECT * FROM calendar_events WHERE feed_id = 'extra-1'").all()).toEqual([]);
+    expect(
+      app.db.query('SELECT url FROM calendar_public_feeds WHERE id = ?').get('extra-1'),
+    ).toEqual({ url: 'https://school.example/new.ics' });
+
+    const audit = app.db
+      .query<{ action: string; meta: string | null }, []>(
+        "SELECT action, meta FROM audit_log WHERE action LIKE 'calendar.feed.%' ORDER BY id",
+      )
+      .all();
+    expect(audit.map((row) => row.action)).toEqual(
+      expect.arrayContaining(['calendar.feed.test', 'calendar.feed.edit']),
+    );
+    expect(audit.map((row) => row.meta).join(' ')).not.toContain('http');
+
+    expect((await post(app, '/api/m/calendar/feeds/extra-1/edit', alex, { label: '' })).status).toBe(400);
+    expect((await post(app, '/api/m/calendar/feeds/extra-6/edit', alex, { label: 'School' })).status).toBe(404);
+    expect((await post(app, '/api/m/calendar/feeds/family/edit', alex, { label: 'School' })).status).toBe(400);
+    app.db.close();
+  });
+
+  test('a public link with an ETag is revalidated and a 304 reuses the last good copy', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    db.query(
+      'INSERT INTO calendar_public_feeds (id, label, url, created_at) VALUES (?, ?, ?, ?)',
+    ).run('extra-1', 'School', PUBLIC_LINK, new Date(NOW).toISOString());
+    seedFeeds(db, NOW);
+    const term = ics(
+      'BEGIN:VEVENT',
+      'UID:term-start@school.example',
+      'SUMMARY:Term starts',
+      'DTSTART:20260902T170000Z',
+      'DTEND:20260902T180000Z',
+      'END:VEVENT',
+    );
+    const calls: Array<{ headers: Record<string, string> }> = [];
+    let n = 0;
+    setCalendarFetch(async (_input, init) => {
+      calls.push({ headers: { ...((init?.headers ?? {}) as Record<string, string>) } });
+      n += 1;
+      if (n === 1) {
+        return new Response(term, {
+          status: 200,
+          headers: { etag: '"term-v1"', 'last-modified': 'Mon, 31 Aug 2026 10:00:00 GMT' },
+        });
+      }
+      return new Response(null, { status: 304 });
+    });
+
+    const first = await syncFeed(db, 'extra-1', NOW);
+    expect(first).toMatchObject({ feed: 'extra-1', result: 'synced', events: 1 });
+    expect(calls[0]!.headers['if-none-match']).toBeUndefined();
+
+    const second = await syncFeed(db, 'extra-1', NOW + 6 * 60_000);
+    expect(second).toMatchObject({ feed: 'extra-1', result: 'synced', events: 1 });
+    expect(calls[1]!.headers['if-none-match']).toBe('"term-v1"');
+    expect(calls[1]!.headers['if-modified-since']).toBe('Mon, 31 Aug 2026 10:00:00 GMT');
+    expect(db.query('SELECT * FROM calendar_events WHERE feed_id = ?').all('extra-1').length).toBe(1);
+    db.close();
+  });
+
+  test('keeps the ETag through a redirect and sends validators only to the final link', async () => {
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    db.query(
+      'INSERT INTO calendar_public_feeds (id, label, url, created_at) VALUES (?, ?, ?, ?)',
+    ).run('extra-1', 'School', PUBLIC_LINK, new Date(NOW).toISOString());
+    seedFeeds(db, NOW);
+    const final = 'https://cdn.school.example/term-final.ics';
+    const term = ics(
+      'BEGIN:VEVENT',
+      'UID:term-start@school.example',
+      'SUMMARY:Term starts',
+      'DTSTART:20260902T170000Z',
+      'DTEND:20260902T180000Z',
+      'END:VEVENT',
+    );
+    const calls: Array<{ url: string; headers: Record<string, string> }> = [];
+    setCalendarFetch(async (input, init) => {
+      const url = String(input);
+      const headers = { ...((init?.headers ?? {}) as Record<string, string>) };
+      calls.push({ url, headers });
+      if (url === PUBLIC_LINK) {
+        return new Response(null, { status: 302, headers: { location: final } });
+      }
+      if (url === final) {
+        if (headers['if-none-match'] === '"final-v1"') return new Response(null, { status: 304 });
+        return new Response(term, { status: 200, headers: { etag: '"final-v1"' } });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+
+    const first = await syncFeed(db, 'extra-1', NOW);
+    expect(first).toMatchObject({ feed: 'extra-1', result: 'synced', events: 1 });
+    expect(calls.map((call) => call.url)).toEqual([PUBLIC_LINK, final]);
+    expect(calls.every((call) => call.headers['if-none-match'] === undefined)).toBe(true);
+
+    const second = await syncFeed(db, 'extra-1', NOW + 6 * 60_000);
+    expect(second).toMatchObject({ feed: 'extra-1', result: 'synced', events: 1 });
+    expect(calls.slice(2).map((call) => call.url)).toEqual([PUBLIC_LINK, final]);
+    expect(calls[2]!.headers['if-none-match']).toBeUndefined();
+    expect(calls[3]!.headers['if-none-match']).toBe('"final-v1"');
+    expect(db.query('SELECT * FROM calendar_events WHERE feed_id = ?').all('extra-1').length).toBe(1);
+    db.close();
+  });
+
+  test('reads Windows and VTIMEZONE names, warns on unknown zones, and keeps the feed connected', async () => {
+    const window = {
+      fromDay: '2026-08-02',
+      toDay: '2026-10-31',
+      timeMin: '2026-08-02T05:00:00.000Z',
+      timeMax: '2026-11-01T05:00:00.000Z',
+    };
+    const event = (tzid: string) => [
+      'BEGIN:VEVENT',
+      'UID:zone@school.example',
+      'SUMMARY:Zone check',
+      `DTSTART;TZID=${tzid}:20260902T130000`,
+      `DTEND;TZID=${tzid}:20260902T140000`,
+      'END:VEVENT',
+    ];
+
+    const windows = icalEventsWithWarnings(ics(...event('Pacific Standard Time')), window);
+    expect(windows.warnings).toEqual([]);
+    expect(windows.events[0]!.start?.dateTime).toBe('2026-09-02T20:00:00.000Z');
+
+    const custom = ics(
+      'BEGIN:VTIMEZONE',
+      'TZID:Custom/Zone5',
+      'BEGIN:STANDARD',
+      'DTSTART:19700101T000000',
+      'TZOFFSETFROM:+0500',
+      'TZOFFSETTO:+0500',
+      'END:STANDARD',
+      'END:VTIMEZONE',
+      ...event('Custom/Zone5'),
+    );
+    const zoned = icalEventsWithWarnings(custom, window);
+    expect(zoned.warnings).toEqual([]);
+    expect(zoned.events[0]!.start?.dateTime).toBe('2026-09-02T08:00:00.000Z');
+
+    const unknown = icalEventsWithWarnings(ics(...event('Mars/Olympus')), window);
+    expect(unknown.warnings).toEqual(['Mars/Olympus']);
+    // Falls back to the house zone (Chicago, UTC-5 in September).
+    expect(unknown.events[0]!.start?.dateTime).toBe('2026-09-02T18:00:00.000Z');
+
+    const db = openDb(':memory:', allMigrations());
+    seedUsers(db);
+    db.query(
+      'INSERT INTO calendar_public_feeds (id, label, url, created_at) VALUES (?, ?, ?, ?)',
+    ).run('extra-1', 'School', PUBLIC_LINK, new Date(NOW).toISOString());
+    seedFeeds(db, NOW);
+    setCalendarFetch(async () => new Response(ics(...event('Mars/Olympus')), { status: 200 }));
+    const outcome = await syncFeed(db, 'extra-1', NOW);
+    expect(outcome).toMatchObject({ feed: 'extra-1', result: 'synced', events: 1 });
+    const row = db
+      .query<{ state: string; last_error: string | null; note: string | null }, []>(
+        "SELECT state, last_error, note FROM calendar_feeds WHERE id = 'extra-1'",
+      )
+      .get()!;
+    expect(row.state).toBe('connected');
+    expect(row.last_error).toBeNull();
+    expect(row.note).toContain('time zone the Burrow does not know');
+    expect(row.note).toContain('Mars/Olympus');
+
+    // A later clean sync removes the note.
+    setCalendarFetch(async () => new Response(upcomingIcs(), { status: 200 }));
+    await syncFeed(db, 'extra-1', NOW + 60_000);
+    const cleared = db
+      .query<{ note: string | null }, []>("SELECT note FROM calendar_feeds WHERE id = 'extra-1'")
+      .get()!;
+    expect(cleared.note).toBeNull();
+    db.close();
+  });
+
   test('the Keeper desk offers the add form, counts added calendars and offers remove', () => {
     const family: CalendarFeed = {
       id: 'family',
@@ -484,6 +711,49 @@ describe('public-link calendars through the Keeper routes', () => {
     expect(fullHtml).toContain('6 of 6 added');
     expect(fullHtml).toContain('All 6 added calendars are in use');
     expect(fullHtml).not.toContain('data-cal-extra-add="true"');
+
+    const withTools: CalendarState = {
+      ...state,
+      feeds: [
+        family,
+        work,
+        {
+          ...extra(1),
+          note: 'This calendar uses a time zone the Burrow does not know (Mars/Olympus); its times use the house time zone.',
+        },
+      ],
+    };
+    const toolsHtml = renderToStaticMarkup(
+      createElement(CalendarKeeperView, {
+        state: withTools,
+        now: new Date(NOW),
+        pending: null,
+        notice: null,
+        onAction: () => undefined,
+        onAddCalendar: () => undefined,
+        onRemoveCalendar: () => undefined,
+        onEditCalendar: async () => true,
+        onTestCalendar: async () => 'The link works.',
+      }),
+    );
+    expect(toolsHtml).toContain('data-cal-extra-test="true"');
+    expect(toolsHtml).toContain('data-cal-action="extra-1:edit"');
+    expect(toolsHtml).toContain('Added calendars are not included in backups');
+    expect(toolsHtml).toContain('Note: This calendar uses a time zone the Burrow does not know');
+    expect(toolsHtml).not.toContain('Last error:');
+
+    const missing = renderToStaticMarkup(
+      createElement(FeedRow, {
+        id: 'extra-1',
+        feed: null,
+        now: new Date(NOW),
+        tz: 'America/Chicago',
+        pending: null,
+        onAction: () => undefined,
+      }),
+    );
+    expect(missing).toContain('Added calendar');
+    expect(missing).not.toContain('>Work<');
   });
 
   test('the legend lists an added calendar with its own name', () => {
@@ -498,6 +768,13 @@ describe('public-link calendars through the Keeper routes', () => {
     const html = renderToStaticMarkup(createElement(CalendarLegend, { feeds: [family, work, extra] }));
     expect(html).toContain('data-feed="extra-1"');
     expect(html).toContain('School term');
+
+    // A problem with an added calendar is named beside its own label for the family.
+    const broken = renderToStaticMarkup(
+      createElement(CalendarLegend, { feeds: [family, work, { ...extra, state: 'disconnected' }] }),
+    );
+    expect(broken).toContain('School term');
+    expect(broken).toContain('disconnected — the Keeper can reconnect it');
   });
 });
 
@@ -506,7 +783,10 @@ describe('the public-feeds migration keeps existing mirror rows', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'burrow-calendar-public-migrate-'));
     try {
       const path = join(tmp, 'before.sqlite');
-      const before = allMigrations().filter(({ name }) => name !== 'calendar/005_public_feeds.sql');
+      const before = allMigrations().filter(
+        ({ name }) =>
+          name !== 'calendar/005_public_feeds.sql' && name !== 'calendar/006_feed_note.sql',
+      );
       const old = openDb(path, before);
       seedUsers(old);
       old.query(

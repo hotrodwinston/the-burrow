@@ -265,13 +265,14 @@ type FeedRow = {
   state: CalendarFeedState;
   last_synced_at: string | null;
   last_error: string | null;
+  note: string | null;
   paused_at: string | null;
   attempts: number;
   next_attempt_at: number | null;
 };
 
 const FEED_COLUMNS =
-  'id, person_id, label, account_email, state, last_synced_at, last_error, paused_at, attempts, next_attempt_at';
+  'id, person_id, label, account_email, state, last_synced_at, last_error, note, paused_at, attempts, next_attempt_at';
 
 export function feedRow(db: DB, id: CalendarFeedId): FeedRow | null {
   return (
@@ -354,6 +355,7 @@ export function viewFeed(db: DB, row: FeedRow, at: number): CalendarFeed {
     account_email: row.account_email,
     last_synced_at: row.last_synced_at,
     last_error: row.last_error,
+    note: row.state === 'connected' ? row.note : null,
     stale: row.state !== 'connected' || isStale(row.last_synced_at, at),
   };
 }
@@ -378,6 +380,7 @@ export function viewFeeds(db: DB, at: number): CalendarFeed[] {
       account_email: null,
       last_synced_at: null,
       last_error: null,
+      note: null,
       stale: true,
     };
   });
@@ -386,11 +389,13 @@ export function viewFeeds(db: DB, at: number): CalendarFeed[] {
 /**
  * The family's copy of the feeds — a NAME, a state, and nothing to identify with.
  *
- * Three things come off here, and all three are the Keeper's business rather
- * than the family's:
+ * These come off here, and they are the Keeper's business rather than the
+ * family's:
  *
  *   `last_error`     — why a feed broke. The family sees `stale`; the pill says
  *                      "not sure". A reason is a Keeper's diagnostic.
+ *   `note`           — a Keeper-only remark on a working feed, like a time zone
+ *                      fallback.
  *   `account_email`  — WHICH Google account a feed is. The work address
  *                      and the family's account both landed on `/api/panel`,
  *                      which takes NO LOGIN at all: anyone on house WiFi could
@@ -411,14 +416,18 @@ export function forFamily(db: DB, feeds: CalendarFeed[], viewerId: string | null
   const derived = !feedConfig('work').labelOverride;
   return feeds.map((feed) => {
     const name = feed.person ? maskGuest(db, feed.person, viewerId, 'Work').name : null;
+    // `note` is left out, not set to null, so the family shape stays as it was.
     return {
-      ...feed,
+      id: feed.id,
       label: feed.person && !guestVisible(db, feed.person.id, viewerId)
         ? 'Work · work'
         : feed.id === 'work' && name && derived ? `${name} · work` : feed.label,
       person: feed.person ? { id: '', name: name! } : null,
+      state: feed.state,
       account_email: null,
+      last_synced_at: feed.last_synced_at,
       last_error: null,
+      stale: feed.stale,
     };
   });
 }
@@ -521,7 +530,7 @@ export function seedFeeds(db: DB, at: number): void {
         db.query('DELETE FROM calendar_events WHERE feed_id = ?').run(config.id);
         db.query(
           `UPDATE calendar_feeds
-              SET account_email = NULL, last_synced_at = NULL, paused_at = NULL,
+              SET account_email = NULL, last_synced_at = NULL, note = NULL, paused_at = NULL,
                   attempts = 0, next_attempt_at = NULL
             WHERE id = ?`,
         ).run(config.id);

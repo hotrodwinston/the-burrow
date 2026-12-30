@@ -105,7 +105,7 @@ function actor(scopes: string[]): Actor {
 }
 
 describe('The Calendar registers, and unregisters, cleanly', () => {
-  test('brings exactly its nine tables, five migrations (the wall events\', countdowns, holidays and public feeds among them), and its whole surface', () => {
+  test('brings exactly its nine tables, six migrations (the wall events\', countdowns, holidays, public feeds and feed note among them), and its whole surface', () => {
     const db = openDb(':memory:', allMigrations());
     const tables = db
       .query<{ name: string }, []>(
@@ -126,7 +126,7 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       order: 18,
     });
     expect(navigation().find(({ href }) => href === '/calendar')).toEqual(calendar.nav);
-    expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql', 'calendar/004_holidays.sql', 'calendar/005_public_feeds.sql']);
+    expect(calendar.migrations.map(({ name }) => name)).toEqual(['calendar/001_schema.sql', 'calendar/002_wall_events.sql', 'calendar/003_countdowns.sql', 'calendar/004_holidays.sql', 'calendar/005_public_feeds.sql', 'calendar/006_feed_note.sql']);
     expect(
       calendar.routes.map(({ method, path, scope, admin }) => ({ method, path, scope, admin })),
     ).toEqual([
@@ -135,6 +135,8 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
       { method: 'GET', path: '/today', scope: 'calendar:read', admin: undefined },
       { method: 'GET', path: '/keeper', scope: 'calendar:read', admin: true },
       { method: 'POST', path: '/feeds', scope: 'calendar:write', admin: true },
+      { method: 'POST', path: '/feeds/test', scope: 'calendar:write', admin: true },
+      { method: 'POST', path: '/feeds/:id/edit', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true },
       { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true },

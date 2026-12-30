@@ -32,7 +32,7 @@ import {
   listEvents,
   type GoogleEvent,
 } from './google.ts';
-import { icalEvents } from './ical.ts';
+import { icalEventsWithWarnings } from './ical.ts';
 import { dayOf, shiftDay, startOfDay, tz } from './time.ts';
 import type { CalendarFeedId } from './types.ts';
 import { feedMissing, keepWindow, missingTracked, type Fetched, type KeepInput } from './write/keep.ts';
@@ -232,7 +232,7 @@ export function replaceWindow(
     }
     db.query(
       `UPDATE calendar_feeds
-          SET state = 'connected', last_synced_at = ?, last_error = NULL,
+          SET state = 'connected', last_synced_at = ?, last_error = NULL, note = NULL,
               attempts = 0, next_attempt_at = NULL, updated_at = ?
         WHERE id = ? AND state <> 'paused'`,
     ).run(stamp, stamp, feed);
@@ -287,7 +287,8 @@ async function syncFromIcal(db: DB, feed: CalendarFeedId, url: string, at: numbe
   const startedAt = Date.now();
   const text = await fetchIcal(url);
   const window = syncWindow(at);
-  const listed = icalEvents(text, window).map((event) => ({ event, row: toRow(feed, event) }));
+  const { events: parsedEvents, warnings } = icalEventsWithWarnings(text, window);
+  const listed = parsedEvents.map((event) => ({ event, row: toRow(feed, event) }));
   const rows = listed.map(({ row }) => row).filter((item): item is EventRow => item !== null);
   // The family feed reconciles the wall's own events exactly as the OAuth path does.
   const keep: KeepInput | undefined = feed === 'family'
@@ -296,6 +297,16 @@ async function syncFromIcal(db: DB, feed: CalendarFeedId, url: string, at: numbe
   if (!replaceWindow(db, feed, rows, at, keep)) return { feed, result: 'paused' };
   // A link names no account; do not leave an old OAuth address on the row.
   db.query("UPDATE calendar_feeds SET account_email = NULL WHERE id = ? AND state <> 'paused'").run(feed);
+  // A time zone the reader could not resolve falls back to the house zone; say so
+  // on the Keeper's desk without claiming the sync failed.
+  if (warnings.length > 0) {
+    const names = warnings.slice(0, 3);
+    const rest = warnings.length > names.length ? ` and ${warnings.length - names.length} more` : '';
+    const note =
+      `This calendar uses a time zone the Burrow does not know (${names.join(', ')}${rest}); ` +
+      'its times use the house time zone.';
+    db.query("UPDATE calendar_feeds SET note = ? WHERE id = ? AND state <> 'paused'").run(note, feed);
+  }
   return { feed, result: 'synced', events: rows.length };
 }
 

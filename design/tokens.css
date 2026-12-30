@@ -177,6 +177,20 @@
   --on-cal-work:   #1d4ed8;
   --on-cal-today:  #1d4ed8;
 
+  /* Added public calendars: one ink per slot, readable on a card and on the ground. */
+  --cal-extra-1:    #92400e;
+  --cal-extra-2:    #6d28d9;
+  --cal-extra-3:    #be123c;
+  --cal-extra-4:    #3f6212;
+  --cal-extra-5:    #155e75;
+  --cal-extra-6:    #475569;
+  --on-cal-extra-1: #92400e;
+  --on-cal-extra-2: #6d28d9;
+  --on-cal-extra-3: #be123c;
+  --on-cal-extra-4: #3f6212;
+  --on-cal-extra-5: #155e75;
+  --on-cal-extra-6: #475569;
+
   --glow:       rgba(47,111,237,.08);
   --glow-2:     rgba(15,118,110,.06);
   /* The page behind a pop-up: a neutral dark scrim. */
@@ -230,6 +244,18 @@
   --on-cal-family: #7c3aed;
   --on-cal-work:   #9a4408;
   --on-cal-today:  #9a4408;
+  --cal-extra-1:    #92400e;
+  --cal-extra-2:    #6d28d9;
+  --cal-extra-3:    #be123c;
+  --cal-extra-4:    #3f6212;
+  --cal-extra-5:    #155e75;
+  --cal-extra-6:    #475569;
+  --on-cal-extra-1: #92400e;
+  --on-cal-extra-2: #6d28d9;
+  --on-cal-extra-3: #be123c;
+  --on-cal-extra-4: #3f6212;
+  --on-cal-extra-5: #155e75;
+  --on-cal-extra-6: #475569;
 
   --glow:       rgba(180,83,9,.08);
   --glow-2:     rgba(124,58,237,.06);
@@ -290,6 +316,18 @@
   --on-cal-family: #0f766e;
   --on-cal-work:   #9b1c27;
   --on-cal-today:  #9b1c27;
+  --cal-extra-1:    #92400e;
+  --cal-extra-2:    #6d28d9;
+  --cal-extra-3:    #be123c;
+  --cal-extra-4:    #3f6212;
+  --cal-extra-5:    #155e75;
+  --cal-extra-6:    #475569;
+  --on-cal-extra-1: #92400e;
+  --on-cal-extra-2: #6d28d9;
+  --on-cal-extra-3: #be123c;
+  --on-cal-extra-4: #3f6212;
+  --on-cal-extra-5: #155e75;
+  --on-cal-extra-6: #475569;
 
   --glow:       rgba(180,35,47,.07);
   --glow-2:     rgba(15,118,110,.06);
@@ -357,6 +395,18 @@
   --on-cal-family: #0f766e;
   --on-cal-work:   #26663f;
   --on-cal-today:  #26663f;
+  --cal-extra-1:    #92400e;
+  --cal-extra-2:    #6d28d9;
+  --cal-extra-3:    #be123c;
+  --cal-extra-4:    #3f6212;
+  --cal-extra-5:    #155e75;
+  --cal-extra-6:    #475569;
+  --on-cal-extra-1: #92400e;
+  --on-cal-extra-2: #6d28d9;
+  --on-cal-extra-3: #be123c;
+  --on-cal-extra-4: #3f6212;
+  --on-cal-extra-5: #155e75;
+  --on-cal-extra-6: #475569;
 
   --glow:       rgba(47,125,79,.07);
   --glow-2:     rgba(15,118,110,.06);
@@ -423,6 +473,18 @@
   --on-cal-family: #0f766e;
   --on-cal-work:   #8f3d12;
   --on-cal-today:  #8f3d12;
+  --cal-extra-1:    #92400e;
+  --cal-extra-2:    #6d28d9;
+  --cal-extra-3:    #be123c;
+  --cal-extra-4:    #3f6212;
+  --cal-extra-5:    #155e75;
+  --cal-extra-6:    #475569;
+  --on-cal-extra-1: #92400e;
+  --on-cal-extra-2: #6d28d9;
+  --on-cal-extra-3: #be123c;
+  --on-cal-extra-4: #3f6212;
+  --on-cal-extra-5: #155e75;
+  --on-cal-extra-6: #475569;
 
   --glow:       rgba(180,80,31,.07);
   --glow-2:     rgba(15,118,110,.06);

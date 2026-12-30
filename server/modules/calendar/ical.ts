@@ -215,20 +215,140 @@ function addMonths(year: number, month: number, add: number): { y: number; m: nu
   return { y, m: ((index % 12) + 12) % 12 + 1 };
 }
 
-function zoneFor(tzid: string | undefined): string {
-  const raw = (tzid ?? '').trim();
-  if (raw === '') return tz();
-  let name = raw;
-  // Some exports wrap the IANA name in a Tzfile prefix.
-  const marker = '/Tzfile/';
-  if (name.includes(marker)) name = name.slice(name.indexOf(marker) + marker.length);
-  if (name === 'UTC' || name === 'Etc/UTC' || name === 'GMT') return 'UTC';
+/** Common Windows time-zone names exported by Outlook and Exchange, mapped to IANA. */
+const WINDOWS_ZONES: Readonly<Record<string, string>> = {
+  'Pacific Standard Time': 'America/Los_Angeles',
+  'Mountain Standard Time': 'America/Denver',
+  'Central Standard Time': 'America/Chicago',
+  'Eastern Standard Time': 'America/New_York',
+  'US Eastern Standard Time': 'America/Indiana/Indianapolis',
+  'US Mountain Standard Time': 'America/Phoenix',
+  'Alaskan Standard Time': 'America/Anchorage',
+  'Hawaiian Standard Time': 'Pacific/Honolulu',
+  'Atlantic Standard Time': 'America/Halifax',
+  'Newfoundland Standard Time': 'America/St_Johns',
+  'GMT Standard Time': 'Europe/London',
+  'Greenwich Standard Time': 'Atlantic/Reykjavik',
+  'W. Europe Standard Time': 'Europe/Berlin',
+  'Central Europe Standard Time': 'Europe/Budapest',
+  'Central European Standard Time': 'Europe/Warsaw',
+  'Romance Standard Time': 'Europe/Paris',
+  'E. Europe Standard Time': 'Europe/Chisinau',
+  'FLE Standard Time': 'Europe/Kiev',
+  'Tokyo Standard Time': 'Asia/Tokyo',
+  'China Standard Time': 'Asia/Shanghai',
+  'India Standard Time': 'Asia/Kolkata',
+  'Singapore Standard Time': 'Asia/Singapore',
+  'AUS Eastern Standard Time': 'Australia/Sydney',
+  'E. Australia Standard Time': 'Australia/Brisbane',
+  'New Zealand Standard Time': 'Pacific/Auckland',
+  'Israel Standard Time': 'Asia/Jerusalem',
+  'South Africa Standard Time': 'Africa/Johannesburg',
+  'Russian Standard Time': 'Europe/Moscow',
+  'Arab Standard Time': 'Asia/Riyadh',
+  'Korea Standard Time': 'Asia/Seoul',
+  'Taipei Standard Time': 'Asia/Taipei',
+  'SE Asia Standard Time': 'Asia/Bangkok',
+};
+
+type ZoneResolver = (tzid: string | undefined) => string;
+
+function validZone(name: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: name }).format(0);
-    return name;
+    return true;
   } catch {
-    return tz();
+    return false;
   }
+}
+
+/** Minutes east of UTC from an iCal TZOFFSETTO value like `-0500` or `+0530`. */
+function parseOffset(raw: string): number | null {
+  const match = /^([+-])(\d{2})(\d{2})(\d{2})?$/.exec(raw.trim());
+  if (!match) return null;
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return (match[1] === '-' ? -1 : 1) * minutes;
+}
+
+/**
+ * The VTIMEZONE blocks a calendar file carries: each custom TZID and the
+ * standard offset it defines. Used only when the TZID is not already an IANA
+ * or Windows name, so a calendar with its own zone keeps its wall-clock times
+ * instead of silently using the house zone.
+ */
+function parseVtimezones(text: string): Map<string, number> {
+  const out = new Map<string, number>();
+  const lines = unfold(text);
+  let block: string[] | null = null;
+  for (const line of lines) {
+    if (line === 'BEGIN:VTIMEZONE') {
+      block = [];
+      continue;
+    }
+    if (line === 'END:VTIMEZONE') {
+      if (block) {
+        let tzid = '';
+        let standard: number | null = null;
+        let first: number | null = null;
+        let inStandard = false;
+        let inDaylight = false;
+        for (const entry of block) {
+          if (entry === 'BEGIN:STANDARD') { inStandard = true; continue; }
+          if (entry === 'BEGIN:DAYLIGHT') { inDaylight = true; continue; }
+          if (entry === 'END:STANDARD') { inStandard = false; continue; }
+          if (entry === 'END:DAYLIGHT') { inDaylight = false; continue; }
+          const prop = splitProperty(entry);
+          if (!prop) continue;
+          if (prop.name === 'TZID' && !inStandard && !inDaylight) tzid = prop.value.trim();
+          else if (prop.name === 'TZOFFSETTO') {
+            const offset = parseOffset(prop.value);
+            if (offset === null) continue;
+            if (first === null) first = offset;
+            if (inStandard) standard = offset;
+          }
+        }
+        const chosen = standard ?? first;
+        if (tzid !== '' && chosen !== null) out.set(tzid, chosen);
+      }
+      block = null;
+      continue;
+    }
+    if (block) block.push(line);
+  }
+  return out;
+}
+
+/** Resolve the TZIDs one file uses, warning about any name it cannot resolve. */
+function createZoneResolver(text: string, onUnknown?: (tzid: string) => void): ZoneResolver {
+  const zones = parseVtimezones(text);
+  return (tzid) => {
+    const raw = (tzid ?? '').trim();
+    if (raw === '') return tz();
+    let name = raw;
+    // Some exports wrap the IANA name in a Tzfile prefix.
+    const marker = '/Tzfile/';
+    if (name.includes(marker)) name = name.slice(name.indexOf(marker) + marker.length);
+    if (name === 'UTC' || name === 'Etc/UTC' || name === 'GMT') return 'UTC';
+    const mapped = WINDOWS_ZONES[name] ?? WINDOWS_ZONES[raw] ?? name;
+    if (validZone(mapped)) return mapped;
+    const offset = zones.get(raw) ?? zones.get(name);
+    if (offset !== undefined) {
+      if (offset === 0) return 'UTC';
+      if (offset % 60 === 0) {
+        const hours = offset / 60;
+        // Etc/GMT signs run the other way: Etc/GMT-5 is UTC+5.
+        const fixed = `Etc/GMT${hours > 0 ? `-${hours}` : `+${Math.abs(hours)}`}`;
+        if (validZone(fixed)) return fixed;
+      }
+    }
+    const clean = raw.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
+    if (clean !== '') onUnknown?.(clean);
+    return tz();
+  };
+}
+
+function zoneFor(tzid: string | undefined): string {
+  return createZoneResolver('')(tzid);
 }
 
 function unfold(text: string): string[] {
@@ -290,7 +410,7 @@ function unescapeText(value: string): string {
   return value.replace(/\\([\\,;nN])/g, (_all, ch: string) => (ch === 'n' || ch === 'N' ? '\n' : ch));
 }
 
-function parseIcalDate(value: string, params: Record<string, string> = {}): IcalDate | null {
+function parseIcalDate(value: string, params: Record<string, string> = {}, resolve: ZoneResolver = zoneFor): IcalDate | null {
   const text = value.trim();
   const dateOnly = /^(\d{4})(\d{2})(\d{2})$/.exec(text);
   if (dateOnly) {
@@ -311,7 +431,7 @@ function parseIcalDate(value: string, params: Record<string, string> = {}): Ical
     const ms = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s ?? '00'));
     return { allDay: false, day, time, zone: 'UTC', ms };
   }
-  const zone = zoneFor(params.TZID);
+  const zone = resolve(params.TZID);
   return { allDay: false, day, time, zone, ms: instantOf(day, time, zone) };
 }
 
@@ -387,7 +507,7 @@ function googleId(uid: string): string {
   return uid.endsWith(domain) ? uid.slice(0, -domain.length) : uid;
 }
 
-function propsToEvent(props: IcalProp[]): ParsedEvent | null {
+function propsToEvent(props: IcalProp[], resolve: ZoneResolver = zoneFor): ParsedEvent | null {
   const get = (name: string): IcalProp | undefined => props.find((prop) => prop.name === name);
   const text = (name: string): string => {
     const prop = get(name);
@@ -395,16 +515,16 @@ function propsToEvent(props: IcalProp[]): ParsedEvent | null {
   };
   const startProp = get('DTSTART');
   if (!startProp) return null;
-  const start = parseIcalDate(startProp.value, startProp.params);
+  const start = parseIcalDate(startProp.value, startProp.params, resolve);
   if (!start) return null;
   const uid = googleId(text('UID'));
   const endProp = get('DTEND');
-  const end = endProp ? parseIcalDate(endProp.value, endProp.params) : null;
+  const end = endProp ? parseIcalDate(endProp.value, endProp.params, resolve) : null;
   const durProp = get('DURATION');
   const summary = text('SUMMARY');
   const location = text('LOCATION');
   const updatedProp = get('LAST-MODIFIED') ?? get('DTSTAMP');
-  const updated = updatedProp ? parseIcalDate(updatedProp.value, updatedProp.params) : null;
+  const updated = updatedProp ? parseIcalDate(updatedProp.value, updatedProp.params, resolve) : null;
 
   let durationMs = 0;
   let spanDays = 1;
@@ -426,12 +546,12 @@ function propsToEvent(props: IcalProp[]): ParsedEvent | null {
     .flatMap((prop) =>
       prop.value
         .split(',')
-        .map((part) => parseIcalDate(part, prop.params))
+        .map((part) => parseIcalDate(part, prop.params, resolve))
         .filter((date): date is IcalDate => date !== null),
     );
 
   const recurrenceProp = get('RECURRENCE-ID');
-  const recurrenceId = recurrenceProp ? parseIcalDate(recurrenceProp.value, recurrenceProp.params) : null;
+  const recurrenceId = recurrenceProp ? parseIcalDate(recurrenceProp.value, recurrenceProp.params, resolve) : null;
   const rruleProp = get('RRULE');
 
   return {
@@ -668,14 +788,20 @@ function eventRow(
  * events and cancelled overrides are left out, exactly like the API mirror's
  * `showDeleted` handling.
  */
-export function icalEvents(text: string, window: IcalWindow): GoogleEvent[] {
+/**
+ * Every event in the window, expanded, plus the TZIDs the file used that the
+ * Burrow could not resolve (their times fall back to the house zone).
+ */
+export function icalEventsWithWarnings(text: string, window: IcalWindow): { events: GoogleEvent[]; warnings: string[] } {
   if (!text.includes('BEGIN:VCALENDAR')) {
     throw new Error('the link did not return an iCal calendar');
   }
+  const unknown = new Set<string>();
+  const resolve = createZoneResolver(text, (tzid) => unknown.add(tzid));
   const fromMs = Date.parse(window.timeMin);
   const toMs = Date.parse(window.timeMax);
   const parsed = rawEvents(text)
-    .map(propsToEvent)
+    .map((props) => propsToEvent(props, resolve))
     .filter((ev): ev is ParsedEvent => ev !== null);
   // A VEVENT without a UID is rare but legal in the wild; a stable index keeps
   // its id unique without depending on its title or time.
@@ -738,10 +864,16 @@ export function icalEvents(text: string, window: IcalWindow): GoogleEvent[] {
     }
   }
 
-  return out.sort((a, b) => {
+  const events = out.sort((a, b) => {
     const aKey = a.start?.date ?? a.start?.dateTime ?? '';
     const bKey = b.start?.date ?? b.start?.dateTime ?? '';
     if (aKey !== bKey) return aKey < bKey ? -1 : 1;
     return (a.id ?? '') < (b.id ?? '') ? -1 : (a.id ?? '') > (b.id ?? '') ? 1 : 0;
   });
+  return { events, warnings: [...unknown] };
+}
+
+/** Every event in the window, expanded; the warning-free view of `icalEventsWithWarnings`. */
+export function icalEvents(text: string, window: IcalWindow): GoogleEvent[] {
+  return icalEventsWithWarnings(text, window).events;
 }

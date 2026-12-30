@@ -119,6 +119,95 @@ async function addFeed(ctx: Ctx) {
   return feedView(ctx.db, id, nowMs());
 }
 
+/**
+ * Test a public iCal link before it takes a slot: one fetch and count, nothing
+ * saved, and no link in the answer or an audit row.
+ */
+async function testPublicFeed(ctx: Ctx) {
+  const input = await ctx.body<unknown>();
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw badRequest('Give the public iCal link to test.');
+  }
+  const { url: rawUrl } = input as { url?: unknown };
+  const url = publicIcalUrl(typeof rawUrl === 'string' ? rawUrl : null);
+  if (!url) throw badRequest(PUBLIC_ICAL_URL_HELP);
+  const at = nowMs();
+  try {
+    const text = await fetchIcal(url);
+    const count = icalEvents(text, syncWindow(at)).length;
+    audit(ctx.db, ctx.actor, 'calendar.feed.test', 'public', { outcome: 'ok', events: count });
+    return {
+      ok: true,
+      events: count,
+      message:
+        count === 0
+          ? `The link works. No events fall in the last ${WINDOW_BACK_DAYS} or next ${WINDOW_FORWARD_DAYS} days.`
+          : `The link works. ${count} event${count === 1 ? '' : 's'} in the last ${WINDOW_BACK_DAYS} and next ${WINDOW_FORWARD_DAYS} days.`,
+    };
+  } catch (error) {
+    if (!(error instanceof GoogleError)) throw error;
+    audit(ctx.db, ctx.actor, 'calendar.feed.test', 'public', { outcome: 'failed' });
+    return { ok: false, events: 0, message: error.message };
+  }
+}
+
+/**
+ * Rename an added calendar, or replace its public link. A new link clears the
+ * old mirror and starts fresh; a rename keeps the events and the slot.
+ */
+async function editFeed(ctx: Ctx) {
+  const raw = ctx.params.id ?? '';
+  if (FEED_IDS.some((id) => id === raw)) {
+    throw badRequest('The built-in calendars are changed in the environment.');
+  }
+  if (!isExtraFeedId(raw)) throw notFound('no such calendar');
+  const link = publicFeedRow(ctx.db, raw);
+  if (!link) throw notFound('no such calendar');
+  const input = await ctx.body<unknown>();
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw badRequest('say what to change');
+  }
+  const { label: rawLabel, url: rawUrl } = input as { label?: unknown; url?: unknown };
+  const label = rawLabel === undefined ? link.label : calendarName(rawLabel);
+  if (rawUrl !== undefined && rawUrl !== null && typeof rawUrl !== 'string') {
+    throw badRequest('the link must be text');
+  }
+  let nextUrl = link.url;
+  if (typeof rawUrl === 'string' && rawUrl.trim() !== '') {
+    const url = publicIcalUrl(rawUrl);
+    if (!url) throw badRequest(PUBLIC_ICAL_URL_HELP);
+    if (url !== link.url) {
+      if (publicFeedRows(ctx.db).some((row) => row.id !== raw && row.url === url)) {
+        throw badRequest('That calendar is already added.');
+      }
+      nextUrl = url;
+    }
+  }
+  const urlChanged = nextUrl !== link.url;
+  const at = nowMs();
+  const stamp = new Date(at).toISOString();
+  ctx.db.transaction(() => {
+    ctx.db
+      .query('UPDATE calendar_public_feeds SET label = ?, url = ? WHERE id = ?')
+      .run(label, nextUrl, raw);
+    if (urlChanged) {
+      ctx.db.query('DELETE FROM calendar_events WHERE feed_id = ?').run(raw);
+      ctx.db
+        .query(
+          `UPDATE calendar_feeds
+              SET state = 'not_connected', last_error = NULL, note = NULL, last_synced_at = NULL,
+                  paused_at = NULL, attempts = 0, next_attempt_at = NULL, updated_at = ?
+            WHERE id = ?`,
+        )
+        .run(stamp, raw);
+    }
+    audit(ctx.db, ctx.actor, 'calendar.feed.edit', raw, { label, link_changed: urlChanged });
+  }).immediate();
+  seedFeeds(ctx.db, at);
+  if (urlChanged) restartCalendar(ctx.db);
+  return feedView(ctx.db, raw, nowMs());
+}
+
 /** Remove one added calendar and its mirrored events; the built-in two stay. */
 function removeFeed(ctx: Ctx) {
   const raw = ctx.params.id ?? '';
@@ -362,6 +451,10 @@ export const calendar: BurrowModule = {
       name: 'calendar/005_public_feeds.sql',
       sql: readFileSync(join(import.meta.dir, '005_public_feeds.sql'), 'utf8'),
     },
+    {
+      name: 'calendar/006_feed_note.sql',
+      sql: readFileSync(join(import.meta.dir, '006_feed_note.sql'), 'utf8'),
+    },
   ],
   routes: [
     { method: 'GET', path: '/state', scope: 'calendar:read', handler: (ctx) => stateView(ctx.db, nowMs(), { viewerId: actorPerson(ctx.actor) }) },
@@ -379,6 +472,8 @@ export const calendar: BurrowModule = {
       handler: (ctx) => stateView(ctx.db, nowMs(), { keeper: true }),
     },
     { method: 'POST', path: '/feeds', scope: 'calendar:write', admin: true, handler: addFeed },
+    { method: 'POST', path: '/feeds/test', scope: 'calendar:write', admin: true, handler: testPublicFeed },
+    { method: 'POST', path: '/feeds/:id/edit', scope: 'calendar:write', admin: true, handler: editFeed },
     { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true, handler: pauseFeed },
     { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true, handler: resumeFeed },
     { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true, handler: syncNow },

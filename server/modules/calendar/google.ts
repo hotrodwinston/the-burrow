@@ -69,6 +69,7 @@ export function setCalendarFetch(next: CalendarFetch): void {
 
 export function resetCalendarFetch(): void {
   calendarFetch = defaultCalendarFetch;
+  publicIcalCache.clear();
 }
 
 /** The one transport, for `write/writer.ts`: whatever a test handed in, else the real fetch. */
@@ -266,6 +267,35 @@ export const ICAL_MAX_CHARS = 5_000_000;
 const ICAL_REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const MAX_ICAL_REDIRECTS = 4;
 
+/** The last good body, its final link and validators, kept in memory only. */
+const publicIcalCache = new Map<string, {
+  finalUrl: string;
+  etag: string | null;
+  modified: string | null;
+  text: string;
+}>();
+const PUBLIC_ICAL_CACHE_MAX = 16;
+
+/** Store a good reply when it carries a validator; a reply without one clears the old copy. */
+function rememberPublicIcal(
+  cacheKey: string,
+  finalUrl: string,
+  response: Response,
+  text: string,
+): void {
+  const etag = response.headers.get('etag');
+  const modified = response.headers.get('last-modified');
+  if (!etag && !modified) {
+    publicIcalCache.delete(cacheKey);
+    return;
+  }
+  if (!publicIcalCache.has(cacheKey) && publicIcalCache.size >= PUBLIC_ICAL_CACHE_MAX) {
+    const oldest = publicIcalCache.keys().next().value;
+    if (oldest !== undefined) publicIcalCache.delete(oldest);
+  }
+  publicIcalCache.set(cacheKey, { finalUrl, etag, modified, text });
+}
+
 /**
  * Read a public iCal link, following only redirects that land back on a public
  * https .ics address. A link that redirects to a local address is refused
@@ -274,16 +304,35 @@ const MAX_ICAL_REDIRECTS = 4;
 async function fetchPublicIcal(url: string): Promise<{ ok: boolean; status: number; text: string }> {
   let current = publicIcalUrl(url);
   if (!current) throw new GoogleError('auth', 'that is not a public iCal link');
+  const cacheKey = current;
+  const cached = publicIcalCache.get(cacheKey);
   for (let hop = 0; hop <= MAX_ICAL_REDIRECTS; hop += 1) {
+    // Validators belong to the link that answered, not to the link that redirects to it.
+    const headers: Record<string, string> = {};
+    if (cached && cached.finalUrl === current) {
+      if (cached.etag) headers['if-none-match'] = cached.etag;
+      if (cached.modified) headers['if-modified-since'] = cached.modified;
+    }
+    const conditional = Object.keys(headers).length > 0;
     const controller = new AbortController();
     const budget = requestTimeout;
     const started = Date.now();
     try {
       const response = await withDeadline(
-        calendarFetch(current, { method: 'GET', redirect: 'manual', signal: controller.signal }),
+        calendarFetch(current, {
+          method: 'GET',
+          redirect: 'manual',
+          signal: controller.signal,
+          ...(conditional ? { headers } : {}),
+        }),
         budget,
         () => controller.abort(),
       );
+      if (response.status === 304) {
+        void response.body?.cancel().catch(() => undefined);
+        if (conditional && cached) return { ok: true, status: 200, text: cached.text };
+        return { ok: false, status: 304, text: '' };
+      }
       if (ICAL_REDIRECTS.has(response.status)) {
         void response.body?.cancel().catch(() => undefined);
         const location = response.headers.get('location');
@@ -304,6 +353,10 @@ async function fetchPublicIcal(url: string): Promise<{ ok: boolean; status: numb
         Math.max(1, budget - (Date.now() - started)),
         () => controller.abort(),
       );
+      if (response.ok) {
+        if (text.length <= ICAL_MAX_CHARS) rememberPublicIcal(cacheKey, current, response, text);
+        else publicIcalCache.delete(cacheKey);
+      }
       return { ok: response.ok, status: response.status, text };
     } catch (error) {
       if (error instanceof GoogleError) throw error;

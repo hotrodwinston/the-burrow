@@ -1121,6 +1121,8 @@ export type CalendarFeed = {
   /** ISO. null until the first successful sync. */
   last_synced_at: string | null;
   last_error: string | null;
+  /** A Keeper-only remark on a connected feed, such as a time zone fallback. Absent on family views. */
+  note?: string | null;
   /** No successful sync within STALE_AFTER (2 h), or never synced. */
   stale: boolean;
 };
@@ -1232,6 +1234,12 @@ export type CalendarHolidaySettings = {
 export type CalendarIcalTest = {
   ok: boolean;
   feed: CalendarFeedId;
+  events: number;
+  message: string;
+};
+/** Keeper only: the answer to testing a public iCal link before saving it. Never carries the link. */
+export type CalendarPublicTest = {
+  ok: boolean;
   events: number;
   message: string;
 };
@@ -3332,6 +3340,18 @@ export const api = {
     call<CalendarFeed>('/api/m/calendar/feeds', {
       method: 'POST',
       body: JSON.stringify({ label, url }),
+    }),
+  /** Keeper only: test a public .ics link without saving it. */
+  calendarTestPublicFeed: (url: string) =>
+    call<CalendarPublicTest>('/api/m/calendar/feeds/test', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
+  /** Keeper only: rename an added calendar, or replace its link (clears its old events). */
+  calendarEditFeed: (id: CalendarFeedId, input: { label?: string; url?: string }) =>
+    call<CalendarFeed>(`/api/m/calendar/feeds/${id}/edit`, {
+      method: 'POST',
+      body: JSON.stringify(input),
     }),
   /** Keeper only: remove one added public-link calendar and its events. */
   calendarRemoveFeed: (id: CalendarFeedId) =>

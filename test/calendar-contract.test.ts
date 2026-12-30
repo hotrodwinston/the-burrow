@@ -102,6 +102,8 @@ describe('the server speaks exactly the shared contract', () => {
       '/api/m/calendar/today',
       '/api/m/calendar/keeper',
       '/api/m/calendar/feeds',
+      '/api/m/calendar/feeds/test',
+      '/api/m/calendar/feeds/${id}/edit',
       '/api/m/calendar/feeds/${id}/${action}',
       '/api/m/calendar/feeds/${id}/remove',
       '/api/m/calendar/ical/test',
