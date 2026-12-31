@@ -105,7 +105,7 @@ function cleanText(value: unknown): string | null {
 function versionOf(source: Record<string, unknown>): string | null {
   const direct = source.version_name ?? source.translation_name ?? source.translation;
   if (typeof direct === 'string' && direct.trim() && direct.trim().length <= 24) return direct.trim();
-  const version = source.version;
+  const version = source.version ?? source.versionData;
   if (typeof version === 'string' && version.trim() && version.trim().length <= 24) return version.trim();
   if (version && typeof version === 'object') {
     const v = version as Record<string, unknown>;
@@ -128,7 +128,12 @@ export function parseVotdPayload(raw: unknown, depth = 0): VerseReading | null {
   const object = raw as Record<string, unknown>;
   let reference: string | null = null;
   for (const key of REF_KEYS) {
-    reference = cleanReference(object[key]);
+    const value = object[key];
+    if (typeof value === 'string') reference = cleanReference(value);
+    else if (value && typeof value === 'object') {
+      const ref = value as Record<string, unknown>;
+      reference = cleanReference(ref.human ?? ref.title ?? ref.label ?? ref.reference ?? ref.name);
+    }
     if (reference) break;
   }
   if (!reference) {
@@ -149,15 +154,100 @@ export function parseVotdPayload(raw: unknown, depth = 0): VerseReading | null {
   return null;
 }
 
-/** JSON objects written into the page's script tags, or a `reference`/`text` pair written inline. */
-export function parseVotdHtml(html: string): VerseReading | null {
-  for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
-    const body = match[1]!.trim();
-    if (!body.startsWith('{') && !body.startsWith('[')) continue;
+/** The JSON value that starts at or after `from` in a chunk of text, or null. */
+function balancedJson(text: string, from: number): string | null {
+  let start = from;
+  while (start < text.length && /\s/.test(text[start]!)) start++;
+  if (text[start] !== '{' && text[start] !== '[') return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; continue; }
+    if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+/** The verse and version inside one Next.js flight chunk (bible.com's current page data). */
+function parseVotdFlight(flight: string): VerseReading | null {
+  let version: string | null = null;
+  const versionAt = flight.indexOf('"versionData":');
+  if (versionAt >= 0) {
+    const raw = balancedJson(flight, versionAt + '"versionData":'.length);
+    if (raw) {
+      try {
+        const data = JSON.parse(raw) as Record<string, unknown>;
+        version = versionOf({ versionData: data });
+      } catch { /* not the version this reader expected */ }
+    }
+  }
+  for (let at = flight.indexOf('"verses":'); at >= 0; at = flight.indexOf('"verses":', at + 9)) {
+    const raw = balancedJson(flight, at + '"verses":'.length);
+    if (!raw) continue;
+    try {
+      const found = parseVotdPayload(JSON.parse(raw));
+      if (found) return version && !found.version ? { ...found, version } : found;
+    } catch { /* not a verse list this reader can use */ }
+  }
+  return null;
+}
+
+/** The verse from a script tag: a JSON block, a Next.js flight push, or a `reference`/`text` pair. */
+function parseVotdScript(body: string): VerseReading | null {
+  if (body.startsWith('{') || body.startsWith('[')) {
     try {
       const found = parseVotdPayload(JSON.parse(body));
       if (found) return found;
     } catch { /* not JSON, or a script this reader cannot use */ }
+  }
+  let at = body.indexOf('self.__next_f.push(');
+  while (at >= 0) {
+    const open = body.indexOf('(', at);
+    const raw = open >= 0 ? balancedJson(body, open + 1) : null;
+    if (raw) {
+      try {
+        const pushed = JSON.parse(raw);
+        if (Array.isArray(pushed)) {
+          for (const part of pushed) {
+            if (typeof part !== 'string') continue;
+            const found = parseVotdFlight(part);
+            if (found) return found;
+          }
+        }
+      } catch { /* a push this reader cannot use */ }
+    }
+    at = body.indexOf('self.__next_f.push(', at + 1);
+  }
+  return null;
+}
+
+function metaContent(html: string, key: string): string | null {
+  for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const el = tag[0];
+    if (!new RegExp(`(?:property|name)\\s*=\\s*["']${key}["']`, 'i').test(el)) continue;
+    const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(el);
+    if (content) return content[1] ?? content[2] ?? null;
+  }
+  return null;
+}
+
+/** JSON objects written into the page's script tags, or a `reference`/`text` pair written inline. */
+export function parseVotdHtml(html: string): VerseReading | null {
+  for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const found = parseVotdScript(match[1]!.trim());
+    if (found) return found;
   }
   const refs = [...html.matchAll(/"human_reference"\s*:\s*"((?:[^"\\]|\\.)*)"/g), ...html.matchAll(/"reference"\s*:\s*"((?:[^"\\]|\\.)*)"/g)];
   for (const refMatch of refs) {
@@ -171,6 +261,23 @@ export function parseVotdHtml(html: string): VerseReading | null {
     const parsed = cleanReference(reference);
     const words = cleanText(text);
     if (parsed && words) return { reference: parsed, text: words, version: null };
+  }
+  // Last fallback: the share description carries the reference and the verse words.
+  const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
+  const titleRef = title
+    ? cleanReference(/Verse of the Day\s*[-–—|]\s*(.+?)\s*[-–—|]\s*Bible App/i.exec(plainVerseText(title))?.[1])
+    : null;
+  const description = metaContent(html, 'og:description') ?? metaContent(html, 'twitter:description');
+  const words = description ? plainVerseText(description) : '';
+  if (titleRef && words.startsWith(titleRef)) {
+    const text = cleanText(words.slice(titleRef.length).trim());
+    if (text) return { reference: titleRef, text, version: null };
+  }
+  const pair = /^((?:[1-3]\s+)?[A-Za-z][A-Za-z. ]*\s\d+:\d+(?:[-–]\d+)?)\s+(.+)$/.exec(words);
+  if (pair) {
+    const reference = cleanReference(pair[1]);
+    const text = cleanText(pair[2]);
+    if (reference && text) return { reference, text, version: null };
   }
   return null;
 }

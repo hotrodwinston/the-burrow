@@ -87,6 +87,39 @@ describe("Today's Verse reads bible.com", () => {
     expect(found).toEqual({ reference: '3:16', text: 'For God so loved the world.', version: null });
   });
 
+  test('reads a reference object and version data', () => {
+    const found = parseVotdPayload({
+      reference: { human: '2 Corinthians 5:17', usfm: ['2CO.5.17'] },
+      content: 'Therefore, if anyone is in Christ, the new creation has come.',
+      versionData: { abbreviation: 'NIV11', local_abbreviation: 'NIV' },
+    });
+    expect(found).toEqual({
+      reference: '2 Corinthians 5:17',
+      text: 'Therefore, if anyone is in Christ, the new creation has come.',
+      version: 'NIV',
+    });
+  });
+
+  test('reads Next.js page data pushed as escaped JSON', () => {
+    const flight = `4:["$","$L1",null,{"verses":[{"reference":{"human":"2 Corinthians 5:17","usfm":["2CO.5.17"]},"content":"Therefore, if anyone is in Christ, the new creation has come."}],"versionData":{"id":111,"local_abbreviation":"NIV"}}]`;
+    const html = `<script>self.__next_f.push(${JSON.stringify([1, flight])})</script>`;
+    expect(parseVotdHtml(html)).toEqual({
+      reference: '2 Corinthians 5:17',
+      text: 'Therefore, if anyone is in Christ, the new creation has come.',
+      version: 'NIV',
+    });
+  });
+
+  test('falls back to the page title and share description', () => {
+    const html = '<html><head><title>Bible Verse of the Day - John 3:16 - Bible App</title>'
+      + '<meta property="og:description" content="John 3:16 For God so loved the world &amp; gave his only Son."></head></html>';
+    expect(parseVotdHtml(html)).toEqual({
+      reference: 'John 3:16',
+      text: 'For God so loved the world & gave his only Son.',
+      version: null,
+    });
+  });
+
   test('reads verse data embedded in the page', () => {
     const html = `<!doctype html><html><head><script type="application/json" id="__NEXT_DATA__">${JSON.stringify({
       props: { pageProps: { passage: { reference: 'Psalm 23:1', text: 'The Lord is my shepherd; I shall not want.', version: 'KJV' } } },
@@ -133,6 +166,20 @@ describe("Today's Verse reads bible.com", () => {
     expect(fromPage.reference).toBe('Psalm 23:1');
     expect(htmlUrls[0]).toContain('verse_of_the_day');
     expect(htmlUrls[1]).toBe('https://www.bible.com/verse-of-the-day');
+  });
+
+  test('reads the current bible.com page when its JSON endpoint is gone', async () => {
+    const flight = `1a:{"verses":[{"reference":{"human":"2 Corinthians 5:17","usfm":["2CO.5.17"]},"content":"Therefore, if anyone is in Christ, the new creation has come."}],"versionData":{"local_abbreviation":"NIV"}}`;
+    const page = `<html><script>self.__next_f.push(${JSON.stringify([1, flight])})</script></html>`;
+    const fetcher = async (url: string) => {
+      if (url.includes('verse_of_the_day')) return new Response('not found', { status: 404 });
+      return new Response(page, { status: 200, headers: { 'content-type': 'text/html' } });
+    };
+    expect(await fetchVerseOfTheDay('2026-12-30', fetcher)).toEqual({
+      reference: '2 Corinthians 5:17',
+      text: 'Therefore, if anyone is in Christ, the new creation has come.',
+      version: 'NIV',
+    });
   });
 
   test('a failed read rejects so the caller can keep the old verse', async () => {
