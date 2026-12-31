@@ -7,13 +7,9 @@
  * name, its temperature when the house gives one, and one large control per
  * device. There is no plan art and nothing is positioned over a painting.
  *
- * The cards are packed into balanced columns rather than a fixed row grid. A
- * room with five devices no longer stretches every card beside it, and the
- * tall rooms each take a column of their own while the short rooms fill in
- * under them, so the floor fills whatever height its panel has and the lowest
- * card is never cut off. The shell measures each card once it is drawn and
- * hands the heights in, so the pack follows the real heights of the names and
- * controls rather than a guess.
+ * Four room cards fill one row of the floor panel. A floor with more rooms
+ * turns the page with Back and More buttons, so every card keeps room for
+ * large touch controls and none is cut off at the bottom.
  *
  * Behaviour is unchanged: every mark a finger presses is still an HTML
  * <button> at least 64 px, it names the device and what a press does, it is
@@ -132,13 +128,6 @@ type RoomRow = {
   devices: MapDevice[];
 };
 
-/**
- * How much taller a card gets when its motion chip appears: one line of the meta row, plus the row
- * itself when the room had nothing there before. Measured at 26-28 px on the wall's own type; 30
- * leaves a margin.
- */
-const CHIP_ALLOWANCE = 30;
-
 function roomRows(state: WallMapFloorProps['state'], floor: number): RoomRow[] {
   const rooms = state.floors.find((entry) => entry.floor === floor)?.rooms ?? [];
   const onFloor = state.devices.filter((device) => device.floor === floor);
@@ -189,22 +178,16 @@ export function wallMapColumns<T>(items: readonly T[], columns: number, height: 
   return buckets;
 }
 
-/** Five columns fit the sheet's floor panel; a small house with fewer rooms uses one column per room. */
-const FLOOR_COLUMNS = 5;
+/** Four larger room cards fit one row of the floor panel; past four, the floor turns the page. */
+export const WMF_PAGE_SIZE = 4;
 
 export function WallMapFloor(props: WallMapFloorProps): ReactElement {
   const { floor, state, busy, ink } = props;
   const rest = ink === 'rest';
   const rows = roomRows(state, floor);
-  const columns = Math.max(1, Math.min(FLOOR_COLUMNS, rows.length));
-  // Pack against the tallest a card can be, not the height it happens to have: a room with a motion
-  // sensor gets room for its "Someone is about" chip now, so the chip can arrive later without
-  // pushing the card past the panel or shuffling the columns. A card's real height comes from the
-  // shell once it is drawn; until then a device count is a good guess (64-78 px a device, about
-  // 60 px of head and padding).
-  const packHeight = (room: RoomRow) => (props.heights?.[`${floor}:${room.id}`] ?? 60 + room.devices.length * 76)
-    + (room.hasMotion && !room.motionRecent ? CHIP_ALLOWANCE : 0);
-  const packed = wallMapColumns(rows, columns, packHeight);
+  const pageCount = Math.max(1, Math.ceil(rows.length / WMF_PAGE_SIZE));
+  const shown = Math.min(props.page ?? 0, pageCount - 1);
+  const pageRows = rows.slice(shown * WMF_PAGE_SIZE, shown * WMF_PAGE_SIZE + WMF_PAGE_SIZE);
 
   const send = (device: MapDevice) => {
     if (device.kind === 'light') props.onLamp(device);
@@ -258,10 +241,35 @@ export function WallMapFloor(props: WallMapFloorProps): ReactElement {
       data-floor={floor}
       data-wmf-orientation={props.orientation ?? 'upright'}
     >
-      <div className="wmf-grid">
-        {packed.map((bucket, index) => (
-          <div className="wmf-col" key={index}>
-            {bucket.map(card)}
+      {pageCount > 1 ? (
+        <div className="wmf-pager">
+          <button
+            type="button"
+            className="wmf-page-button"
+            disabled={shown === 0}
+            aria-label="Previous rooms on this floor"
+            onClick={() => props.onPage?.(Math.max(0, shown - 1))}
+          >
+            Back
+          </button>
+          <span className="wmf-page-count" aria-live="polite">
+            Page {shown + 1} of {pageCount}
+          </span>
+          <button
+            type="button"
+            className="wmf-page-button"
+            disabled={shown === pageCount - 1}
+            aria-label="More rooms on this floor"
+            onClick={() => props.onPage?.(Math.min(pageCount - 1, shown + 1))}
+          >
+            More rooms
+          </button>
+        </div>
+      ) : null}
+      <div className="wmf-grid" data-wmf-page={shown + 1}>
+        {pageRows.map((room) => (
+          <div className="wmf-col" key={room.id}>
+            {card(room)}
           </div>
         ))}
       </div>

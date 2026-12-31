@@ -56,11 +56,9 @@ export type WallMapFloorProps = {
   /** Entity ids with a command in flight. */
   busy: ReadonlySet<string>;
   ink: WallMapInk;
-  /**
-   * The rendered height of each room card, keyed `${floor}:${room.id}`, as the shell measured them.
-   * The floor packs its rooms into balanced columns from these; with none, a device count is used.
-   */
-  heights?: Readonly<Record<string, number>>;
+  /** Which page of rooms this floor shows; the shell holds the page so the floor stays pure. */
+  page?: number;
+  onPage?: (page: number) => void;
   /** A lamp's own candle was pressed (every lamp has one, ISC-16): the shell sends the state it names. */
   onLamp: (device: MapDevice) => void;
   /** A switch (not a light) was pressed. */

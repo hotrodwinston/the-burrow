@@ -177,8 +177,36 @@ describe('the wall floor as a room grid', () => {
   test('the controls are wall-sized: 64 px targets and readable words', () => {
     const css = source('client/src/wall/map/wall-map-floor.css');
     expect(css).toMatch(/min-height:\s*64px/);
+    expect(css).toMatch(/\.wmf-device\s*\{[^}]*min-height:\s*84px/);
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     expect(css).not.toMatch(/transition:[^;]*background/);
+  });
+
+  test('a floor with more than four rooms turns the page', () => {
+    const many = {
+      ...state,
+      floors: [
+        {
+          ...state.floors[0]!,
+          rooms: Array.from({ length: 6 }, (_, index) => ({
+            id: `room-${index}`,
+            label: `Room ${index}`,
+            cx: 0,
+            cy: 0,
+          })),
+        },
+        state.floors[1]!,
+      ],
+    };
+    const asked: number[] = [];
+    const first = WallMapFloor(floorProps({ state: many, page: 0, onPage: (page) => asked.push(page) }));
+    expect(elements(first).filter((element) => element.type === 'section').length).toBe(4);
+    const more = buttons(first).find((button) => button['aria-label'] === 'More rooms on this floor')!;
+    more.onClick?.();
+    expect(asked).toEqual([1]);
+    const second = WallMapFloor(floorProps({ state: many, page: 1 }));
+    expect(elements(second).filter((element) => element.type === 'section').length).toBe(3);
+    expect(renderToStaticMarkup(first)).toContain('Page 1 of 2');
   });
 
   test('the floor fills its panel in balanced columns, so no card is cut off', () => {

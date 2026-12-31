@@ -216,13 +216,9 @@ export function wallMapRoster(state: WallMapProps['state']): string {
 export function WallMap(props: WallMapProps) {
   const { state, busy, ink, round, onReplay, spellBusy, onCast, card, cardPlace, lostLine, refusalLine, health } = props;
   const fit = useRef<HTMLDivElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
-  // Each room card's drawn height, so the floors can pack their columns without leaving a card
-  // hanging below the panel. A card's width never changes with the pack, so one measurement holds.
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const measuredFor = useRef('');
-  const roster = wallMapRoster(state);
+  // Each floor keeps its own room page while the sheet is open.
+  const [pages, setPages] = useState<Record<number, number>>({});
   useLayoutEffect(() => {
     const box = fit.current?.parentElement;
     if (!box) return;
@@ -231,19 +227,6 @@ export function WallMap(props: WallMapProps) {
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-  useLayoutEffect(() => {
-    // Once per roster. Remeasuring on every read would re-pack the columns over a chip's words and
-    // move cards that nothing structural changed.
-    if (measuredFor.current === roster) return;
-    measuredFor.current = roster;
-    const next: Record<string, number> = {};
-    // A device button carries the room id too (the shell finds its opener by it): only the card counts.
-    for (const card of sheet.current?.querySelectorAll<HTMLElement>('.wmf-room[data-wmf-room]') ?? []) {
-      const floor = card.closest('[data-floor]')?.getAttribute('data-floor') ?? '1';
-      next[`${floor}:${card.dataset.wmfRoom ?? ''}`] = card.offsetHeight;
-    }
-    setHeights(next);
-  });
   const cardAt = cardPlace ? wallMapCardAt(cardPlace) : null;
   const cardShown = Boolean(card && cardAt);
 
@@ -251,7 +234,6 @@ export function WallMap(props: WallMapProps) {
     <div className="wall-map-fit" ref={fit} style={scale === 1 ? undefined : { transform: `scale(${scale})` }}>
       <div
         key={round}
-        ref={sheet}
         className="wall-map"
         data-ink={ink}
         data-wall-map-ink={ink}
@@ -288,6 +270,7 @@ export function WallMap(props: WallMapProps) {
             const floor = entry.floor;
             const lit = wallMapLit(state, floor);
             const rooms = entry.rooms.length;
+            const page = pages[floor] ?? 0;
             return (
               <section key={floor} className="wall-map-floor-panel" aria-label={entry.name}>
                 <header className="wall-map-floor-head" data-wall-map-floor-head={floor}>
@@ -299,7 +282,8 @@ export function WallMap(props: WallMapProps) {
                   state={state}
                   busy={busy}
                   ink={ink}
-                  heights={heights}
+                  page={page}
+                  onPage={(next) => setPages((current) => ({ ...current, [floor]: next }))}
                   onLamp={props.onLamp}
                   onSwitch={props.onSwitch}
                   onCamera={props.onCamera}
