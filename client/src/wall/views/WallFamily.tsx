@@ -61,7 +61,9 @@ export function WallFamily({
   // The scoreboard draws from the shell's reader, not from the panel's tasks block, so while that reader holds a session
   // the board mounts with no block too (the panel not answered yet, failed, or withheld as another day's); TasksWall then
   // reads the board itself and says what waits for it.
-  const readerOn = reader !== null && zoneWallScreen(reader.view, Date.now() + reader.skew).kind !== 'normal';
+  // Zone Mode belongs to the house assistant setup: with no assistant endpoint the wall does not run it.
+  const zoneEnabled = panel.assistant?.configured !== false;
+  const readerOn = zoneEnabled && reader !== null && zoneWallScreen(reader.view, Date.now() + reader.skew).kind !== 'normal';
   const board = Boolean(blocks.tasks) || readerOn;
   // What the mounted board last reported; an unmounted board reports nothing, so it holds no takeover.
   const kind = board ? zone : 'normal';
@@ -75,6 +77,7 @@ export function WallFamily({
           <TasksWall
             initial={blocks.tasks}
             hosted
+            zoneEnabled={zoneEnabled}
             zone={reader}
             initialAsked={panelAsked}
             focusPerson={focusPerson}

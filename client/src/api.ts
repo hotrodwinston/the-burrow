@@ -2387,7 +2387,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ channel }),
     }),
-  home: () => call<{ nav: NavItem[]; widgets: HomeWidgets }>('/api/home'),
+  home: () => call<{ nav: NavItem[]; widgets: HomeWidgets; assistant?: { configured: boolean; voice: boolean } }>('/api/home'),
   pensieveToday: (signal?: AbortSignal) => call<PensieveToday>('/api/m/pensieve/today', { signal }),
   pensieveSearch: (query: string, signal?: AbortSignal) =>
     call<PensieveSearch>(`/api/m/pensieve/search?q=${encodeURIComponent(query)}`, { signal }),

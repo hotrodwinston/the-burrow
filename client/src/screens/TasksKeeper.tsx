@@ -20,7 +20,11 @@ const editorLevel=(person:string,task:string|null):TaskEditorLevel=>openedIdenti
 const sameEditor=(a:TaskEditorLevel|null,b:TaskEditorLevel|null)=>a!==null&&b!==null&&a.person===b.person&&a.task===b.task;
 
 /** `wall`: drawn at the kitchen wall (TasksWall), whose typeface has no emoji: people are marks and names, never glyphs. */
-export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave,wall=false}:{request?:TaskTransport;initialUser?:string;onLeave?:()=>void;wall?:boolean}) {
+export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave,wall=false,zoneEnabled}:{request?:TaskTransport;initialUser?:string;onLeave?:()=>void;wall?:boolean;/** False while the house has no assistant set up; given, no assistant read is made. */zoneEnabled?:boolean}) {
+  // Zone Mode needs the house assistant: with no assistant endpoint its settings do not show.
+  const [assistantOn,setAssistantOn]=useState<boolean|null>(zoneEnabled??null);
+  useEffect(()=>{if(zoneEnabled!==undefined){setAssistantOn(zoneEnabled);return;}let live=true;api.home().then(home=>{if(live)setAssistantOn(home.assistant?.configured===true);},()=>{if(live)setAssistantOn(false);});return()=>{live=false;};},[zoneEnabled]);
+  const showZone=(zoneEnabled??assistantOn)===true;
   // A remount onto an open editor or record (a Back from another door) restores the person it was opened under, and
   // opens it again from a fresh read.
   const [reopenedEditor]=useState(()=>initialOpened<TaskEditorLevel>('tasks-keeper:editor'));
@@ -136,6 +140,6 @@ export function TasksKeeperArea({request=api.tasksRequest,initialUser='',onLeave
     {problem?<p className="tasks-message" role="alert">{problem}</p>:view==='parent'&&(editorAt!==null||recordOf!==null)?<p className="tasks-message" role="status">{editorAt!==null?'Opening the task…':'Opening the two weeks…'}</p>:null}
     {!payload||!person?<p role="status">Opening the family lists…</p>:view==='edit'?<TaskEditor wall={wall} todayItems={payload.today.items.filter(item=>item.id===editing?.id)} onMark={mark} onSendBack={sendBack} person={person} people={payload.people} saved={editing} readAloud={payload.read_aloud} busy={busy} onSave={save} onBack={closeEditor} onArchive={editing?()=>act(async()=>{const id=editing.id,at=editorAtNow.current;await writing(()=>request(`/tasks/${encodeURIComponent(id)}/archive`,'POST'));await load();if(mounted.current&&sameEditor(editorAtNow.current,at))closeEditor();}):undefined}/>:view==='record'&&record?<TaskRecord record={record.value} person={person} people={payload.people} busy={busy} onBack={closeRecord} onSendBack={sendBack} onPardon={(task_id,day,undo)=>act(async()=>{await writing(()=>request('/pardons',undo?'DELETE':'POST',{task_id,user_id:payload.user_id,day}));await rereadRecord(payload.user_id);await load();})}/>:<TaskParent key={payload.user_id} wall={wall} deskHead={!!onLeave} payload={payload} selectedDay={day} busy={busy} onPick={id=>{setUser(id);closeEditor();closeRecord();}} onDay={setDay} onEdit={saved=>{openEditor(editorLevel(payload.user_id,saved.id));}} onAdd={()=>{openEditor(editorLevel(payload.user_id,null));}} onRecord={()=>act(async()=>{const ask=++recordAsk.current,of=payload.user_id;const value=await request<TasksRecordPayload>(`/record?user=${encodeURIComponent(of)}`);if(mounted.current&&recordAsk.current===ask){closeEditor();setRecord({person:of,value});setRecordOf(of);}})} onSendBack={sendBack} onMark={mark} onPin={pin=>run(async()=>{await writing(()=>request(`/people/${encodeURIComponent(payload.user_id)}/pin`,'POST',{pin}));await load();})} onRead={read_aloud=>act(async()=>{await writing(()=>request(`/people/${encodeURIComponent(payload.user_id)}`,'PATCH',{read_aloud}));await load();})}/>}
     {/* Kept mounted (hidden) under an open editor or record, so Back finds the list at its full height and its spot (ISC-45). */}
-    {payload?<div hidden={view!=='parent'}><ZoneSettingsSection request={request}/></div>:null}
+    {payload?<div hidden={view!=='parent'}>{showZone?<ZoneSettingsSection request={request}/>:null}</div>:null}
   </div>;
 }

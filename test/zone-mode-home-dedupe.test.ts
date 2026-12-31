@@ -45,6 +45,12 @@ describe('C28 a girl sees each zone once on her home while her countdown runs', 
     const home = read('client/src/screens/Home.tsx');
     expect(home).toContain('onGirlCountdown={setZoneCountdown}');
     expect(home).toContain('hideZones={zoneCountdown}');
+    // Zone Mode is part of the house assistant setup: it does not show on Today while no assistant is set up.
+    expect(home).toContain('setAssistant(home.assistant?.configured === true)');
+    expect(home).toContain('widgets.tasks && assistant ? <ZoneHome');
+    const keeper = read('client/src/screens/TasksKeeper.tsx');
+    expect(keeper).toContain('setAssistantOn(home.assistant?.configured===true)');
+    expect(keeper).toContain('{showZone?<ZoneSettingsSection request={request}/>:null}');
     const tasks = read('client/src/screens/Tasks.tsx');
     expect(tasks).toContain('hideZones?withoutZoneItems(today,hideZones):today');
     expect(tasks).toContain('hideZones=null');

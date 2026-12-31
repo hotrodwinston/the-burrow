@@ -33,6 +33,8 @@ const NOT_SURE = 'Not sure right now';
 
 export function Home({ me, go }: Props) {
   const [widgets, setWidgets] = useState<HomeWidgets | null>(() => keptPage(() => api.home())?.value.widgets ?? null);
+  // Zone Mode is part of the house's assistant setup: with no assistant endpoint it does not show.
+  const [assistant, setAssistant] = useState(() => keptPage(() => api.home())?.value.assistant?.configured === true);
   const [people, setPeople] = useState<FamilyPerson[]>(() => kept(() => api.people()) ?? []);
   const [zoneCountdown, setZoneCountdown] = useState<'morning' | 'evening' | 'anytime' | null>(null);
   const [withheld, setWithheld] = useState<ReadonlySet<string>>(() => keptPage(() => api.home())?.withheld ?? NONE);
@@ -45,6 +47,7 @@ export function Home({ me, go }: Props) {
     api.home().then((home) => {
       if (!current) return;
       setWidgets(home.widgets);
+      setAssistant(home.assistant?.configured === true);
       setWithheld(NONE);
       setHomeFailed(false);
     }).catch((error) => {
@@ -80,7 +83,7 @@ export function Home({ me, go }: Props) {
       {plan && widgets ? (
         <div className="home-cols">
           <div className="home-left">
-            {widgets.tasks ? <ZoneHome key={me.id} me={me} tasks={widgets.tasks} onGirlCountdown={setZoneCountdown} /> : null}
+            {widgets.tasks && assistant ? <ZoneHome key={me.id} me={me} tasks={widgets.tasks} onGirlCountdown={setZoneCountdown} /> : null}
             <HomeUpNext plan={plan} go={go} />
             <HomeYoursToday plan={plan} go={go} />
             <HomeDoneFold plan={plan} />

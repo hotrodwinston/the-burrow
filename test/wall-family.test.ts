@@ -125,6 +125,25 @@ describe('zone without tasks', () => {
     expect(html).toContain('No task lists are on the wall today.');
     expect(html).not.toContain('aria-label="Zone mode"');
   });
+
+  test('no assistant set up: the wall never shows the Zone Mode scoreboard or offers it', () => {
+    const reading = { view: RUNNING, skew: 0 };
+    shareWallZone({ subscribe: () => () => {}, reading: () => reading, poll: async () => {}, accept: () => {} } as unknown as WallAutoView);
+    try {
+      const board = { day: '2026-11-22', current_part: 'morning', lists: [] };
+      const panel = {
+        today: '2026-11-22T15:00:00.000Z',
+        season: { name: 'base' },
+        assistant: { configured: false, voice: false },
+        blocks: { tasks: board },
+      } as unknown as WallPanel;
+      const html = renderToStaticMarkup(createElement(WallFamily, { panel, reload: async () => {}, onHome: () => {}, focusPerson: null }));
+      expect(html).not.toContain('aria-label="Zone mode"');
+      const wallSource = readFileSync(join(import.meta.dir, '../client/src/screens/TasksWall.tsx'), 'utf8');
+      expect(wallSource).toContain('zoneEnabled&&!zoneOn?()=>void zoneAct(\'start\'):undefined');
+      expect(wallSource).toContain('!zoneOn&&zoneEnabled?<button');
+    } finally { shareWallZone(null); }
+  });
 });
 
 describe('empty', () => {

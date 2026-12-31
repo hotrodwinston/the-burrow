@@ -575,6 +575,8 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
           : undefined,
       ),
       widgets,
+      // Zone Mode needs the house voice assistant; a page hides it while this is off.
+      assistant: assistantStatus(),
       ...(impersonating ? { impersonating } : {}),
     });
   }

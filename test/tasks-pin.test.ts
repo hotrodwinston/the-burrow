@@ -3,6 +3,7 @@ import { house, cleanupTasks } from './fixtures/tasks.ts';
 import { userId } from '../server/seed.ts';
 import { collectExport } from '../server/export.ts';
 import { openWall } from '../server/modules/tasks/pin.ts';
+import { assistantStatus } from '../server/assistant.ts';
 
 afterEach(cleanupTasks);
 
@@ -151,6 +152,8 @@ test('ISC-2: /api/home tasks widget carries koin_asks_waiting for admins and omi
   const {app,call}=house(),girl=userId('Nora'),parent=userId('Sam');
   const adminZero=await (await call('Sam','/api/home','GET')).json();
   expect(adminZero.widgets.tasks.koin_asks_waiting).toBe(0);
+  // The home payload says whether the house assistant is set up, so pages hide Zone Mode when it is not.
+  expect(adminZero.assistant).toEqual(assistantStatus());
   const memberRes=await (await call('Nora','/api/home','GET')).json();
   expect('koin_asks_waiting' in memberRes.widgets.tasks).toBe(false);
   // Add an earning girl, give her Koin, add a shop item, and record a waiting hold.
