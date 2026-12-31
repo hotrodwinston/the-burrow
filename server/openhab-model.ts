@@ -25,6 +25,7 @@ import { now } from './lib/ids.ts';
 import {
   deriveItemEntities,
   isOpenHabTarget,
+  markRuleConflicts,
   openHabConfig,
   openHabItemMap,
   readOpenHabRules,
@@ -67,6 +68,8 @@ export type HouseModelItem = {
   mapped: boolean;
 };
 
+export type HouseModelRule = OpenHabRuleTarget & { in_automations: boolean };
+
 export type HouseModel = {
   transport: 'openhab' | 'home-assistant' | 'demo';
   base_url: string | null;
@@ -75,7 +78,7 @@ export type HouseModel = {
   rooms: HouseModelRoom[];
   items: HouseModelItem[];
   /** openHAB rules, which can be added directly as Automations. */
-  rules: OpenHabRuleTarget[];
+  rules: HouseModelRule[];
   counts: { items: number; drawable: number; placed: number; actions: number };
   checked_at: string;
 };
@@ -324,6 +327,11 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
     model.items.map((item) => ({ name: item.name, type: item.type, label: item.label })),
     overrides,
   );
+  rules = markRuleConflicts(rules, derived);
+  const spellEntities = new Set(
+    db.query<{ entity_id: string }, []>('SELECT entity_id FROM map_spells').all()
+      .map((row) => row.entity_id),
+  );
   const rows = entityRows(db);
   const explicitEntities = new Set(Object.keys(overrides));
 
@@ -362,7 +370,7 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
     problem,
     rooms: listRooms(db).map((room) => ({ id: room.id, label: room.label, floor: room.floor })),
     items,
-    rules,
+    rules: rules.map((rule) => ({ ...rule, in_automations: spellEntities.has(rule.entity_id) })),
     counts: {
       items: items.length,
       drawable: items.filter((item) => item.kind !== null).length,
@@ -543,6 +551,7 @@ export async function openHabActionTargets(options: ModelOptions = {}): Promise<
     rules = read.rules;
     if (read.problem) problem = problem ?? read.problem;
   }
+  rules = markRuleConflicts(rules, deriveItemEntities(model.items, itemMapSafely(env)));
   return {
     transport,
     reachable: model.problem === null,

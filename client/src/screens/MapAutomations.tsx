@@ -11,9 +11,11 @@ import {
 } from '../api.ts';
 import { kept } from '../kept.ts';
 import {
+  HOUSE_ACTIONS_CHANGED_EVENT,
   MAP_DEMO_RESET_EVENT,
   MapAreaLoading,
   MapDemoBanner,
+  announceHouseActionsChanged,
   announceMapDemoReset,
   mapAreaMessage,
 } from './MapArea.tsx';
@@ -212,7 +214,7 @@ export function MapAutomationsView({
           </label>
           <div className="ad-map-spell-candidates">
             {available.map((candidate) => (
-              <article className="ad-map-spell-candidate" key={candidate.entity_id}>
+              <article className="ad-map-spell-candidate" key={`${candidate.entity_id}:${candidate.rule_uid ?? ''}`}>
                 <span>
                   <strong>{candidate.display_name}</strong>
                   <small>
@@ -220,12 +222,18 @@ export function MapAutomationsView({
                       ? `openHAB rule · ${candidate.rule_uid}`
                       : `${candidate.domain} · ${candidate.entity_id}`}
                   </small>
+                  {candidate.conflict ? (
+                    <small>Automation id also used by item {candidate.conflict}. Rename one before adding.</small>
+                  ) : null}
+                  {candidate.rule_conflict ? (
+                    <small>openHAB rule {candidate.rule_conflict} shares this Automation id and cannot be added until you rename one.</small>
+                  ) : null}
                 </span>
                 <button
                   className="ad-button ad-button-primary btn"
                   type="button"
                   aria-label={`Add ${candidate.display_name}`}
-                  disabled={busy}
+                  disabled={busy || Boolean(candidate.conflict)}
                   onClick={() => onAdd(candidate)}
                 >
                   Add
@@ -344,8 +352,13 @@ export function MapAutomationsArea() {
 
   useEffect(() => {
     load();
-    window.addEventListener(MAP_DEMO_RESET_EVENT, load);
-    return () => window.removeEventListener(MAP_DEMO_RESET_EVENT, load);
+    const refresh = () => load();
+    window.addEventListener(MAP_DEMO_RESET_EVENT, refresh);
+    window.addEventListener(HOUSE_ACTIONS_CHANGED_EVENT, refresh);
+    return () => {
+      window.removeEventListener(MAP_DEMO_RESET_EVENT, refresh);
+      window.removeEventListener(HOUSE_ACTIONS_CHANGED_EVENT, refresh);
+    };
   }, []);
 
   function replaceSpell(updated: MapSpell): void {
@@ -366,6 +379,7 @@ export function MapAutomationsArea() {
       const spell = await api.addMapSpell({ entity_id: candidate.entity_id });
       setMapping(await api.mapMapping());
       setNotice(`${spell.display_name} is now an automation.`);
+      announceHouseActionsChanged();
     } catch (error) {
       setNotice(mapAreaMessage(error, 'The automations desk did not answer.'));
     } finally {
@@ -409,6 +423,7 @@ export function MapAutomationsArea() {
           ? `${spell.display_name} uses its own openHAB item again.`
           : `${spell.display_name} now runs ${target.replace(/^rule:/, '')}.`,
       );
+      announceHouseActionsChanged();
     } catch (error) {
       setNotice(mapAreaMessage(error, 'The automations desk did not answer.'));
     } finally {
@@ -445,6 +460,7 @@ export function MapAutomationsArea() {
           .map((candidate, sort) => ({ ...candidate, sort })),
       } : current);
       setNotice(`${spell.display_name} was removed from the automations.`);
+      announceHouseActionsChanged();
     } catch (error) {
       setNotice(mapAreaMessage(error, 'The automations desk did not answer.'));
     } finally {
@@ -470,7 +486,10 @@ export function MapAutomationsArea() {
   }
 
   const candidates: MapSpellCandidate[] = [
-    ...mapping.spellEntities,
+    ...mapping.spellEntities.map((item) => {
+      const rule = targets?.rules.find((entry) => entry.entity_id === item.entity_id);
+      return rule ? { ...item, rule_conflict: rule.uid } : item;
+    }),
     ...(targets?.rules ?? [])
       .filter((rule) => !mapping.spellEntities.some((item) => item.entity_id === rule.entity_id))
       .map((rule) => ({
@@ -478,6 +497,7 @@ export function MapAutomationsArea() {
         display_name: rule.name,
         domain: 'automation' as const,
         rule_uid: rule.uid,
+        conflict: rule.conflict,
       })),
   ];
 

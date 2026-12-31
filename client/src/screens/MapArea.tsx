@@ -18,10 +18,16 @@ export function mapAreaMessage(error: unknown, fallback: string): string {
 }
 
 export const MAP_DEMO_RESET_EVENT = 'burrow:map-demo-reset';
+/** Tell every mounted house or Automations pane that the curated actions changed. */
+export const HOUSE_ACTIONS_CHANGED_EVENT = 'burrow:house-actions-changed';
 
 /** Tell every mounted map admin pane to read the restored sample copy again. */
 export function announceMapDemoReset(): void {
   window.dispatchEvent(new Event(MAP_DEMO_RESET_EVENT));
+}
+
+export function announceHouseActionsChanged(): void {
+  window.dispatchEvent(new Event(HOUSE_ACTIONS_CHANGED_EVENT));
 }
 
 export function MapDemoBanner({ onReset }: { onReset: () => Promise<void> }) {

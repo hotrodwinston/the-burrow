@@ -30,7 +30,13 @@ const ENV = {
 
 function openhabItems(
   items: { name: string; state?: string; type?: string; label?: string }[],
-  rules: { uid: string; name?: string; tags?: string[] }[] = [],
+  rules: {
+    uid: string;
+    name?: string;
+    tags?: string[];
+    enabled?: boolean;
+    statusInfo?: Record<string, unknown>;
+  }[] = [],
 ): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
@@ -200,8 +206,8 @@ describe('the openHAB doctor names what the wall will ask for', () => {
     });
 
     expect(doctor.actions).toEqual([
-      { item: 'Porch_Automation', label: 'Porch Sunset', entity_id: 'automation.porch', domain: 'automation' },
-      { item: 'Movie_Time_Scene', label: 'Movie Time', entity_id: 'scene.movie_time', domain: 'scene' },
+      { item: 'Porch_Automation', label: 'Porch Sunset', entity_id: 'automation.porch', domain: 'automation', in_automations: false },
+      { item: 'Movie_Time_Scene', label: 'Movie Time', entity_id: 'scene.movie_time', domain: 'scene', in_automations: false },
     ]);
     expect(doctor.entities).toEqual([]);
     expect(doctor.counts).toEqual({ requested: 0, found: 0, missing: 0 });
@@ -214,7 +220,7 @@ describe('the openHAB doctor names what the wall will ask for', () => {
     });
 
     expect(doctor.actions).toEqual([
-      { item: 'MovieTime', label: 'Movie Time', entity_id: 'scene.movie_time', domain: 'scene' },
+      { item: 'MovieTime', label: 'Movie Time', entity_id: 'scene.movie_time', domain: 'scene', in_automations: false },
     ]);
   });
 
@@ -231,8 +237,55 @@ describe('the openHAB doctor names what the wall will ask for', () => {
       label: 'Bedtime Rule',
       entity_id: 'automation.rule_bedtime_rule',
       domain: 'automation',
+      in_automations: false,
+      enabled: null,
+      status: null,
+      status_detail: null,
+      conflict: null,
     }]);
     expect(doctor.problem).toBeNull();
+  });
+
+  test('rule actions show health, a used id conflict, and whether they are in Automations', async () => {
+    const doctor = await openHabDoctor(stubDb([], [
+      { entity_id: 'automation.rule_bedtime_rule', display_name: 'Bedtime Rule', hidden: null },
+    ]), {
+      env: ENV,
+      fetchImpl: openhabItems(
+        [{ name: 'RuleMovieNight_Automation', label: 'Movie Night' }],
+        [
+          {
+            uid: 'bedtime_rule',
+            name: 'Bedtime Rule',
+            tags: ['Automation'],
+            enabled: false,
+            statusInfo: { status: 'UNINITIALIZED', statusDetail: 'DISABLED' },
+          },
+          {
+            uid: 'movie_night',
+            name: 'Movie Night',
+            tags: ['Automation'],
+            statusInfo: { status: 'IDLE', statusDetail: 'NONE' },
+          },
+        ],
+      ),
+    });
+
+    const bedtime = doctor.actions.find((action) => action.item === 'rule:bedtime_rule');
+    expect(bedtime).toMatchObject({
+      entity_id: 'automation.rule_bedtime_rule',
+      in_automations: true,
+      enabled: false,
+      status: 'UNINITIALIZED',
+      status_detail: 'DISABLED',
+      conflict: null,
+    });
+    const movie = doctor.actions.find((action) => action.item === 'rule:movie_night');
+    expect(movie).toMatchObject({
+      in_automations: false,
+      status: 'IDLE',
+      conflict: 'RuleMovieNight_Automation',
+    });
   });
 
   test('a spell bound to a rule checks the rule list instead of calling the rule missing', async () => {

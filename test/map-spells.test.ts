@@ -112,11 +112,12 @@ function mapRequest(
 
 async function fixtureClient(
   serviceCalls: Array<{ path: string; entity_id: string }> = [],
+  states: HAState[] = HOUSE_SPELLS,
 ): Promise<HomeAssistantClient> {
   const client = new HomeAssistantClient('http://ha.fixture', 'spell-token', {
     fetch: (async (input, init) => {
       const url = new URL(String(input));
-      if (url.pathname === '/api/states') return Response.json(HOUSE_SPELLS);
+      if (url.pathname === '/api/states') return Response.json(states);
       if (url.pathname.startsWith('/api/services/') && init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as { entity_id: string };
         serviceCalls.push({ path: url.pathname, entity_id: body.entity_id });
@@ -412,6 +413,81 @@ describe("Marauder's Map spells registry", () => {
     }
   });
 
+  test('adding a rule fails clearly when an item already owns its Automation id', async () => {
+    const originalFetch = globalThis.fetch;
+    const previous = {
+      url: process.env.BURROW_OPENHAB_URL,
+      token: process.env.BURROW_OPENHAB_TOKEN,
+      items: process.env.BURROW_OPENHAB_ITEMS,
+    };
+    process.env.BURROW_OPENHAB_URL = 'http://openhab.fixture:8080';
+    process.env.BURROW_OPENHAB_TOKEN = 'oh.fixture-token';
+    delete process.env.BURROW_OPENHAB_ITEMS;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/rest/items') {
+        return Response.json([{
+          name: 'RuleBedtimeRule_Automation',
+          type: 'Switch',
+          label: 'Bedtime Rule',
+          state: 'OFF',
+          tags: [],
+          groupNames: [],
+          metadata: {},
+        }]);
+      }
+      if (url.pathname === '/rest/rules') {
+        return Response.json([{ uid: 'bedtime_rule', name: 'Bedtime Rule', tags: [] }]);
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+    const app = appWithPeople();
+    const alex = cookieFor(app, 'Alex');
+    try {
+      configureMapHomeAssistant(await fixtureClient());
+      const response = await mapRequest(app, alex, '/spells', {
+        method: 'POST',
+        body: { entity_id: 'automation.rule_bedtime_rule' },
+      });
+      expect(response.status).toBe(400);
+      expect(JSON.stringify(await response.json())).toContain(
+        'that Automation id is used by openHAB item RuleBedtimeRule_Automation; rename the item or rule',
+      );
+      expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_spells').get())
+        .toEqual({ n: 0 });
+
+      configureMapHomeAssistant(await fixtureClient([], [
+        ...HOUSE_SPELLS,
+        {
+          entity_id: 'automation.rule_bedtime_rule',
+          state: 'off',
+          attributes: { friendly_name: 'Bedtime Rule' },
+        },
+      ]));
+      const added = await mapRequest(app, alex, '/spells', {
+        method: 'POST',
+        body: { entity_id: 'automation.rule_bedtime_rule' },
+      });
+      expect(added.status).toBe(200);
+      expect(await added.json()).toMatchObject({
+        entity_id: 'automation.rule_bedtime_rule',
+        display_name: 'Bedtime Rule',
+      });
+      expect(app.db.query<{ entity_id: string }, []>('SELECT entity_id FROM map_spells').all())
+        .toEqual([{ entity_id: 'automation.rule_bedtime_rule' }]);
+    } finally {
+      configureMapHomeAssistant(null);
+      globalThis.fetch = originalFetch;
+      if (previous.url === undefined) delete process.env.BURROW_OPENHAB_URL;
+      else process.env.BURROW_OPENHAB_URL = previous.url;
+      if (previous.token === undefined) delete process.env.BURROW_OPENHAB_TOKEN;
+      else process.env.BURROW_OPENHAB_TOKEN = previous.token;
+      if (previous.items === undefined) delete process.env.BURROW_OPENHAB_ITEMS;
+      else process.env.BURROW_OPENHAB_ITEMS = previous.items;
+      app.db.close();
+    }
+  });
+
   test('demo automations and device settings persist edits by materializing demo rows', async () => {
     const previousDemo = process.env.BURROW_DEMO_MODE;
     process.env.BURROW_DEMO_MODE = 'on';
@@ -573,6 +649,19 @@ describe("Marauder's Map spells registry", () => {
         domain: 'automation',
         rule_uid: 'bedtime_rule',
       },
+      {
+        entity_id: 'automation.rule_movie_night',
+        display_name: 'Movie Night',
+        domain: 'automation',
+        rule_uid: 'movie_night',
+        conflict: 'RuleMovieNight_Automation',
+      },
+      {
+        entity_id: 'automation.movie_night_item',
+        display_name: 'Movie Night Action',
+        domain: 'automation',
+        rule_conflict: 'movie_night',
+      },
     ];
     const html = renderToStaticMarkup(createElement(MapAutomationsView, {
       spells,
@@ -595,7 +684,16 @@ describe("Marauder's Map spells registry", () => {
         reachable: true,
         problem: null,
         items: [{ name: 'MovieTime', label: 'Movie Time', type: 'Switch' }],
-        rules: [{ uid: 'bedtime_rule', name: 'Bedtime Rule', tags: [], entity_id: 'automation.rule_bedtime_rule' }],
+        rules: [{
+          uid: 'bedtime_rule',
+          name: 'Bedtime Rule',
+          tags: [],
+          entity_id: 'automation.rule_bedtime_rule',
+          enabled: null,
+          status: null,
+          status_detail: null,
+          conflict: null,
+        }],
       },
       onQueryChange: () => undefined,
       onAdd: () => undefined,
@@ -618,6 +716,10 @@ describe("Marauder's Map spells registry", () => {
     expect(html).toContain('Bedtime Rule');
     expect(html).toContain('Add Bedtime Rule');
     expect(html).toContain('openHAB rule · bedtime_rule');
+    expect(html).toContain('Automation id also used by item RuleMovieNight_Automation.');
+    expect(html).toContain('aria-label="Add Movie Night" disabled=""');
+    expect(html).toContain('openHAB rule movie_night shares this Automation id and cannot be added until you rename one.');
+    expect(html).toContain('aria-label="Add Movie Night Action"');
     expect(html).toContain('value="Kitchen Bright"');
     expect(html).toContain('value="✦"');
     expect(html).toContain('<option value="adults" selected="">Adults only</option>');

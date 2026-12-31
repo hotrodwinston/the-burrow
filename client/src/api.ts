@@ -539,6 +539,10 @@ export type MapSpellCandidate = {
   domain: 'scene' | 'script' | 'automation';
   /** Set when this candidate is an openHAB rule rather than a state entity. */
   rule_uid?: string;
+  /** The item that already owns this rule's Automation id, when one does. */
+  conflict?: string | null;
+  /** Set when an openHAB rule shares this item's Automation id. */
+  rule_conflict?: string;
 };
 export type MapSpellPatch = {
   display_name?: string;
@@ -582,7 +586,17 @@ export type HouseModelItem = {
   display_name: string | null;
   mapped: boolean;
 };
-export type HouseModelRule = { uid: string; name: string; tags: string[]; entity_id: string };
+export type OpenHabRuleTarget = {
+  uid: string;
+  name: string;
+  tags: string[];
+  entity_id: string;
+  enabled: boolean | null;
+  status: string | null;
+  status_detail: string | null;
+  conflict: string | null;
+};
+export type HouseModelRule = OpenHabRuleTarget & { in_automations: boolean };
 export type HouseModel = {
   transport: 'openhab' | 'home-assistant' | 'demo';
   base_url: string | null;
@@ -595,7 +609,25 @@ export type HouseModel = {
   checked_at: string;
 };
 export type OpenHabActionTargetItem = { name: string; label: string; type: string };
-export type OpenHabActionTargetRule = { uid: string; name: string; tags: string[]; entity_id: string };
+export type OpenHabActionTargetRule = OpenHabRuleTarget;
+
+/** Plain words for the health openHAB reports for a rule. */
+export function openHabRuleHealth(rule: {
+  enabled?: boolean | null;
+  status?: string | null;
+  status_detail?: string | null;
+}): { label: string; detail: string | null } {
+  const detail = rule.status_detail?.trim() || null;
+  if (rule.enabled === false || detail === 'DISABLED') {
+    return { label: 'Disabled', detail: detail === 'DISABLED' ? null : detail };
+  }
+  if (detail && detail !== 'NONE') return { label: 'Has a problem', detail };
+  if (rule.status === 'UNINITIALIZED') return { label: 'Uninitialized', detail: null };
+  if (rule.status === 'INITIALIZING') return { label: 'Starting', detail: null };
+  if (rule.status === 'IDLE') return { label: 'Ready', detail: null };
+  if (rule.status === 'RUNNING') return { label: 'Running', detail: null };
+  return { label: 'Status not reported', detail: null };
+}
 export type OpenHabActionTargets = {
   transport: 'openhab' | 'home-assistant' | 'demo';
   reachable: boolean | null;

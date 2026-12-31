@@ -71,7 +71,17 @@ const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const ACTION_ENTITY = /^(scene|script|automation)\.[a-z0-9_]+$/;
 export const OPENHAB_ITEM_NAME = /^[A-Za-z0-9_]{1,120}$/;
 export const OPENHAB_RULE_UID = /^(?!\.\.?$)[A-Za-z0-9_.-]{1,120}$/;
-export type OpenHabRuleTarget = { uid: string; name: string; tags: string[]; entity_id: string };
+export type OpenHabRuleTarget = {
+  uid: string;
+  name: string;
+  tags: string[];
+  entity_id: string;
+  enabled: boolean | null;
+  status: string | null;
+  status_detail: string | null;
+  /** The openHAB item that already owns this Automation id, or null. */
+  conflict: string | null;
+};
 
 function openHabRuleHash(uid: string): string {
   let hash = 0x811c9dc5;
@@ -121,6 +131,23 @@ export async function readOpenHabRules(
       const value = entry as Record<string, unknown>;
       if (typeof value.uid !== 'string' || !OPENHAB_RULE_UID.test(value.uid)) return [];
       const uid = value.uid;
+      const nested = value.statusInfo ?? value.status;
+      const info = nested && typeof nested === 'object' && !Array.isArray(nested)
+        ? nested as Record<string, unknown>
+        : null;
+      const status = typeof value.status === 'string' && value.status.trim()
+        ? value.status.trim()
+        : typeof info?.status === 'string' && info.status.trim()
+          ? info.status.trim()
+          : null;
+      const rawDetail = typeof value.statusDetail === 'string' && value.statusDetail.trim()
+        ? value.statusDetail.trim()
+        : typeof info?.statusDetail === 'string' && info.statusDetail.trim()
+          ? info.statusDetail.trim()
+          : '';
+      const description = typeof info?.description === 'string'
+        ? info.description.trim().slice(0, 160)
+        : '';
       return [{
         uid,
         name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : uid,
@@ -128,6 +155,10 @@ export async function readOpenHabRules(
           ? value.tags.filter((tag): tag is string => typeof tag === 'string')
           : [],
         entity_id: openHabRuleEntityId(uid),
+        enabled: typeof value.enabled === 'boolean' ? value.enabled : null,
+        status,
+        status_detail: rawDetail && rawDetail !== 'NONE' ? rawDetail.slice(0, 80) : description || null,
+        conflict: null,
       }];
     }).toSorted((left, right) => left.name.localeCompare(right.name) || left.uid.localeCompare(right.uid));
     return { rules, problem: null };
@@ -135,6 +166,19 @@ export async function readOpenHabRules(
     return { rules: [], problem: 'openHAB rules could not be read' };
   }
 }
+/** Name the item that already uses a rule's Automation id, when one does. */
+export function markRuleConflicts(
+  rules: readonly OpenHabRuleTarget[],
+  derived: ReadonlyMap<string, string>,
+): OpenHabRuleTarget[] {
+  const itemById = new Map<string, string>();
+  for (const [item, id] of derived) itemById.set(id, item);
+  return rules.map((rule) => {
+    const conflict = itemById.get(rule.entity_id) ?? null;
+    return conflict === rule.conflict ? rule : { ...rule, conflict };
+  });
+}
+
 const ITEM_NAME = OPENHAB_ITEM_NAME;
 
 /** A BURROW_OPENHAB_ITEMS value: an item name, or `rule:<uid>` to run a rule. */

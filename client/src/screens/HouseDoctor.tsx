@@ -7,7 +7,16 @@
  * a paste on the Integrations page rather than a hunt through item names.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { call } from '../api.ts';
+import {
+  api,
+  call,
+  openHabRuleHealth,
+  type OpenHabActionTargets,
+} from '../api.ts';
+import {
+  HOUSE_ACTIONS_CHANGED_EVENT,
+  announceHouseActionsChanged,
+} from './MapArea.tsx';
 import './house-doctor.css';
 
 type DoctorEntity = {
@@ -26,6 +35,11 @@ type DoctorAction = {
   label: string;
   entity_id: string;
   domain: 'scene' | 'script' | 'automation';
+  in_automations: boolean;
+  enabled?: boolean | null;
+  status?: string | null;
+  status_detail?: string | null;
+  conflict?: string | null;
 };
 
 type Doctor = {
@@ -69,15 +83,33 @@ export function HouseDoctorArea() {
   const [data, setData] = useState<Doctor | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [targets, setTargets] = useState<OpenHabActionTargets | null>(null);
+  const [targetsError, setTargetsError] = useState<string | null>(null);
+  const [addingAction, setAddingAction] = useState<string | null>(null);
+  const [repairing, setRepairing] = useState<string | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (keepMessage = false) => {
     setBusy(true);
     try {
       const answer = await call<Doctor>('/api/admin/house/openhab');
       setData(answer);
-      setMessage('');
+      if (!keepMessage) setMessage('');
+      if (answer.transport === 'openhab') {
+        try {
+          setTargets(await api.adminOpenHabActions());
+          setTargetsError(null);
+        } catch (error) {
+          setTargets(null);
+          setTargetsError(
+            error instanceof Error ? error.message : 'The openHAB rules and items could not be read.',
+          );
+        }
+      } else {
+        setTargets(null);
+        setTargetsError(null);
+      }
     } catch {
       setMessage('The doctor could not read the house just now.');
     } finally {
@@ -87,7 +119,44 @@ export function HouseDoctorArea() {
 
   useEffect(() => {
     void load();
+    const refresh = () => void load(true);
+    window.addEventListener(HOUSE_ACTIONS_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(HOUSE_ACTIONS_CHANGED_EVENT, refresh);
   }, [load]);
+
+  const addAction = async (action: DoctorAction) => {
+    if (addingAction !== null) return;
+    setAddingAction(action.entity_id);
+    setMessage('');
+    try {
+      const spell = await api.addMapSpell({ entity_id: action.entity_id });
+      setMessage(`${spell.display_name} is now an Automation.`);
+      announceHouseActionsChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'The doctor could not add that action.');
+    } finally {
+      setAddingAction(null);
+    }
+  };
+
+  const repairTarget = async (entityId: string, target: string) => {
+    if (repairing !== null) return;
+    setRepairing(entityId);
+    setMessage('');
+    try {
+      await api.adminBindHouseAction(entityId, target === 'clear' ? null : target);
+      setMessage(
+        target === 'clear'
+          ? 'The action uses its own openHAB item again.'
+          : `The action now runs ${target.replace(/^rule:/, '')}.`,
+      );
+      announceHouseActionsChanged();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'The doctor could not change that target.');
+    } finally {
+      setRepairing(null);
+    }
+  };
 
   const entities = data?.entities ?? [];
   const shown = onlyMissing ? entities.filter((entity) => entity.exists === false) : entities;
@@ -113,7 +182,7 @@ export function HouseDoctorArea() {
       <p className="hd-intro">
         Every light, scene, speaker and weather reading the wall asks this house for, the openHAB item it
         looks for, and whether openHAB has it. A wrong name here is a control that does nothing.
-        Scene, script, and automation items and openHAB rules openHAB has are listed below so you can add them in Automations.
+        Scene, script, and automation items and openHAB rules openHAB has are listed below so you can add them here or in Automations.
       </p>
 
       <div className="hd-bar">
@@ -170,11 +239,52 @@ export function HouseDoctorArea() {
                       <span className="hd-meta">{entity.type || 'item'}{entity.state ? ` · ${entity.state}` : ''}</span>
                     ) : null}
                     {entity.source === 'spell' && entity.exists === false ? (
-                      <span className="hd-meta">
-                        {entity.item.startsWith('rule:')
-                          ? 'Check this openHAB rule exists, or bind a different target in Automations.'
-                          : 'Create this item and let a rule react to ON, or bind a rule in Automations.'}
-                      </span>
+                      <>
+                        <span className="hd-meta">
+                          {entity.item.startsWith('rule:')
+                            ? 'Check this openHAB rule exists, or choose a new target below.'
+                            : 'Create this item and let a rule react to ON, or bind a rule in Automations.'}
+                        </span>
+                        {entity.item.startsWith('rule:') ? (
+                          <label className="hd-repair">
+                            <span>Choose a new target</span>
+                            <select
+                              aria-label={`New openHAB target for ${entity.label}`}
+                              value=""
+                              disabled={repairing === entity.entity_id || targets === null}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value;
+                                if (value !== '') void repairTarget(entity.entity_id, value);
+                              }}
+                            >
+                              <option value="">
+                                {targets
+                                  ? 'Choose a rule or item'
+                                  : targetsError
+                                    ? 'Could not read openHAB rules'
+                                    : 'Reading openHAB…'}
+                              </option>
+                              <option value="clear">Use its own item name</option>
+                              {targets && targets.rules.length > 0 ? (
+                                <optgroup label="Rules">
+                                  {targets.rules.map((rule) => (
+                                    <option key={rule.uid} value={`rule:${rule.uid}`}>{rule.name}</option>
+                                  ))}
+                                </optgroup>
+                              ) : null}
+                              {targets && targets.items.length > 0 ? (
+                                <optgroup label="Items">
+                                  {targets.items.map((item) => (
+                                    <option key={item.name} value={item.name}>{item.label} ({item.type})</option>
+                                  ))}
+                                </optgroup>
+                              ) : null}
+                            </select>
+                            {targets?.problem ? <span>{targets.problem}</span> : null}
+                            {targetsError ? <span>{targetsError}</span> : null}
+                          </label>
+                        ) : null}
+                      </>
                     ) : null}
                   </div>
                 </li>
@@ -186,19 +296,51 @@ export function HouseDoctorArea() {
             <h3 id="hd-actions-heading">OpenHAB actions and rules found</h3>
             {data.actions.length > 0 ? (
               <ul className="hd-list">
-                {data.actions.map((action) => (
-                  <li key={`${action.item}:${action.entity_id}`} className="hd-row">
-                    <div className="hd-row-main">
-                      <b>{action.label}</b>
-                      <code>{action.item}</code>
-                      <span className="hd-entity">{action.entity_id}</span>
-                    </div>
-                    <div className="hd-row-side">
-                      <span className="hd-chip">{action.domain}</span>
-                      <a href="/admin#automations">Add in Automations</a>
-                    </div>
-                  </li>
-                ))}
+                {data.actions.map((action) => {
+                  const isRule = action.item.startsWith('rule:');
+                  const health = isRule ? openHabRuleHealth(action) : null;
+                  return (
+                    <li key={`${action.item}:${action.entity_id}`} className="hd-row">
+                      <div className="hd-row-main">
+                        <b>{action.label}</b>
+                        <code>{action.item}</code>
+                        <span className="hd-entity">{action.entity_id}</span>
+                      </div>
+                      <div className="hd-row-side">
+                        <span className="hd-chip">{action.domain}</span>
+                        {health ? (
+                          <span className="hd-meta">
+                            Rule health: {health.label}{health.detail ? ` (${health.detail})` : ''}
+                          </span>
+                        ) : null}
+                        {action.conflict ? (
+                          <span className="hd-meta">
+                            Automation id also used by item {action.conflict}. Rename one before adding.
+                          </span>
+                        ) : null}
+                        {action.in_automations ? (
+                          <>
+                            <span className="hd-chip">in Automations</span>
+                            <a href="/admin#automations">Open in Automations</a>
+                          </>
+                        ) : isRule && action.conflict ? (
+                          <span className="hd-chip">blocked</span>
+                        ) : isRule ? (
+                          <button
+                            type="button"
+                            className="cta quiet"
+                            disabled={addingAction !== null}
+                            onClick={() => void addAction(action)}
+                          >
+                            {addingAction === action.entity_id ? 'Adding…' : 'Add'}
+                          </button>
+                        ) : (
+                          <a href="/admin#automations">Add in Automations</a>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="hd-note">

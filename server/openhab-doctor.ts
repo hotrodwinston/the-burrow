@@ -18,6 +18,7 @@ import {
   defaultItemFor,
   deriveItemEntities,
   itemFor,
+  markRuleConflicts,
   openHabConfig,
   openHabItemMap,
   readOpenHabRules,
@@ -32,6 +33,13 @@ export type DoctorAction = {
   label: string;
   entity_id: string;
   domain: 'scene' | 'script' | 'automation';
+  in_automations: boolean;
+  /** Rule health, when openHAB reports it for a rule action. */
+  enabled?: boolean | null;
+  status?: string | null;
+  status_detail?: string | null;
+  /** The openHAB item that already owns this rule's Automation id, or null. */
+  conflict?: string | null;
 };
 /** Where the item name came from: the house's own map, the item's name/type/label, or the convention. */
 export type DoctorMapping = 'explicit' | 'derived' | 'convention';
@@ -181,6 +189,9 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
   }
 
   const wanted = requested(db, env);
+  const spellEntityIds = new Set(
+    wanted.filter((entry) => entry.source === 'spell').map((entry) => entry.entity_id),
+  );
 
   let inventory: OpenHabItems | null = null;
   let ruleUids: Set<string> | null = null;
@@ -221,6 +232,7 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
         label: entry.label?.trim() || name,
         entity_id: id,
         domain: match[1] as DoctorAction['domain'],
+        in_automations: spellEntityIds.has(id),
       });
     }
     // An explicit action mapping to a plain item also counts as an action item.
@@ -234,16 +246,21 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
         label: entry.label?.trim() || target,
         entity_id: entity,
         domain: match[1] as DoctorAction['domain'],
+        in_automations: spellEntityIds.has(entity),
       });
     }
     // openHAB rules are actions too: Automations can add them directly.
-    for (const rule of rules) {
-      if (actions.some((action) => action.entity_id === rule.entity_id)) continue;
+    for (const rule of markRuleConflicts(rules, derived)) {
       actions.push({
         item: `rule:${rule.uid}`,
         label: rule.name,
         entity_id: rule.entity_id,
         domain: 'automation',
+        in_automations: spellEntityIds.has(rule.entity_id),
+        enabled: rule.enabled,
+        status: rule.status,
+        status_detail: rule.status_detail,
+        conflict: rule.conflict,
       });
     }
   }

@@ -32,8 +32,11 @@ import {
 } from '../../demo/index.ts';
 import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
 import { saveIntegrationSettings } from '../../integrations.ts';
-import { openHabItemMap } from '../../openhab.ts';
-import { openHabActionTargets } from '../../openhab-model.ts';
+import { OPENHAB_RULE_UID, openHabItemMap } from '../../openhab.ts';
+import {
+  openHabActionTargets,
+  type OpenHabActionTargetRule,
+} from '../../openhab-model.ts';
 import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { houseControlRoutes } from './controls.ts';
@@ -316,6 +319,24 @@ function spellCandidates(
     .toSorted((left, right) => left.entity_id.localeCompare(right.entity_id));
 }
 
+const OPENHAB_RULES_PATH = 'map/openhab.json';
+const OPENHAB_ITEMS_ERROR = 'BURROW_OPENHAB_ITEMS is not valid JSON of entity ids to item names or rule:uid targets';
+
+/** The saved BURROW_OPENHAB_ITEMS map, read from SQLite. Fail loudly when it is unreadable. */
+function storedOpenHabItems(db: DB): Record<string, string> {
+  const row = db
+    .query<{ value: string }, []>(
+      "SELECT value FROM integration_settings WHERE key = 'BURROW_OPENHAB_ITEMS'",
+    )
+    .get();
+  if (!row) return {};
+  try {
+    return openHabItemMap({ BURROW_OPENHAB_ITEMS: row.value });
+  } catch {
+    throw new Error(OPENHAB_ITEMS_ERROR);
+  }
+}
+
 function exportMap(db: DB): ExportFile[] {
   const entities = db
     .query<MapEntityRow, []>(
@@ -345,6 +366,18 @@ function exportMap(db: DB): ExportFile[] {
   const meta = db
     .query<{ key: string }, []>('SELECT key FROM map_meta ORDER BY key')
     .all();
+  const spellIds = new Set(spells.map((spell) => spell.entity_id));
+  const ruleBindings = Object.entries(storedOpenHabItems(db))
+    .flatMap(([entity_id, target]) => {
+      if (
+        !spellIds.has(entity_id)
+        || !SPELL_ENTITY_ID.test(entity_id)
+        || !target.startsWith('rule:')
+        || !OPENHAB_RULE_UID.test(target.slice('rule:'.length))
+      ) return [];
+      return [{ entity_id, uid: target.slice('rule:'.length) }];
+    })
+    .toSorted((left, right) => left.entity_id.localeCompare(right.entity_id));
   return [
     {
       path: 'map/entities.json',
@@ -370,6 +403,10 @@ function exportMap(db: DB): ExportFile[] {
       path: 'map/meta.json',
       content: JSON.stringify({ keys: meta.map((row) => row.key) }, null, 2) + '\n',
     },
+    {
+      path: OPENHAB_RULES_PATH,
+      content: JSON.stringify({ rules: ruleBindings }, null, 2) + '\n',
+    },
   ];
 }
 
@@ -393,6 +430,7 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   const floorsPath = 'map/floors.json';
   const roomsPath = 'map/rooms.json';
   const metaPath = 'map/meta.json';
+  const openhabPath = OPENHAB_RULES_PATH;
   const has = (path: string) => files.some((file) => file.path === path);
   const read = (path: string): string => {
     const content = fileText(files, path);
@@ -406,15 +444,17 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   const hasFloors = has(floorsPath);
   const hasRooms = has(roomsPath);
   const hasMeta = has(metaPath);
+  const hasOpenhab = has(openhabPath);
   if (
     (hasLayout && !hasEntities)
     || (hasSpells && !hasEntities)
     || (hasDogSightings && (!hasEntities || !hasSpells))
     || hasFloors !== hasRooms
     || ((hasFloors || hasRooms || hasMeta) && !hasEntities)
+    || (hasOpenhab && (!hasEntities || !hasSpells))
   ) {
     throw new Error(
-      'map export is incomplete: entities.json is the base; spells.json is required before dog-sightings.json, and floors.json, rooms.json and meta.json travel with entities.json',
+      'map export is incomplete: entities.json is the base; spells.json is required before dog-sightings.json and openhab.json, and floors.json, rooms.json and meta.json travel with entities.json',
     );
   }
   if (!hasEntities) return;
@@ -474,6 +514,36 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
       throw new Error('map/layout.json has an unknown coordinate system');
     }
     layoutVersion=(layout as {coordinate_system:string}).coordinate_system;
+  }
+  const ruleBindings: { entity_id: string; uid: string }[] = [];
+  if (hasOpenhab) {
+    const parsedOpenhab: unknown = JSON.parse(read(openhabPath));
+    if (
+      !parsedOpenhab || typeof parsedOpenhab !== 'object' || Array.isArray(parsedOpenhab)
+      || !exactKeys(parsedOpenhab as Record<string, unknown>, ['rules'])
+      || !Array.isArray((parsedOpenhab as { rules?: unknown }).rules)
+    ) {
+      throw new Error('map/openhab.json must contain a rules array');
+    }
+    const seenRules = new Set<string>();
+    for (const [i, value] of (parsedOpenhab as { rules: unknown[] }).rules.entries()) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error(`map/openhab.json row ${i} is malformed`);
+      }
+      const row = value as Record<string, unknown>;
+      if (
+        !exactKeys(row, ['entity_id', 'uid'])
+        || typeof row.entity_id !== 'string'
+        || !SPELL_ENTITY_ID.test(row.entity_id)
+        || seenRules.has(row.entity_id)
+        || typeof row.uid !== 'string'
+        || !OPENHAB_RULE_UID.test(row.uid)
+      ) {
+        throw new Error(`map/openhab.json row ${i} is malformed`);
+      }
+      seenRules.add(row.entity_id);
+      ruleBindings.push({ entity_id: row.entity_id, uid: row.uid });
+    }
   }
   const spells = hasSpells ? jsonArray(read(spellsPath), 'map/spells.json') : [];
   const dogSightings = hasDogSightings
@@ -772,6 +842,23 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
       db.query(
         'INSERT INTO map_dog_sightings (room, at) VALUES (?, ?)',
       ).run(row.room, row.at);
+    }
+
+    if (hasOpenhab) {
+      const openhabItems = storedOpenHabItems(db);
+      for (const entity of spellEntities) {
+        if (openhabItems[entity]?.startsWith('rule:')) delete openhabItems[entity];
+      }
+      for (const binding of ruleBindings) {
+        if (!spellEntities.has(binding.entity_id)) {
+          throw new Error(`map/openhab.json rule ${binding.entity_id} is not in map/spells.json`);
+        }
+        openhabItems[binding.entity_id] = `rule:${binding.uid}`;
+      }
+      db.query(
+        `INSERT INTO integration_settings (key, value, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      ).run('BURROW_OPENHAB_ITEMS', JSON.stringify(openhabItems), now());
     }
   }).immediate();
 }
@@ -1188,6 +1275,16 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
   if (isDinnerScript(entityId)) throw badRequest('dinner call uses its own parent control');
   const client = await requiredHomeAssistant();
   const candidate = client.getState(entityId);
+  let ruleMatch: OpenHabActionTargetRule | undefined;
+  let ruleProblem: string | null = null;
+  if (!candidate && entityId.startsWith('automation.rule_')) {
+    const targets = await openHabActionTargets();
+    ruleMatch = targets.rules.find((entry) => entry.entity_id === entityId);
+    if (ruleMatch?.conflict) {
+      throw badRequest(`that Automation id is used by openHAB item ${ruleMatch.conflict}; rename the item or rule`);
+    }
+    ruleProblem = targets.problem;
+  }
   let ruleBinding: Record<string, string> | null = null;
   let defaultName: string;
   if (candidate) {
@@ -1196,10 +1293,9 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
     if (!entityId.startsWith('automation.rule_')) {
       throw badRequest('that quick action is not in the house');
     }
-    const targets = await openHabActionTargets();
-    if (targets.problem) throw badRequest(`openHAB could not be read: ${targets.problem}`);
-    const rule = targets.rules.find((entry) => entry.entity_id === entityId);
-    if (!rule) throw badRequest('that quick action is not in the house');
+    if (ruleProblem) throw badRequest(`openHAB could not be read: ${ruleProblem}`);
+    if (!ruleMatch) throw badRequest('that quick action is not in the house');
+    const rule = ruleMatch;
     defaultName = rule.name;
     let map: Record<string, string>;
     try {

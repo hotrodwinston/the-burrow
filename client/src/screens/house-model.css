@@ -104,6 +104,7 @@
 .hm-rule-row:first-child { border-top: 0; }
 .hm-rule-main { display: grid; gap: 2px; min-width: 0; }
 .hm-rule-main code { color: var(--ink-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.hm-rule-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .hm-rule-row a { white-space: nowrap; }
 .hm-sr {
   position: absolute;

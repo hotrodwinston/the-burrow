@@ -10,11 +10,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   api,
+  openHabRuleHealth,
   type HouseModel,
   type HouseModelItem,
   type HouseModelRoom,
   type HouseModelSaved,
 } from '../api.ts';
+import {
+  HOUSE_ACTIONS_CHANGED_EVENT,
+  announceHouseActionsChanged,
+} from './MapArea.tsx';
 import './house-model.css';
 
 const TRANSPORT: Record<HouseModel['transport'], string> = {
@@ -155,13 +160,14 @@ export function HouseModelArea() {
   const [data, setData] = useState<HouseModel | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [addingRule, setAddingRule] = useState<string | null>(null);
   const [onlyUnplaced, setOnlyUnplaced] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (keepNotice = false) => {
     setBusy(true);
     try {
       setData(await api.adminHouseModel());
-      setNotice('');
+      if (!keepNotice) setNotice('');
     } catch (error) {
       setNotice(message(error));
     } finally {
@@ -171,7 +177,25 @@ export function HouseModelArea() {
 
   useEffect(() => {
     void load();
+    const refresh = () => void load(true);
+    window.addEventListener(HOUSE_ACTIONS_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(HOUSE_ACTIONS_CHANGED_EVENT, refresh);
   }, [load]);
+
+  const addRule = async (rule: HouseModel['rules'][number]) => {
+    if (addingRule !== null) return;
+    setAddingRule(rule.uid);
+    setNotice('');
+    try {
+      const spell = await api.addMapSpell({ entity_id: rule.entity_id });
+      setNotice(`${spell.display_name} is now an Automation.`);
+      announceHouseActionsChanged();
+    } catch (error) {
+      setNotice(message(error));
+    } finally {
+      setAddingRule(null);
+    }
+  };
 
   const onSaved = (saved: HouseModelSaved) => {
     setData((current) => current === null ? current : {
@@ -200,7 +224,7 @@ export function HouseModelArea() {
         Every item your openHAB has, with the room its own model puts it in. Give a device a Burrow id, a
         name and a room, and the wall draws it there and commands that item. A save also records the
         mapping, so you never edit the JSON by hand. Scene, script, and automation items and openHAB
-        rules show as actions: add them in Automations and bind any rule or item they need.
+        rules show as actions: add them here or in Automations and bind any rule or item they need.
       </p>
 
       <div className="hm-bar">
@@ -293,18 +317,48 @@ export function HouseModelArea() {
                 Add any openHAB rule directly as an Automation. The wall runs it with openHAB&apos;s Run Now action.
               </p>
               <ul className="hm-rule-list">
-                {data.rules.map((rule) => (
-                  <li className="hm-rule-row" key={rule.uid}>
-                    <div className="hm-rule-main">
-                      <b>{rule.name}</b>
-                      <code>{rule.entity_id}</code>
-                      <span className="hm-hint">
-                        rule {rule.uid}{rule.tags.length > 0 ? ` · ${rule.tags.join(', ')}` : ''}
-                      </span>
-                    </div>
-                    <a href="/admin#automations">Add in Automations</a>
-                  </li>
-                ))}
+                {data.rules.map((rule) => {
+                  const health = openHabRuleHealth(rule);
+                  return (
+                    <li className="hm-rule-row" key={rule.uid}>
+                      <div className="hm-rule-main">
+                        <b>{rule.name}</b>
+                        <code>{rule.entity_id}</code>
+                        <span className="hm-hint">
+                          rule {rule.uid}{rule.tags.length > 0 ? ` · ${rule.tags.join(', ')}` : ''}
+                          {' '}· Health: {health.label}{health.detail ? ` (${health.detail})` : ''}
+                        </span>
+                        {rule.conflict ? (
+                          <span className="hm-hint">
+                            Automation id also used by item {rule.conflict}. Rename one before adding.
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="hm-rule-actions">
+                        {rule.in_automations ? (
+                          <>
+                            <span className="hm-chip">in Automations</span>
+                            <a href="/admin#automations">Open in Automations</a>
+                          </>
+                        ) : rule.conflict ? (
+                          <span className="hm-chip">blocked</span>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="cta quiet"
+                              disabled={addingRule !== null}
+                              onClick={() => void addRule(rule)}
+                            >
+                              {addingRule === rule.uid ? 'Adding…' : 'Add'}
+                            </button>
+                            <a href="/admin#automations">Open Automations</a>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ) : data.transport === 'openhab' && data.reachable !== false ? (

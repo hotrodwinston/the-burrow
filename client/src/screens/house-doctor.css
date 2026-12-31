@@ -55,6 +55,18 @@
 .hd-row[data-found='true'] .hd-chip { color: var(--ink); border-color: var(--accent); }
 .hd-row[data-found='false'] .hd-chip { color: var(--kit-note-red); border-color: var(--kit-note-red); }
 .hd-meta { color: var(--ink-2); font-size: 13px; }
+.hd-repair { display: grid; gap: 4px; width: 100%; max-width: 320px; color: var(--ink-2); font-size: 13px; }
+.hd-repair select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
 
 .hd-actions { margin: 0 0 var(--sp-4); }
 .hd-actions h3 { margin: 0 0 var(--sp-2); }

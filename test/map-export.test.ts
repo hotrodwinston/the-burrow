@@ -80,6 +80,16 @@ describe("Marauder's Map export and restore", () => {
     ).run('kitchen', '2026-08-03T18:30:00.000Z');
     db.query('INSERT INTO map_meta (key) VALUES (?)').run('demo.entities');
     db.query('INSERT INTO map_meta (key) VALUES (?)').run('demo.spells');
+    db.query(
+      `INSERT INTO integration_settings (key, value, updated_at) VALUES (?, ?, ?)`,
+    ).run(
+      'BURROW_OPENHAB_ITEMS',
+      JSON.stringify({
+        'scene.kitchen_bright': 'rule:kitchen_rule',
+        'light.kitchen_table': 'KitchenTable',
+      }),
+      '2026-07-30T15:00:00.000Z',
+    );
 
     const entities = db
       .query<Record<string, unknown>, []>(
@@ -140,8 +150,24 @@ describe("Marauder's Map export and restore", () => {
     expect(
       JSON.parse(readFileSync(join(exportDir, 'map', 'meta.json'), 'utf8')),
     ).toEqual({ keys: ['demo.entities', 'demo.spells'] });
+    expect(
+      JSON.parse(readFileSync(join(exportDir, 'map', 'openhab.json'), 'utf8')),
+    ).toEqual({ rules: [{ entity_id: 'scene.kitchen_bright', uid: 'kitchen_rule' }] });
 
     const target = join(tmp, `${rid('map-restored')}.sqlite`);
+    const prepared = openDb(target, allMigrations());
+    prepared.query(
+      `INSERT INTO integration_settings (key, value, updated_at) VALUES (?, ?, ?)`,
+    ).run(
+      'BURROW_OPENHAB_ITEMS',
+      JSON.stringify({
+        'light.kitchen_table': 'KitchenTable',
+        'scene.kitchen_bright': 'rule:stale_rule',
+        'script.keep_me': 'KeepMe_Script',
+      }),
+      '2026-07-30T15:00:00.000Z',
+    );
+    prepared.close();
     expect(restore(exportDir, target)).toEqual(countOf(db));
     const restored = openDb(target, allMigrations());
     expect(
@@ -180,6 +206,16 @@ describe("Marauder's Map export and restore", () => {
         )
         .all(),
     ).toEqual(rooms);
+    const restoredOpenhab = restored
+      .query<{ value: string }, []>(
+        "SELECT value FROM integration_settings WHERE key = 'BURROW_OPENHAB_ITEMS'",
+      )
+      .get();
+    expect(JSON.parse(restoredOpenhab!.value)).toEqual({
+      'light.kitchen_table': 'KitchenTable',
+      'scene.kitchen_bright': 'rule:kitchen_rule',
+      'script.keep_me': 'KeepMe_Script',
+    });
     expect(
       restored
         .query<Record<string, unknown>, []>('SELECT key FROM map_meta ORDER BY key')
@@ -201,6 +237,74 @@ describe("Marauder's Map export and restore", () => {
     writeFileSync(join(exportDir, 'map', 'meta.json'), JSON.stringify({ keys: ['demo.other'] }) + '\n');
     expect(() => restore(exportDir, join(tmp, `${rid('map-meta-restored')}.sqlite`)))
       .toThrow('map/meta.json has a malformed key');
+    db.close();
+  });
+
+  test('restore rejects malformed openhab rule links and rolls back', () => {
+    const db = freshDb();
+    seedUsers(db);
+    db.query(
+      `INSERT INTO map_spells
+         (entity_id, display_name, glyph, sort, cast_by)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run('scene.openhab_probe', 'openHAB probe', '✦', 0, 'all');
+    const exportDir = join(tmp, rid('map-openhab-malformed'));
+    writeExport(db, exportDir);
+    const openhabPath = join(exportDir, 'map', 'openhab.json');
+    const cases: [string, RegExp][] = [
+      [JSON.stringify({ rules: 'nope' }), /map\/openhab\.json must contain a rules array/],
+      [JSON.stringify({ rules: [{ entity_id: 'scene.openhab_probe', uid: '../bad' }] }), /map\/openhab\.json row 0 is malformed/],
+      [JSON.stringify({ rules: [{ entity_id: 'scene.other', uid: 'kitchen_rule' }] }), /map\/openhab\.json rule scene\.other is not in map\/spells\.json/],
+    ];
+    for (const [content, error] of cases) {
+      writeFileSync(openhabPath, content + '\n');
+      const target = join(tmp, `${rid('map-openhab-malformed-restored')}.sqlite`);
+      expect(() => restore(exportDir, target)).toThrow(error);
+      const rolledBack = openDb(target, allMigrations());
+      expect(
+        rolledBack.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_spells').get()?.n,
+      ).toBe(0);
+      rolledBack.close();
+    }
+    db.close();
+  });
+
+  test('map export and restore fail loudly when stored openHAB item mappings are malformed', () => {
+    const db = freshDb();
+    seedUsers(db);
+    db.query(
+      `INSERT INTO map_spells
+         (entity_id, display_name, glyph, sort, cast_by)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run('scene.openhab_probe', 'openHAB probe', '✦', 0, 'all');
+    db.query(
+      `INSERT INTO integration_settings (key, value, updated_at) VALUES (?, ?, ?)`,
+    ).run('BURROW_OPENHAB_ITEMS', '{not json', '2026-07-30T15:00:00.000Z');
+    const exportDir = join(tmp, rid('map-openhab-bad-stored-export'));
+    expect(() => writeExport(db, exportDir)).toThrow(/BURROW_OPENHAB_ITEMS is not valid JSON/);
+
+    const cleanDb = freshDb();
+    seedUsers(cleanDb);
+    cleanDb.query(
+      `INSERT INTO map_spells
+         (entity_id, display_name, glyph, sort, cast_by)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run('scene.openhab_probe', 'openHAB probe', '✦', 0, 'all');
+    const cleanDir = join(tmp, rid('map-openhab-bad-stored-clean'));
+    writeExport(cleanDb, cleanDir);
+    const target = join(tmp, `${rid('map-openhab-bad-stored-restored')}.sqlite`);
+    const prepared = openDb(target, allMigrations());
+    prepared.query(
+      `INSERT INTO integration_settings (key, value, updated_at) VALUES (?, ?, ?)`,
+    ).run('BURROW_OPENHAB_ITEMS', '{not json', '2026-07-30T15:00:00.000Z');
+    prepared.close();
+    expect(() => restore(cleanDir, target)).toThrow(/BURROW_OPENHAB_ITEMS is not valid JSON/);
+    const rolledBack = openDb(target, allMigrations());
+    expect(
+      rolledBack.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_spells').get()?.n,
+    ).toBe(0);
+    rolledBack.close();
+    cleanDb.close();
     db.close();
   });
 
@@ -380,6 +484,7 @@ describe("Marauder's Map export and restore", () => {
     writeExport(db, preSpellsDir);
     rmSync(join(preSpellsDir, 'map', 'spells.json'));
     rmSync(join(preSpellsDir, 'map', 'dog-sightings.json'));
+    rmSync(join(preSpellsDir, 'map', 'openhab.json'));
     expect(() =>
       restore(preSpellsDir, join(tmp, `${rid('map-pre-spells-restored')}.sqlite`)),
     ).not.toThrow();

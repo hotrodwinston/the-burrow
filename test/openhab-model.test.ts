@@ -60,14 +60,28 @@ const ITEMS: Fixture[] = [
   { name: 'MovieTime_Scene', type: 'Switch', label: 'Movie Time' },
 ];
 
+type RuleFixture = {
+  uid: string;
+  name: string;
+  tags?: string[];
+  enabled?: boolean | null;
+  status?: string | null;
+  statusDetail?: string;
+  statusInfo?: Record<string, unknown>;
+};
+
 const RULES = [{
   uid: 'bedtime_rule',
   name: 'Bedtime Rule',
   tags: ['Automation'],
   entity_id: 'automation.rule_bedtime_rule',
+  enabled: null,
+  status: null,
+  status_detail: null,
+  conflict: null,
 }];
 
-function openhab(items: Fixture[] = ITEMS, rules = RULES): typeof fetch {
+function openhab(items: Fixture[] = ITEMS, rules: RuleFixture[] = RULES): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/rest/rules')) return Response.json(rules);
@@ -360,11 +374,68 @@ describe('Automations bind to openHAB items and rules', () => {
   test('the house model lists openHAB rules with a stable automation id', async () => {
     const db = house();
     const model = await houseModel(db, { env: ENV, fetchImpl: openhab() });
-    expect(model.rules).toEqual(RULES);
+    expect(model.rules).toEqual(RULES.map((rule) => ({ ...rule, in_automations: false })));
     expect(model.rules[0]).toMatchObject({
       uid: 'bedtime_rule',
       entity_id: 'automation.rule_bedtime_rule',
+      in_automations: false,
     });
+    db.query(
+      `INSERT INTO map_spells (entity_id, display_name, glyph, sort, cast_by)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run('automation.rule_bedtime_rule', 'Bedtime Rule', '✦', 0, 'all');
+    const after = await houseModel(db, { env: ENV, fetchImpl: openhab() });
+    expect(after.rules[0].in_automations).toBe(true);
+  });
+
+  test('rules report openHAB health and an item that already owns their id', async () => {
+    const db = house();
+    const rules: RuleFixture[] = [
+      {
+        uid: 'bedtime_rule',
+        name: 'Bedtime Rule',
+        tags: ['Automation'],
+        enabled: false,
+        statusInfo: { status: 'UNINITIALIZED', statusDetail: 'DISABLED' },
+      },
+      {
+        uid: 'broken_rule',
+        name: 'Broken Rule',
+        tags: ['Automation'],
+        statusInfo: { status: 'UNINITIALIZED', statusDetail: 'CONFIGURATION_ERROR', description: 'Missing thing' },
+      },
+      {
+        uid: 'movie_night',
+        name: 'Movie Night',
+        tags: ['Automation'],
+        statusInfo: { status: 'IDLE', statusDetail: 'NONE' },
+      },
+    ];
+    const items: Fixture[] = [
+      ...ITEMS,
+      { name: 'RuleMovieNight_Automation', type: 'Switch', label: 'Movie Night' },
+    ];
+    const model = await houseModel(db, { env: ENV, fetchImpl: openhab(items, rules) });
+    const byUid = new Map(model.rules.map((rule) => [rule.uid, rule]));
+    expect(byUid.get('bedtime_rule')).toMatchObject({
+      enabled: false,
+      status: 'UNINITIALIZED',
+      status_detail: 'DISABLED',
+      conflict: null,
+    });
+    expect(byUid.get('broken_rule')).toMatchObject({
+      enabled: null,
+      status: 'UNINITIALIZED',
+      status_detail: 'CONFIGURATION_ERROR',
+    });
+    expect(byUid.get('movie_night')).toMatchObject({
+      status: 'IDLE',
+      status_detail: null,
+      conflict: 'RuleMovieNight_Automation',
+    });
+    const targets = await openHabActionTargets({ env: ENV, fetchImpl: openhab(items, rules) });
+    expect(targets.rules.find((rule) => rule.uid === 'movie_night')?.conflict)
+      .toBe('RuleMovieNight_Automation');
   });
 
   test('different openHAB rule uids never share one Automation id', () => {
