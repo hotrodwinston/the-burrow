@@ -189,19 +189,45 @@ function CheckedGroup({
   onUndo: (id: string) => MaybeResult;
   onClearChecked: () => MaybeResult;
 }) {
+  // A stray tap must not wipe the checked list: the first tap asks, the second clears.
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => {
+    if (items.length === 0) setConfirming(false);
+  }, [items.length]);
   if (items.length === 0) return null;
   return (
     <section className="grocery-region" aria-labelledby="grocery-checked-heading">
       <div className="grocery-region-head">
         <h2 className="grocery-region-title" id="grocery-checked-heading">CHECKED</h2>
-        <button
-          className="grocery-quiet-button grocery-clear-checked"
-          type="button"
-          disabled={pending !== null}
-          onClick={() => void onClearChecked()}
-        >
-          {pending === 'clear-checked' ? 'Clearing…' : 'Clear all checked'}
-        </button>
+        {confirming ? (
+          <div className="grocery-region-actions">
+            <button
+              className="grocery-action grocery-confirm-clear"
+              type="button"
+              disabled={pending !== null}
+              onClick={() => void onClearChecked()}
+            >
+              {pending === 'clear-checked' ? 'Clearing…' : 'Yes, clear all checked'}
+            </button>
+            <button
+              className="grocery-quiet-button"
+              type="button"
+              disabled={pending !== null}
+              onClick={() => setConfirming(false)}
+            >
+              Keep them
+            </button>
+          </div>
+        ) : (
+          <button
+            className="grocery-quiet-button grocery-clear-checked"
+            type="button"
+            disabled={pending !== null}
+            onClick={() => setConfirming(true)}
+          >
+            Clear all checked
+          </button>
+        )}
       </div>
       <section className="card grocery-card grocery-intake-group grocery-checked-group">
         <ul className="grocery-intake-list">

@@ -118,6 +118,7 @@ describe('Phase 7 Grocery family surface', () => {
   });
 
   test('checked items stay on the list, can be unchecked, and clear together', () => {
+    const grocerySource = source('client/src/screens/Grocery.tsx');
     const html = groceryHtml({
       ...STATE,
       items: [STATE.items[0]!],
@@ -133,6 +134,18 @@ describe('Phase 7 Grocery family surface', () => {
     expect(box).toContain('checked=""');
     expect(box).not.toContain('disabled=""');
     expect(groceryHtml(STATE)).not.toContain('Clear all checked');
+
+    // Clearing asks first: the first tap only switches the button to the confirm row, and the second tap clears.
+    expect(grocerySource).toContain('Yes, clear all checked');
+    expect(grocerySource).toContain('Keep them');
+    expect(grocerySource).toMatch(/onClick=\{\(\) => setConfirming\(true\)\}/);
+    expect(grocerySource).toMatch(
+      /grocery-confirm-clear[\s\S]*?onClick=\{\(\) => void onClearChecked\(\)\}/,
+    );
+    expect(grocerySource).toMatch(
+      /grocery-clear-checked[\s\S]*?onClick=\{\(\) => setConfirming\(true\)\}/,
+    );
+    expect(grocerySource).toMatch(/onClick=\{\(\) => setConfirming\(false\)\}/);
   });
 
   test('the flat list has one honest empty state', () => {
