@@ -1,8 +1,14 @@
 import { useContext, useLayoutEffect, useRef } from 'react';
 import type { CalendarDayView, IntegrationHealth } from '../../api.ts';
 import { WallHealthChip } from './health.tsx';
-import { todayCard, TODAY_BUDGET, TODAY_BUDGET_IPAD, TODAY_ROW_PX } from './today.ts';
-import { TODAY_BUDGET_WITH_DINNER, TODAY_BUDGET_WITH_DINNER_IPAD, TODAY_ROW_PX_WITH_PEOPLE, WallPlacesShown, type WallPlaceId } from './places.ts';
+import {
+  todayCard, TODAY_BUDGET, TODAY_BUDGET_IPAD, TODAY_BUDGET_SMALL, TODAY_ROW_PX, TODAY_ROW_PX_SMALL,
+  TODAY_ROW_PX_WITH_PEOPLE_SMALL, TODAY_MORE_PX_SMALL, TODAY_NOTICE_PX_SMALL, TODAY_NOTICES_PAD_PX_SMALL,
+} from './today.ts';
+import {
+  TODAY_BUDGET_WITH_DINNER, TODAY_BUDGET_WITH_DINNER_IPAD, TODAY_BUDGET_WITH_DINNER_SMALL,
+  TODAY_ROW_PX_WITH_PEOPLE, WallPlacesShown, type WallPlaceId,
+} from './places.ts';
 import { WallSizeShown } from '../size.ts';
 import { EventPeople } from '../people/EventPeople.tsx';
 import { workOf } from '../people/match.ts';
@@ -10,6 +16,10 @@ import { workOf } from '../people/match.ts';
 const NEXT_SIZES = [46, 42, 38, 34] as const;
 const LATER_SIZES = [46, 42, 38, 34, 30, 28] as const;
 const PAST_SIZES = [33, 30, 28, 26, 24] as const;
+/** The small edition's steps from its 28 px next title down to the wall's 20 px floor. */
+const NEXT_SIZES_SMALL = [28, 26, 24, 22, 20] as const;
+const LATER_SIZES_SMALL = [28, 26, 24, 22, 20] as const;
+const PAST_SIZES_SMALL = [22, 20] as const;
 
 /**
  * Steps each title's type down until it fits its line, measured after layout.
@@ -17,10 +27,13 @@ const PAST_SIZES = [33, 30, 28, 26, 24] as const;
  * larger than it, so "Next up" is always the card's largest type (ISC-14).
  * A title too long even at its floor ends in an ellipsis.
  */
-function useTitleFit(card: React.RefObject<HTMLElement | null>, key: string) {
+function useTitleFit(card: React.RefObject<HTMLElement | null>, key: string, small = false) {
   useLayoutEffect(() => {
     const root = card.current;
     if (!root) return;
+    const nextSizes = small ? NEXT_SIZES_SMALL : NEXT_SIZES;
+    const laterSizes = small ? LATER_SIZES_SMALL : LATER_SIZES;
+    const pastSizes = small ? PAST_SIZES_SMALL : PAST_SIZES;
     const fitOne = (element: HTMLElement, sizes: readonly number[], cap: number) => {
       for (const size of sizes) {
         if (size > cap) continue;
@@ -31,15 +44,15 @@ function useTitleFit(card: React.RefObject<HTMLElement | null>, key: string) {
     };
     const fit = () => {
       const next = root.querySelector<HTMLElement>('[data-today-row="next"] [data-today-title]');
-      const cap = next ? fitOne(next, NEXT_SIZES, Infinity) : Infinity;
-      for (const element of root.querySelectorAll<HTMLElement>('[data-today-row="later"] [data-today-title], [data-today-row="allday"] [data-today-title]')) fitOne(element, LATER_SIZES, cap);
-      for (const element of root.querySelectorAll<HTMLElement>('[data-today-row="past"] [data-today-title]')) fitOne(element, PAST_SIZES, Infinity);
+      const cap = next ? fitOne(next, nextSizes, Infinity) : Infinity;
+      for (const element of root.querySelectorAll<HTMLElement>('[data-today-row="later"] [data-today-title], [data-today-row="allday"] [data-today-title]')) fitOne(element, laterSizes, cap);
+      for (const element of root.querySelectorAll<HTMLElement>('[data-today-row="past"] [data-today-title]')) fitOne(element, pastSizes, Infinity);
     };
     fit();
     let live = true;
     void document.fonts?.ready.then(() => { if (live) fit(); });
     return () => { live = false; };
-  }, [card, key]);
+  }, [card, key, small]);
 }
 
 const NOTICE_SUFFIX = /^(.*?)( calendar (?:is not connected|is paused|has not synced yet|last checked .+))$/;
@@ -73,15 +86,23 @@ export function TodayCard({ calendar, now, places: named, health }: {
   const places = named ?? shown;
   const people = places.includes('people');
   const dinnerOn = places.includes('dinner');
-  const ipad = useContext(WallSizeShown) === 'ipad';
+  const size = useContext(WallSizeShown);
+  const ipad = size === 'ipad';
+  const small = size === 'small';
   // The iPad edition's card is taller (512 against 332): its rows keep their heights and more of them fit.
+  // The small edition's card (604 by 192) has its own compact rows and type, down to the same 20 px floor.
   const budget = ipad
     ? (dinnerOn ? TODAY_BUDGET_WITH_DINNER_IPAD : TODAY_BUDGET_IPAD)
-    : (dinnerOn ? TODAY_BUDGET_WITH_DINNER : TODAY_BUDGET);
+    : small
+      ? (dinnerOn ? TODAY_BUDGET_WITH_DINNER_SMALL : TODAY_BUDGET_SMALL)
+      : (dinnerOn ? TODAY_BUDGET_WITH_DINNER : TODAY_BUDGET);
+  const rowPx = small
+    ? (people ? TODAY_ROW_PX_WITH_PEOPLE_SMALL : TODAY_ROW_PX_SMALL)
+    : (people ? TODAY_ROW_PX_WITH_PEOPLE : TODAY_ROW_PX);
   const card = calendar
-    ? todayCard(calendar, now, budget, people ? TODAY_ROW_PX_WITH_PEOPLE : TODAY_ROW_PX)
+    ? todayCard(calendar, now, budget, rowPx, small ? { morePx: TODAY_MORE_PX_SMALL, noticePx: TODAY_NOTICE_PX_SMALL, noticesPadPx: TODAY_NOTICES_PAD_PX_SMALL } : undefined)
     : null;
-  useTitleFit(ref, card ? card.rows.map((row) => `${row.id}:${row.kind}:${row.flag ?? ''}:${row.title}`).join('|') : '');
+  useTitleFit(ref, card ? card.rows.map((row) => `${row.id}:${row.kind}:${row.flag ?? ''}:${row.title}`).join('|') : '', small);
   // The short wide card has no room for a separate "+N more" line once the dinner takes its foot:
   // the count rides in the label instead, so nothing overlaps the dinner line.
   const tight = card !== null && card.usedPx > budget;

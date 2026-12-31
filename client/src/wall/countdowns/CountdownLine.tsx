@@ -18,12 +18,13 @@
  * stays empty, never a glyph. The words say what the line is, so nothing
  * rests on the picture.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CalendarCountdown } from '../../api.ts';
 import { houseDay } from '../home/header.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import type { KitLists } from '../kit/kit.ts';
-import { comingCountdowns, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_TWO_LINES_PX, ofWords, shownIndex, turn, TURN_EVERY_MS } from './countdowns.ts';
+import { comingCountdowns, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_SIZES_SMALL, NAME_TWO_LINES_PX, ofWords, shownIndex, turn, TURN_EVERY_MS } from './countdowns.ts';
+import { WallSizeShown } from '../size.ts';
 import './wall-countdowns.css';
 
 export const READY: boolean = true;
@@ -35,13 +36,14 @@ export type CountdownLineProps = { countdowns: CalendarCountdown[] | undefined; 
  * Steps the name's type down until it fits its line, measured after layout and again once the fonts are in.
  * A name too long for one line at the smallest step goes on two lines (`data-lines="2"`, wall-countdowns.css).
  */
-function useNameFit(name: React.RefObject<HTMLElement | null>, text: string) {
+function useNameFit(name: React.RefObject<HTMLElement | null>, text: string, small = false) {
   useLayoutEffect(() => {
     const element = name.current;
     if (!element) return;
+    const sizes = small ? NAME_SIZES_SMALL : NAME_SIZES;
     const fit = () => {
       element.removeAttribute('data-lines');
-      for (const size of NAME_SIZES) {
+      for (const size of sizes) {
         element.style.fontSize = `${size}px`;
         if (element.scrollWidth <= element.clientWidth + 1) return;
       }
@@ -52,7 +54,7 @@ function useNameFit(name: React.RefObject<HTMLElement | null>, text: string) {
     let live = true;
     void document.fonts?.ready.then(() => { if (live) fit(); });
     return () => { live = false; };
-  }, [name, text]);
+  }, [name, text, small]);
 }
 
 /** One countdown on the line, with where it is among several. Pure, so a test and the front page can draw it. */
@@ -90,7 +92,8 @@ export function CountdownLine({ countdowns, now, kit }: CountdownLineProps) {
   drawn.current = list;
   const index = shownIndex(list, shownId);
   const shown = list[index] ?? null;
-  useNameFit(ref, shown ? `${shown.id}:${shown.label}` : '');
+  const small = useContext(WallSizeShown) === 'small';
+  useNameFit(ref, shown ? `${shown.id}:${shown.label}` : '', small);
 
   // Turn through them while there are several; a new list keeps the one shown while it is still there.
   useEffect(() => {

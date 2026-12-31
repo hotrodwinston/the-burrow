@@ -24,3 +24,5 @@ export function dinnerOn(dinner: readonly GroceryDinner[] | null | undefined, da
  * even at 24 ends in an ellipsis.
  */
 export const DISH_SIZES = [32, 30, 28, 26, 24] as const;
+/** The small edition's dish steps: 24 px down to the wall's 20 px floor. */
+export const DISH_SIZES_SMALL = [24, 22, 20] as const;

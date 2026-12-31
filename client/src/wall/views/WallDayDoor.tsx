@@ -8,7 +8,7 @@
  * at this month; the shell's idle return and Zone Mode's hold work on it as on
  * every door, because it lives inside the `day` view.
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { WallPanel } from '../contract.ts';
 import { buildMonth, moveMonth, startMonthClock, thisMonthCursor, type MonthCursor } from './month.ts';
 import { WallDay } from './WallDay.tsx';
@@ -16,6 +16,7 @@ import { useWallMonth, WallMonth, WallMonthNav } from './WallMonth.tsx';
 import { WallViewBar } from './WallViewBar.tsx';
 import { READY as WEEK_READY, WallWeek, WallWeekNav } from './week/WallWeek.tsx';
 import { AddEventButton, READY as ADD_READY, WallAddEvent } from './add-event/WallAddEvent.tsx';
+import { WallSizeShown } from '../size.ts';
 import '../wall-month.css';
 
 export const WALL_DAY_PAGES = [
@@ -45,6 +46,10 @@ export function wallDayMonth(paged: MonthCursor | null, now: number): MonthCurso
 }
 
 export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; onHome: () => void; onMemories?: (src: string) => void }) {
+  // The small edition's bar holds Home, the door, Add event, the month and two pages on one line:
+  // the Week page (drawn for the 1920 stage's width) is left off there, so Today and Month stay whole.
+  const small = useContext(WallSizeShown) === 'small';
+  const pages = wallDayPages(!small);
   const [page, setPage] = useState<WallDayPage>('month');
   const [now, setNow] = useState(() => Date.now());
   // What is over today, and the turn of the house day the moment it comes (month.ts).
@@ -68,7 +73,7 @@ export function WallDayDoor({ panel, onHome, onMemories }: { panel: WallPanel; o
       <WallViewBar
         door="day"
         onHome={onHome}
-        pages={wallDayPages()}
+        pages={pages}
         page={page}
         onPage={(id) => setPage(wallDayPageFor(id))}
         extra={page === 'month'

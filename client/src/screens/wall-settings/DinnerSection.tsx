@@ -80,6 +80,11 @@ export type DinnerSectionViewProps = {
 /** The page as drawn from its state; DinnerSection below holds the state and talks to the Burrow. */
 export function DinnerSectionView(props: DinnerSectionViewProps) {
   const { page, problem, editing, draft, busy } = props;
+  const openRow = page && editing ? page.days.find((row) => row.day === editing) ?? null : null;
+  const openTile = openRow ? dayTile(openRow.day) : null;
+  const openTonight = page && openRow ? openRow.day === page.today : false;
+  const openName = page && openRow ? dayName(openRow.day, page.today) : '';
+  const openLine = typedDish(draft);
   return (
     <section className="wall-settings dinner-page" aria-label="Dinner">
       <div className="dinner-bar">
@@ -98,60 +103,74 @@ export function DinnerSectionView(props: DinnerSectionViewProps) {
             const tile = dayTile(row.day);
             const tonight = row.day === page.today;
             const name = dayName(row.day, page.today);
-            if (editing === row.day) {
-              const line = typedDish(draft);
-              return (
-                <li key={row.day} className="dinner-row dinner-editing" data-dinner-day={row.day} data-tonight={tonight || undefined}>
-                  <span className="dinner-tile" aria-hidden="true"><i>{tile.weekday}</i><b>{tile.date}</b></span>
-                  <form
-                    className="dinner-form"
-                    onSubmit={(event) => { event.preventDefault(); if (line && !busy) props.onSave(row.day, line); }}
-                  >
-                    <label className="dinner-field">
-                      <span>Dinner {tonight ? 'tonight' : `for ${name}`}</span>
-                      <input
-                        type="text"
-                        value={draft}
-                        maxLength={DISH_LETTERS}
-                        autoComplete="off"
-                        enterKeyHint="done"
-                        autoFocus
-                        disabled={busy}
-                        onChange={(event) => props.onDraft(event.currentTarget.value)}
-                      />
-                    </label>
-                    {page.recent.length ? (
-                      <div className="dinner-chips" aria-label="Had before">
-                        {page.recent.map((dish) => (
-                          <button key={dish} type="button" className="dinner-chip" disabled={busy} onClick={() => props.onDraft(dish)}>{dish}</button>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div className="dinner-actions">
-                      <button type="button" className="dinner-chip" disabled={busy} onClick={props.onCancel}>Cancel</button>
-                      {row.dish ? <button type="button" className="dinner-chip" disabled={busy} onClick={() => props.onClear(row.day)}>Clear</button> : null}
-                      <button type="submit" className="dinner-chip dinner-done" disabled={busy || !line}>{busy ? 'Saving…' : 'Done'}</button>
-                    </div>
-                  </form>
-                </li>
-              );
-            }
             return (
               <li key={row.day} className="dinner-row" data-dinner-day={row.day} data-tonight={tonight || undefined}>
-                <button type="button" className="dinner-open" disabled={busy} onClick={() => props.onOpen(row.day)} aria-label={`${name}: ${row.dish ?? 'nothing yet'}. Change it`}>
+                <button
+                  type="button"
+                  className="dinner-open"
+                  disabled={busy}
+                  onClick={() => props.onOpen(row.day)}
+                  aria-label={`${name}: ${row.dish ?? 'nothing yet'}. ${row.dish ? 'Change it' : 'Add it'}`}
+                >
                   <span className="dinner-tile" aria-hidden="true"><i>{tile.weekday}</i><b>{tile.date}</b></span>
                   <span className="dinner-text">
                     {tonight ? <span className="dinner-tonight">Tonight</span> : null}
                     {row.dish ? <b>{row.dish}</b> : <span className="dinner-none">Nothing yet</span>}
                     {row.dish && row.via === 'voice' ? <span className="dinner-pat"><i aria-hidden="true" />said to Pat</span> : null}
                   </span>
-                  <span className="dinner-change" aria-hidden="true">Change</span>
+                  <span className="dinner-change" aria-hidden="true">{row.dish ? 'Change' : 'Add'}</span>
                 </button>
               </li>
             );
           })}
         </ol>
       )}
+      {page && openRow && openTile ? (
+        <div className="dinner-sheet-layer">
+          <button type="button" className="dinner-scrim" aria-label="Close without saving" onClick={props.onCancel} />
+          <section className="dinner-sheet" role="dialog" aria-modal="true" aria-label={`Dinner ${openTonight ? 'tonight' : `for ${openName}`}`}>
+            <header className="dinner-sheet-head">
+              <span className="dinner-tile" aria-hidden="true"><i>{openTile.weekday}</i><b>{openTile.date}</b></span>
+              <div className="dinner-sheet-title">
+                <h2>{openTonight ? 'Dinner tonight' : `Dinner for ${openName}`}</h2>
+                <p>{openRow.dish ? 'Change it, clear it, or pick one had before.' : 'Type a dish or pick one had before.'}</p>
+              </div>
+            </header>
+            <form
+              className="dinner-form"
+              onSubmit={(event) => { event.preventDefault(); if (openLine && !busy) props.onSave(openRow.day, openLine); }}
+            >
+              <label className="dinner-field">
+                <span>What are you having?</span>
+                <input
+                  type="text"
+                  value={draft}
+                  maxLength={DISH_LETTERS}
+                  autoComplete="off"
+                  autoCapitalize="sentences"
+                  enterKeyHint="done"
+                  placeholder="For example, taco night"
+                  autoFocus
+                  disabled={busy}
+                  onChange={(event) => props.onDraft(event.currentTarget.value)}
+                />
+              </label>
+              {page.recent.length ? (
+                <div className="dinner-chips" aria-label="Had before">
+                  {page.recent.map((dish) => (
+                    <button key={dish} type="button" className="dinner-chip" disabled={busy} onClick={() => props.onDraft(dish)}>{dish}</button>
+                  ))}
+                </div>
+              ) : null}
+              {openRow.dish ? <button type="button" className="dinner-chip dinner-clear" disabled={busy} onClick={() => props.onClear(openRow.day)}>Clear</button> : null}
+              <div className="dinner-actions">
+                <button type="button" className="dinner-chip" disabled={busy} onClick={props.onCancel}>Cancel</button>
+                <button type="submit" className="dinner-chip dinner-done" disabled={busy || !openLine}>{busy ? 'Saving…' : 'Done'}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
     </section>
   );
 }

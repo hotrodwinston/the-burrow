@@ -822,7 +822,7 @@ describe('impersonation client', () => {
     expect(positions[0]!).toBeLessThan(positions[1]!);
     expect(positions[1]!).toBeLessThan(positions[2]!);
 
-    expect(source).toContain("if (path === '/panel' || path === '/panel/ipad') return <Panel />;");
+    expect(source).toContain("if (path === '/panel' || path === '/panel/ipad' || path === '/panel/small') return <Panel />;");
     // The Memory section is gone: its shelves, review and study have no route into the app.
     expect(source).not.toContain("path === '/review'");
     expect(source).not.toContain("path === '/memory'");

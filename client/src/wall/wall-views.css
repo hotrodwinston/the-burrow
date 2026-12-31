@@ -166,21 +166,9 @@
   user-select: text;
 }
 
-/* FAMILY: the tasks board fills the body; the second page holds typing and the Telly. */
+/* FAMILY: the tasks board fills the body. */
 .wall-family { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .wall-family-tasks { display: flex; flex-direction: column; }
-.wall-family-more {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
-}
-.wall-family-side {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 28px;
-  min-height: 0;
-  min-width: 0;
-}
 /* The tasks board hosted in the door's box, as /panel/tasks draws it in a page (tasks.css .tasks-wall-page). */
 .tasks-wall-hosted { display: flex; flex-direction: column; flex: 1; min-height: 0; color: var(--on-bg); }
 .tasks-wall-hosted > .tasks-board-base { position: relative; z-index: 1; flex: 1; min-height: 0; }
@@ -395,10 +383,6 @@
 .wall-view .wall-pane .ow-panel-quiet { font-size: 24px; }
 /* A voice letter's line sits on the letter's cream card, so it takes the card's ink scale, not the ground's. */
 .wall-view .wall-pane .ow-panel-voice { margin: 0 0 10px; color: var(--ink-2); font-size: 24px; line-height: 1.3; }
-/* Behind FAMILY the same way: the Telly's heading (19 px from the old page's `.panel` rule) and a
-   screen's minutes left (18 px). */
-.wall-view .wall-pane .telly-panel h2,
-.wall-view .wall-pane .telly-panel .telly-warning { font-size: 24px; }
 /* Who has read: two short lines in each face (the name, and the line app.css shows on the wall that
    says whether she has read), at 24 px like the rest, so 20.4 px drawn at 0.85. Set close (1.2), so
    the heading and eight faces still make one page of the pane at its floor. */

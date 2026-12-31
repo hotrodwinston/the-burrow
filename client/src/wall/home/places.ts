@@ -23,7 +23,7 @@ import { READY as COUNTDOWN } from '../countdowns/CountdownLine.tsx';
 import { READY as KOIN } from '../koin/KoinBadge.tsx';
 import { READY as PEOPLE } from '../people/EventPeople.tsx';
 import { facesChosen } from '../people/faces.tsx';
-import { TODAY_BUDGET, TODAY_BUDGET_IPAD, TODAY_ROW_PX, type TodayRowKind } from './today.ts';
+import { TODAY_BUDGET, TODAY_BUDGET_IPAD, TODAY_BUDGET_SMALL, TODAY_ROW_PX, TODAY_ROW_PX_SMALL, type TodayRowKind } from './today.ts';
 import { createContext } from 'react';
 import type { CalendarCountdown, GroceryDinner, MapWeather, WallPerson } from '../../api.ts';
 import { comingCountdowns } from '../countdowns/countdowns.ts';
@@ -147,6 +147,38 @@ export const WALL_IPAD_CARDS = {
   verse: { left: 776, top: 740, width: 536, height: 512 },
   dock: { left: 44, top: 1280, width: 1832, height: 120 },
 } as const satisfies Record<string, WallBox>;
+
+/**
+ * The small edition's board: a 1024 by 600 stage drawn 1:1 (size.ts). The
+ * cards keep the wide board's order in two columns, the header and dock are
+ * 64 px tall like every other target, and wall-small.css draws these boxes;
+ * the boxes sit inside the stage and do not overlap.
+ */
+export const WALL_SMALL_CARDS = {
+  header: { left: 16, top: 8, width: 992, height: 64 },
+  today: { left: 16, top: 336, width: 604, height: 176 },
+  tasks: { left: 16, top: 82, width: 604, height: 242 },
+  photo: { left: 632, top: 82, width: 376, height: 210, rotate: 0.6 },
+  verse: { left: 632, top: 304, width: 376, height: 208 },
+  dock: { left: 16, top: 524, width: 992, height: 64 },
+} as const satisfies Record<string, WallBox>;
+
+/** The pinned quick actions on the small edition: under the photo, which gives up its 64 px and the 8 px gap. */
+export const PINNED_ACTIONS_SMALL: WallBox = { left: 632, top: 234, width: 376, height: 64 };
+
+/** The dinner line on the small edition, inside Today's foot: 512 less its 12 px padding and the place's 44. */
+export const DINNER_SMALL: WallBox = { left: 32, top: 456, width: 572, height: 44 };
+
+/** The small edition's Today card with the dinner at its foot: TODAY_BUDGET_SMALL less the dinner place. */
+export const TODAY_BUDGET_WITH_DINNER_SMALL = TODAY_BUDGET_SMALL - DINNER_SMALL.height;
+
+/** The small edition's Today rows with faces: the 36 px faces' row, never less than the row's own height. */
+export const TODAY_ROW_PX_WITH_PEOPLE_SMALL: Readonly<Record<TodayRowKind, number>> = {
+  allday: Math.max(TODAY_ROW_PX_SMALL.allday, 36 + 15),
+  past: Math.max(TODAY_ROW_PX_SMALL.past, 32 + 15),
+  next: Math.max(TODAY_ROW_PX_SMALL.next, 36 + 15),
+  later: Math.max(TODAY_ROW_PX_SMALL.later, 36 + 15),
+};
 
 /**
  * The pinned quick actions: the household's first few scenes, scripts and

@@ -11,7 +11,7 @@ const ICONS: Record<WallDoor, ReactNode> = {
 
 /**
  * The dock: big doors, left to right, each with a word label (ISC-28):
- * Today, Family, Ask, Rooms and Groceries. The third is the Ask door, which
+ * Today, Tasks, Ask, Rooms and Groceries. The third is the Ask door, which
  * replaced the local voice satellite's Pat button: the satellite ships only as
  * reference scripts, so its tile answered nothing on a house that never built
  * it. `pat` is still accepted so the shell keeps its shape; the dock no longer

@@ -279,7 +279,8 @@ describe('the dinner line keeps the wall\'s rules and fits its place', () => {
     expect(2 * Math.min(...DISH_SIZES) * Number(twoLines.match(/line-height:\s*([\d.]+)/)![1])).toBeLessThanOrEqual(px(line, 'height'));
     // DinnerLine marks the dish for two lines only after every step has been tried, and clears the mark on a new dish.
     const fitSource = source('client/src/wall/dinner/DinnerLine.tsx');
-    expect(fitSource).toMatch(/removeAttribute\('data-lines'\);\s*for \(const size of DISH_SIZES\)[\s\S]*?\}\s*element\.setAttribute\('data-lines', '2'\);/);
+    expect(fitSource).toMatch(/removeAttribute\('data-lines'\);\s*for \(const size of sizes\)[\s\S]*?\}\s*element\.setAttribute\('data-lines', '2'\);/);
+    expect(fitSource).toContain('small ? DISH_SIZES_SMALL : DISH_SIZES');
     expect(rule(wallCss, '.wall-day-dinner')).toMatch(/overflow:\s*clip/);
     expect(rule(wallCss, '.wall-day-dinner-dish')).toMatch(/text-overflow:\s*ellipsis/);
   });
@@ -348,12 +349,19 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
     expect(page.match(/Nothing yet/g)).toHaveLength(6);
     expect(page).toContain('<b>Thanksgiving dinner</b><span class="dinner-pat"><i aria-hidden="true"></i>said to Pat</span>');
     expect(page).toContain('aria-label="Tonight: Chicken tacos. Change it"');
-    expect(page).toContain('aria-label="Monday 23: nothing yet. Change it"');
+    expect(page).toContain('aria-label="Monday 23: nothing yet. Add it"');
+    expect(page).toContain('<span class="dinner-change" aria-hidden="true">Add</span>');
+    expect(page).toContain('<span class="dinner-change" aria-hidden="true">Change</span>');
     expect(page).not.toContain('<input');
   });
 
-  test('set: an open day takes a typed line or one had before, and Done waits for words', () => {
+  test('set: an open day takes a typed line or one had before in a bottom sheet, and Done waits for words', () => {
     const empty = view({ editing: TOMORROW, draft: '  ' });
+    // The editor is a dialog sheet over the list: the phone keyboard never hides the field, and the 8 days stay drawn.
+    expect(empty.match(/data-dinner-day=/g)).toHaveLength(8);
+    expect(empty).toContain('class="dinner-sheet" role="dialog" aria-modal="true" aria-label="Dinner for Monday 23"');
+    expect(empty).toContain('class="dinner-scrim" aria-label="Close without saving"');
+    expect(empty).toContain('placeholder="For example, taco night"');
     expect(empty).toContain('Dinner for Monday 23');
     expect(empty).toContain('maxLength="60"');
     expect(empty).toContain('<button type="button" class="dinner-chip">Spaghetti</button>');
@@ -361,7 +369,7 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
     expect(empty).not.toContain('>Clear<');
     const set = view({ editing: DAY, draft: 'Chicken tacos' });
     expect(set).toContain('Dinner tonight');
-    expect(set).toContain('>Clear<');
+    expect(set).toContain('<button type="button" class="dinner-chip dinner-clear">Clear</button>');
     expect(set).toMatch(/<button type="submit" class="dinner-chip dinner-done">Done<\/button>/);
     expect(view({ editing: DAY, draft: 'Tacos', busy: true })).toContain('Saving…');
   });

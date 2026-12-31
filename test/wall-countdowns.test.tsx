@@ -161,7 +161,8 @@ describe('the wall\'s rules, and the place it fits (ISC-102)', () => {
     expect(NAME_TWO_LINES_PX).toBeGreaterThanOrEqual(20);
     expect(2 * NAME_TWO_LINES_PX * Number(twoLines![1]!.match(/line-height: ([\d.]+)/)![1])).toBeLessThanOrEqual(46.5);
     // CountdownLine marks the name for two lines only after every step has been tried, and clears the mark for the next name.
-    expect(source('client/src/wall/countdowns/CountdownLine.tsx')).toMatch(/removeAttribute\('data-lines'\);\s*for \(const size of NAME_SIZES\)[\s\S]*?\}\s*element\.style\.fontSize = `\$\{NAME_TWO_LINES_PX\}px`;\s*element\.setAttribute\('data-lines', '2'\);/);
+    expect(source('client/src/wall/countdowns/CountdownLine.tsx')).toMatch(/removeAttribute\('data-lines'\);\s*for \(const size of sizes\)[\s\S]*?\}\s*element\.style\.fontSize = `\$\{NAME_TWO_LINES_PX\}px`;\s*element\.setAttribute\('data-lines', '2'\);/);
+    expect(source('client/src/wall/countdowns/CountdownLine.tsx')).toContain('small ? NAME_SIZES_SMALL : NAME_SIZES');
     // The privacy guard's words, in the CSS and the eager code (test/cycle-client.test.ts).
     for (const file of ['client/src/wall/countdowns/CountdownLine.tsx', 'client/src/wall/countdowns/countdowns.ts']) {
       expect(source(file), file).not.toMatch(/pms|\bcycle\b/i);
@@ -215,6 +216,8 @@ function mount<T>(component: () => T) {
     useEffect: effect,
     // Layout is the browser's; here it only takes its slot.
     useLayoutEffect: (_run: unknown, _deps?: unknown[]) => { cursor++; },
+    // The stage size reads as the wide board unless a test says otherwise.
+    useContext: () => 'wide',
   };
   return {
     render() { cursor = 0; const previous = internals.H; internals.H = dispatcher; try { return component() as any; } finally { internals.H = previous; } },

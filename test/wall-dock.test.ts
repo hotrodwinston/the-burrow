@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { TasksBoard, ZoneModeView } from '../client/src/api.ts';
-import { WALL_BLOCK_PLACES, type WallPanel, type WallView } from '../client/src/wall/contract.ts';
+import { WALL_BLOCK_PLACES, WALL_DOCK, type WallPanel, type WallView } from '../client/src/wall/contract.ts';
 import { createWallAutoView, WALL_IDLE_MS, WALL_ZONE_POLL_MS } from '../client/src/wall/views/auto-view.ts';
 import { WallViewHost, wallDoorBlocks } from '../client/src/wall/views/WallViewHost.tsx';
 import { fitPage, panePageWords, WALL_PANE_LAST_ZOOM, WALL_PANE_MIN_ZOOM, WallFit } from '../client/src/wall/views/WallFit.tsx';
@@ -324,20 +324,24 @@ describe('ISC-33 THE DAY opens today\'s calendar with the Pensieve\'s photos and
 });
 
 describe('ISC-32 FAMILY opens the tasks board for every child, ticking behind her PIN', () => {
-  test('family: the full board, every child, a PIN on each face, and the Typing · TV page', () => {
+  test('family: the full board, every child, a PIN on each face, and no Typing · TV page', () => {
     const html = render('family');
     expect(html).toContain('aria-label="Tasks board"');
     expect(html).toContain('Open Nora’s list with a PIN');
     expect(html).toContain('Open Eli’s list with a PIN');
     expect(html).toContain('Tap your face, then your PIN, to tick your list.');
-    expect(html).toContain('telly-panel');
-    expect(html).toMatch(/data-wall-page="more"/);
+    expect(html).not.toContain('telly-panel');
+    expect(html).not.toContain('Typing');
+    expect(html).not.toContain('wall-family-more');
   });
 
-  test('family: the page buttons tell the page shown by a word, not colour alone', () => {
+  test('family: one page leaves no page buttons, and the home dock button says Tasks', () => {
     const html = render('family');
-    expect(html).toMatch(/aria-pressed="true"[^>]*data-wall-page="tasks"[^>]*><span>Tasks<\/span><small>showing<\/small>/);
-    expect(html).toMatch(/aria-pressed="false"[^>]*data-wall-page="more"[^>]*><span>[^<]+<\/span><small>tap to show<\/small>/);
+    expect(html).not.toContain('wall-view-pages');
+    expect(html).not.toContain('data-wall-page');
+    expect(html).toContain('<h1>TASKS</h1>');
+    expect(html).not.toContain('tasks · typing');
+    expect(WALL_DOCK.find((door) => door.id === 'family')).toMatchObject({ label: 'Tasks', sub: 'the family lists' });
   });
 });
 
@@ -372,7 +376,7 @@ describe('ISC-13 each block behind a door is on that door', () => {
   const marks: Record<string, string> = {
     calendar: 'class="cal-panel"', pensieve: 'class="pv-panel"', devotions: 'class="bread-panel"', grocery: 'panel-groceries',
     owlery: 'ow-panel-post', copywork: 'quill-panel', christmas: 'data-christmas-wall', tasks: 'aria-label="Tasks board"',
-    typing: 'typing', telly: 'telly-panel', map: 'map-panel-full',
+    map: 'map-panel-full',
   };
   test('reachable: every door names its blocks from the contract, and draws each one', () => {
     const doors = ['day', 'family', 'house'] as const;

@@ -12,7 +12,7 @@
  * day card steps its type down, then into columns, until every row fits, and
  * pages a day too full even so (day-sheet.ts).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { MapWeather } from '../../api.ts';
 import { EventPeople } from '../people/EventPeople.tsx';
 import { EventRings } from '../people/EventRings.tsx';
@@ -22,7 +22,7 @@ import { DayForecast } from '../weather/DayForecast.tsx';
 import {
   capLanes,
   createMonthReader,
-  DAY_CARD_STEPS,
+  DAY_CARD_STEPS, DAY_CARD_STEPS_SMALL,
   dayCard,
   fitCount,
   loadWallMonth,
@@ -46,6 +46,7 @@ import {
 } from './month.ts';
 import { layoutFor, planSheet, SHEET_START, sheetPage, type SheetLayout, type SheetProbe } from './day-sheet.ts';
 import { fitPageWords, windowStarts } from './fit-rows.ts';
+import { WallSizeShown } from '../size.ts';
 
 const WEEKDAY_HEADS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
 
@@ -368,7 +369,7 @@ export function coverBehind(layer: HTMLElement, view: HTMLElement, opener: HTMLE
  * them all). Each question re-lays the copy out and reads it; the card React
  * drew is never touched. `done` removes the copy, before the browser paints.
  */
-function probeSheet(sheet: HTMLElement): SheetProbe & { done: () => void } {
+function probeSheet(sheet: HTMLElement, steps: readonly { columns: number; title: number }[]): SheetProbe & { done: () => void } {
   const copy = sheet.cloneNode(true) as HTMLElement;
   for (const name of ['role', 'aria-modal', 'aria-label', 'data-month-sheet']) copy.removeAttribute(name);
   for (const node of copy.querySelectorAll('[autofocus]')) node.removeAttribute('autofocus');
@@ -384,9 +385,9 @@ function probeSheet(sheet: HTMLElement): SheetProbe & { done: () => void } {
   button.textContent = fitPageWords(98, 99);
   copy.append(button);
   sheet.after(copy);
-  const last = DAY_CARD_STEPS.length - 1;
+  const last = steps.length - 1;
   const lay = (step: number, paged: boolean, from: number, to: number, wide: boolean) => {
-    const { columns, title } = DAY_CARD_STEPS[step]!;
+    const { columns, title } = steps[step]!;
     const across = wide ? 1 : columns;
     copy.classList.toggle('is-paged', paged);
     button.style.display = paged ? '' : 'none';
@@ -421,6 +422,8 @@ export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra =
   // Each row wears its event's faces once a parent has chosen someone's face (ISC-12; facesChosen, as Today's rows).
   const faces = facesChosen(useWallPeople());
   const sheet = useRef<HTMLElement>(null);
+  const small = useContext(WallSizeShown) === 'small';
+  const steps = small ? DAY_CARD_STEPS_SMALL : DAY_CARD_STEPS;
   const rowsSig = JSON.stringify(card.rows);
   const [held, setHeld] = useState({ rows: rowsSig, layout: start });
   const fit = layoutFor(held, rowsSig);
@@ -432,15 +435,15 @@ export function WallDaySheet({ card, mark, onClose, start = SHEET_START, extra =
   useLayoutEffect(() => {
     const at = sheet.current;
     if (fit.settled || !at) return;
-    const probe = probeSheet(at);
+    const probe = probeSheet(at, steps);
     try {
       setHeld({ rows: rowsSig, layout: planSheet(card.rows.length, probe) });
     } finally {
       probe.done();
     }
-  }, [fit, rowsSig]);
+  }, [fit, rowsSig, small]);
   const shown = sheetPage(fit, card.rows.length, page);
-  const { columns: stepColumns, title } = DAY_CARD_STEPS[fit.step]!;
+  const { columns: stepColumns, title } = steps[fit.step]!;
   const columns = shown.wide ? 1 : stepColumns;
   const drawn = card.rows.slice(shown.from, shown.to);
   const perColumn = Math.max(1, Math.ceil(drawn.length / columns));

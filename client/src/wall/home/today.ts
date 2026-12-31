@@ -55,6 +55,18 @@ export const TODAY_NOTICES_PAD_PX = 8;
 export const TODAY_BUDGET = 254;
 /** The iPad edition's taller card, the same sum: 512 - 2 x 26 - 26. */
 export const TODAY_BUDGET_IPAD = 434;
+/** The small edition's card (176 tall, 12 px padding, a 25 px label): 176 - 2 x 12 - 25. */
+export const TODAY_BUDGET_SMALL = 127;
+/** The small edition's rows, from its compact type (time 20 px, title 28 px, past 22 px, padding 6 px). */
+export const TODAY_ROW_PX_SMALL: Record<TodayRowKind, number> = { allday: 45, past: 39, next: 66, later: 45 };
+/** The small edition's rows with the 36 px faces between time and title. */
+export const TODAY_ROW_PX_WITH_PEOPLE_SMALL: Record<TodayRowKind, number> = { allday: 51, past: 46, next: 66, later: 51 };
+export const TODAY_MORE_PX_SMALL = 26;
+export const TODAY_NOTICE_PX_SMALL = 26;
+export const TODAY_NOTICES_PAD_PX_SMALL = 4;
+
+/** The line heights the small edition uses in place of the wide card's own (defaults keep the wide board). */
+export type TodaySpacing = { morePx?: number; noticePx?: number; noticesPadPx?: number };
 
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, hour: 'numeric', minute: '2-digit' });
 
@@ -102,13 +114,17 @@ export function todayCard(
   now: Date,
   budget: number = TODAY_BUDGET,
   rowPx: Readonly<Record<TodayRowKind, number>> = TODAY_ROW_PX,
+  spacing: TodaySpacing = {},
 ): TodayView {
+  const morePx = spacing.morePx ?? TODAY_MORE_PX;
+  const noticePxEach = spacing.noticePx ?? TODAY_NOTICE_PX;
+  const noticesPadPx = spacing.noticesPadPx ?? TODAY_NOTICES_PAD_PX;
   const at = now.getTime();
   const feeds = view.feeds ?? [];
   const notices = feeds.some((feed) => feed.state !== 'not_connected')
     ? feeds.map(feedNotice).filter((line): line is string => line !== null)
     : ['The calendar is not connected yet'];
-  const noticePx = notices.length === 0 ? 0 : TODAY_NOTICES_PAD_PX + notices.length * TODAY_NOTICE_PX;
+  const noticePx = notices.length === 0 ? 0 : noticesPadPx + notices.length * noticePxEach;
 
   // A calendar held from another house day (the wall lost the house overnight)
   // never lists that day's events under the header's date.
@@ -155,7 +171,7 @@ export function todayCard(
   for (const candidate of priority) {
     const cost = rowPx[candidate.kind];
     const leftAfter = total - kept.size - 1;
-    const reserve = leftAfter > 0 ? TODAY_MORE_PX : 0;
+    const reserve = leftAfter > 0 ? morePx : 0;
     // The next event is always on the card.
     if (used + cost + reserve > room && candidate.kind !== 'next') continue;
     kept.add(candidate);
@@ -163,7 +179,7 @@ export function todayCard(
   }
   const hiddenEarlier = pastRows.filter((entry) => !kept.has(entry)).length;
   const hidden = total - kept.size;
-  if (hidden > 0) used += TODAY_MORE_PX;
+  if (hidden > 0) used += morePx;
   const more = hidden === 0 ? null : hiddenEarlier > 0 && hiddenEarlier < hidden
     ? `+${hidden} more (${hiddenEarlier} earlier)`
     : hiddenEarlier === hidden ? `+${hidden} earlier` : `+${hidden} more`;

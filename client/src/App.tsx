@@ -390,7 +390,7 @@ export function App() {
     });
   }
 
-  if (path === '/panel' || path === '/panel/ipad') return <Panel />;
+  if (path === '/panel' || path === '/panel/ipad' || path === '/panel/small') return <Panel />;
   if (path === '/panel/tasks') return <TasksWall />;
 
   if (me === undefined) {

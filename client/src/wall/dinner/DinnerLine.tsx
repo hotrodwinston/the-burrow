@@ -17,10 +17,12 @@
  * DINNER says what the line is, so nothing rests on the picture.
  */
 import { useLayoutEffect, useRef } from 'react';
+import { useContext } from 'react';
 import type { GroceryDinner } from '../../api.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import type { KitLists } from '../kit/kit.ts';
-import { DISH_SIZES, dinnerOn } from './dinner.ts';
+import { DISH_SIZES, DISH_SIZES_SMALL, dinnerOn } from './dinner.ts';
+import { WallSizeShown } from '../size.ts';
 import './wall-dinner.css';
 
 export const READY: boolean = true;
@@ -32,13 +34,13 @@ export type DinnerLineProps = { dinner: GroceryDinner[] | undefined; day: string
  * Steps the dish's type down until it fits its line, measured after layout and again once the fonts are in.
  * A dish too long for one line at the smallest step goes on two lines (`data-lines="2"`, wall-dinner.css).
  */
-function useDishFit(dish: React.RefObject<HTMLElement | null>, text: string | null) {
+function useDishFit(dish: React.RefObject<HTMLElement | null>, text: string | null, sizes: readonly number[] = DISH_SIZES) {
   useLayoutEffect(() => {
     const element = dish.current;
     if (!element) return;
     const fit = () => {
       element.removeAttribute('data-lines');
-      for (const size of DISH_SIZES) {
+      for (const size of sizes) {
         element.style.fontSize = `${size}px`;
         if (element.scrollWidth <= element.clientWidth + 1) return;
       }
@@ -48,13 +50,14 @@ function useDishFit(dish: React.RefObject<HTMLElement | null>, text: string | nu
     let live = true;
     void document.fonts?.ready.then(() => { if (live) fit(); });
     return () => { live = false; };
-  }, [dish, text]);
+  }, [dish, text, sizes]);
 }
 
 export function DinnerLine({ dinner, day, kit }: DinnerLineProps) {
   const dish = dinnerOn(dinner, day);
+  const small = useContext(WallSizeShown) === 'small';
   const ref = useRef<HTMLElement>(null);
-  useDishFit(ref, dish);
+  useDishFit(ref, dish, small ? DISH_SIZES_SMALL : DISH_SIZES);
   if (!dish) return null;
   return (
     <p className="wall-dinner" data-dinner={day}>

@@ -822,6 +822,15 @@ export const DAY_CARD_STEPS = [
   { columns: 3, title: 32 },
 ] as const;
 
+/** The small edition's steps: the same columns, from 22 px down to the wall's 20 px floor. */
+export const DAY_CARD_STEPS_SMALL = [
+  { columns: 1, title: 22 },
+  { columns: 1, title: 20 },
+  { columns: 2, title: 22 },
+  { columns: 2, title: 20 },
+  { columns: 3, title: 20 },
+] as const;
+
 // ── reading the month on the wall's cadence ──
 
 export type MonthReader = {

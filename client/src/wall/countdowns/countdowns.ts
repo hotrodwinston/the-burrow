@@ -17,6 +17,8 @@ export const TURN_EVERY_MS = 8_000;
 
 /** The type sizes the line's name steps through until it fits, largest first (the approved mockup's 32 down to 26). */
 export const NAME_SIZES = [32, 30, 28, 26] as const;
+/** The small edition's name steps: 22 px down to the wall's 20 px floor. */
+export const NAME_SIZES_SMALL = [22, 20] as const;
 
 /**
  * A name still too long for one line at the smallest step goes on two lines at

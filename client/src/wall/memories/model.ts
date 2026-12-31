@@ -226,10 +226,13 @@ export const PHOTO_MAX_W = 1148;
 export const PHOTO_MAX_H = 860;
 /** The iPad edition's viewer is 1248 px tall (wall-ipad.css), so a portrait photo may stand 1220 px there. */
 export const PHOTO_MAX_H_IPAD = 1220;
+/** The small edition's viewer: a photo 450 wide and 380 tall, inside its 562 by 504 view. */
+export const PHOTO_MAX_W_SMALL = 420;
+export const PHOTO_MAX_H_SMALL = 380;
 /** The size a photo is drawn at: whole, never cropped, as large as its room allows. A photo with no known size takes the room's own shape until it loads. */
-export function fitPhoto(width: number, height: number, maxH: number = PHOTO_MAX_H): { width: number; height: number } {
-  if (!(width > 0) || !(height > 0)) return { width: PHOTO_MAX_W, height: maxH };
-  const scale = Math.min(PHOTO_MAX_W / width, maxH / height);
+export function fitPhoto(width: number, height: number, maxH: number = PHOTO_MAX_H, maxW: number = PHOTO_MAX_W): { width: number; height: number } {
+  if (!(width > 0) || !(height > 0)) return { width: maxW, height: maxH };
+  const scale = Math.min(maxW / width, maxH / height);
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 

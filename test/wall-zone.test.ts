@@ -172,13 +172,13 @@ describe('ISC-192 zone already open: FAMILY shows the scoreboard within 5 s of t
     const host = source('client/src/wall/views/WallViewHost.tsx');
     const wall = source('client/src/screens/TasksWall.tsx');
     expect(family).toContain('const reader = useWallZone();');
-    expect(family).toMatch(/<TasksWall\s+initial=\{blocks\.tasks\}\s+hosted\s+zone=\{reader\}/);
+    expect(family).toMatch(/<TasksWall\s+initial=\{blocks\.tasks\}\s+hosted\s+zoneEnabled=\{zoneEnabled\}\s+zone=\{reader\}/);
     // The shell's own controller is the one FAMILY's hook reads, and it is taken back when the shell goes.
     expect(host).toContain('shareWallZone(controller);');
     expect(host).toContain('shareWallZone(null);');
     expect(family).toMatch(/useSyncExternalStore\(auto\?\.subscribe/);
     // One reader: TasksWall's own Zone Mode poll is off whenever it is handed one.
-    expect(wall).toContain('const own=useZoneMode(api.panelZoneMode,!shared),zone=shared??own;');
+    expect(wall).toContain('const own=useZoneMode(api.panelZoneMode,zoneEnabled&&!shared),zone=shared??own;');
   });
 });
 
@@ -463,7 +463,7 @@ describe('ISC-2 editor fits: the parents\' editor behind FAMILY never scrolls (p
 
   test('editor fits: what does not fit is paged by the wall\'s own pager, and never drawn smaller', () => {
     const wall = source('client/src/screens/TasksWall.tsx');
-    expect(wall).toContain('<WallFit className="tasks-wall-keeper" label="Change family lists" floor={1}><TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall/></WallFit>');
+    expect(wall).toContain('<WallFit className="tasks-wall-keeper" label="Change family lists" floor={1}><TasksKeeperArea request={request} initialUser={session.user} onLeave={()=>setEdit(false)} wall zoneEnabled={zoneEnabled}/></WallFit>');
     // Off the wall the editor is drawn as it always was.
     expect(wall).toContain('hosted?<WallFit');
   });

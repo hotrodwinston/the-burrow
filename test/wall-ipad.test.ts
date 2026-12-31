@@ -119,11 +119,11 @@ describe('the iPad 7th gen stage: 4:3, the same width as the TV stage, 1440 tall
     expect(page).toContain('Math.min(window.innerWidth / WALL_W, window.innerHeight / WALL_H)');
     expect(page).toContain('Math.min(window.innerWidth / WALL_IPAD_W, window.innerHeight / WALL_IPAD_H)');
     expect(page).toContain('wallSizeFor(window.innerWidth, window.innerHeight, window.location.pathname, window.location.search)');
-    expect(page).toContain('data-wall-size={size === \'ipad\' ? \'ipad\' : undefined}');
+    expect(page).toContain('data-wall-size={size === \'wide\' ? undefined : size}');
     expect(page).toContain('<WallSizeShown.Provider value={size}>');
     expect(page).toContain("import './wall-ipad.css';");
     expect(page.indexOf("import './wall.css';")).toBeLessThan(page.indexOf("import './wall-ipad.css';"));
-    expect(source('client/src/App.tsx')).toContain("if (path === '/panel' || path === '/panel/ipad') return <Panel />;");
+    expect(source('client/src/App.tsx')).toContain("if (path === '/panel' || path === '/panel/ipad' || path === '/panel/small') return <Panel />;");
     // The stage itself: the iPad stage's own width and height, under the iPad attribute only.
     expect(rule(BASE)!.width).toBe('1920px');
     expect(rule(BASE)!.height).toBe('1440px');
@@ -231,7 +231,8 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(TODAY_BUDGET_WITH_DINNER_IPAD).toBeGreaterThan(TODAY_BUDGET_IPAD - 92);
     // The component takes the iPad budget from the stage it is on.
     const code = source('client/src/wall/home/TodayCard.tsx');
-    expect(code).toContain("useContext(WallSizeShown) === 'ipad'");
+    expect(code).toContain("const size = useContext(WallSizeShown)");
+    expect(code).toContain("size === 'ipad'");
     expect(code).toContain('TODAY_BUDGET_IPAD');
     expect(code).toContain('TODAY_BUDGET_WITH_DINNER_IPAD');
   });
@@ -293,7 +294,7 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(Math.min(...VERSE_SIZES_IPAD)).toBe(20);
     expect(Math.min(...VERSE_SIZES)).toBe(20);
     for (let i = 1; i < VERSE_SIZES_IPAD.length; i += 1) expect(VERSE_SIZES_IPAD[i]!).toBeLessThan(VERSE_SIZES_IPAD[i - 1]!);
-    expect(source('client/src/wall/home/VerseCard.tsx')).toContain("useContext(WallSizeShown) === 'ipad'");
+    expect(source('client/src/wall/home/VerseCard.tsx')).toContain("size === 'ipad' ? VERSE_SIZES_IPAD");
     expect(WALL_IPAD_CARDS.verse.height).toBeGreaterThan(WALL_CARDS.verse.height);
   });
 
@@ -303,8 +304,8 @@ describe('the iPad board: the same cards, 360 px more room down the stage', () =
     expect(fitPhoto(0, 0, PHOTO_MAX_H_IPAD)).toEqual({ width: 1148, height: 1220 });
     expect(PHOTO_MAX_H_IPAD).toBeLessThan(1248);
     expect(PHOTO_MAX_H_IPAD).toBeGreaterThan(PHOTO_MAX_H);
-    expect(source('client/src/wall/memories/Memories.tsx')).toContain("useContext(WallSizeShown) === 'ipad' ? PHOTO_MAX_H_IPAD : PHOTO_MAX_H");
-    expect(source('client/src/wall/memories/Memories.tsx')).toContain('fitPhoto(size?.w ?? 0, size?.h ?? 0, photoMaxH)');
+    expect(source('client/src/wall/memories/Memories.tsx')).toContain("size === 'ipad' ? PHOTO_MAX_H_IPAD : size === 'small' ? PHOTO_MAX_H_SMALL : PHOTO_MAX_H");
+    expect(source('client/src/wall/memories/Memories.tsx')).toContain('fitPhoto(size?.w ?? 0, size?.h ?? 0, photoMaxH, photoMaxW)');
   });
 });
 

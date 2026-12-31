@@ -1,38 +1,11 @@
 import type { RefObject } from 'react';
 import {
-  type TellyPanelBlock,
   type CopyworkPanelAssignment,
   type DevotionsPanelBlock,
   type GroceryPanelBlock,
   type GroceryPanelState,
 } from '../api.ts';
-import { plural } from '../ui.tsx';
 import { WallPage } from '../wall/WallPage.tsx';
-
-export function TellyPanelSection({ block }: { block: TellyPanelBlock | null }) {
-  if (!block) return null;
-  const connected = block.plex.configured && block.plex.reachable;
-  return (
-    <section className="telly-panel" aria-label="The Telly">
-      <h2>The Telly</h2>
-      {!connected || block.playing.length === 0 ? <p>{block.line}</p> : (
-        <ul>
-          {block.playing.map((row, index) => (
-            <li key={`${row.device}:${index}`}>
-              {row.device} · {row.title}
-              {row.warning ? <> <span className="telly-warning" role="status">
-                {row.remaining_minutes == null ? 'Time is nearly up'
-                  : row.remaining_minutes <= 0 ? "Time's up"
-                  : `${plural(row.remaining_minutes, 'minute')} left`}
-              </span></> : null}
-              {' · '}{row.label}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 export function QuillPanelRows({
   assignments,

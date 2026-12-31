@@ -1,0 +1,365 @@
+/* ============================================================
+   THE KITCHEN WALL — the small edition (1024 by 600).
+
+   A 1024 by 600 touchscreen (a 7-inch panel and its class) drawn
+   at its own size: the stage is 1024 by 600 (size.ts, WALL_SMALL_W
+   and WALL_SMALL_H), so every CSS px is one screen px and the
+   wall's 20 px words and 64 px targets are real. The board is laid
+   out again for that room — header and dock shorter, two columns
+   of cards — and the doors use a compact bar and body. The boxes
+   are home/places.ts's WALL_SMALL_CARDS and test/wall-small.test.ts
+   holds the two to each other.
+
+   Every rule is scoped to the stage's data-wall-size="small", so the
+   wide and iPad boards are drawn exactly as before. Tokens only;
+   nothing transitions a colour; no text is under 20 px; every
+   button is still 64 px or more.
+   ============================================================ */
+
+/* ---------- the stage ---------- */
+.app.panel.wall[data-wall-size="small"] { width: 1024px; height: 600px; }
+
+/* ---------- the home board: the header ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-header { left: 16px; right: 16px; top: 8px; height: 64px; }
+.app.panel.wall[data-wall-size="small"] .wall-header::after { bottom: -6px; }
+.app.panel.wall[data-wall-size="small"] .wall-word { font-size: 26px; }
+.app.panel.wall[data-wall-size="small"] .wall-word small { margin-top: 2px; font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-lost-mark { width: 24px; height: 24px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-when { gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-date { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-clock { font-size: 44px; }
+.app.panel.wall[data-wall-size="small"] .wall-clock span { margin-left: 4px; font-size: 20px; }
+/* The header's places: a smaller weather reading and Timer control, still 64 px tall. */
+.app.panel.wall[data-wall-size="small"] .wall-header:has(> .wall-place) { gap: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-header > .wall-place[data-place="timer"] { min-width: 64px; max-width: 140px; height: 64px; }
+.app.panel.wall[data-wall-size="small"] .wall-header > .wall-place[data-place="weather"] { width: 152px; height: 64px; }
+.app.panel.wall[data-wall-size="small"] .wall-wx { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-wx-mark { width: 38px; height: 38px; }
+.app.panel.wall[data-wall-size="small"] .wall-wx-mark svg { width: 38px; height: 38px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-button { width: 100%; height: 64px; gap: 6px; padding: 0 10px 0 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-button > b { font-size: 22px; letter-spacing: .08em; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-button[data-beside="true"] { width: 64px; padding: 0; gap: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-button svg { width: 26px; height: 26px; }
+.app.panel.wall[data-wall-size="small"] .wall-wx-temp { font-size: 26px; }
+.app.panel.wall[data-wall-size="small"] .wall-wx-words { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-wx-age { font-size: 20px; }
+
+/* ---------- the home board: the cards ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-card { padding: 12px 16px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-label { gap: 8px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-label em { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-health { padding: 2px 8px; font-size: 20px; }
+
+.app.panel.wall[data-wall-size="small"] .wall-today { left: 16px; top: 336px; width: 604px; height: 176px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks { left: 16px; top: 82px; width: 604px; height: 242px; padding: 12px 14px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo { left: 632px; top: 82px; width: 376px; height: 210px; padding: 8px; transform: rotate(0.6deg); }
+.app.panel.wall[data-wall-size="small"] .wall-verse { left: 632px; top: 304px; width: 376px; height: 208px; padding: 12px 16px; }
+.app.panel.wall[data-wall-size="small"] .wall-dock { left: 16px; right: 16px; top: 524px; height: 64px; gap: 12px; }
+
+/* ---------- Today: the compact rows, down to the same 20 px floor ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-ev { gap: 10px; padding: 6px 0; }
+.app.panel.wall[data-wall-size="small"] .wall-ev time { width: 84px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ev b { font-size: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-ev-past time { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ev-past b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-ev-next,
+.app.panel.wall[data-wall-size="small"] .wall-ev-now { margin: 0 -16px; padding-left: 12px; padding-right: 16px; border-left-width: 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-ev-next small { margin-bottom: 0; font-size: 20px; line-height: 1; letter-spacing: .14em; }
+.app.panel.wall[data-wall-size="small"] .wall-ev-now small { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-today-more { padding-top: 4px; font-size: 20px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-today-empty { padding-top: 12px; font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-today-notices { padding-top: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-today-notice { gap: 8px; font-size: 20px; line-height: 26px; }
+.app.panel.wall[data-wall-size="small"] .wall-today-notice::before { width: 10px; height: 10px; }
+/* The faces place on a row: three rings at 36 px (32 px on a struck row). */
+.app.panel.wall[data-wall-size="small"] .wall-ev > .wall-place[data-place="people"] { width: 72px; height: 36px; }
+.app.panel.wall[data-wall-size="small"] .wall-ev-past > .wall-place[data-place="people"] { height: 32px; }
+
+/* ---------- Tasks: 84 px rings, one row of names, the foot at the card's bottom ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-girls { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px 4px; margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks .wall-ring { width: 84px; height: 84px; margin-bottom: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks .wall-ring::before { inset: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks .wall-ring i { font-size: 40px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks .wall-girl b { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks .wall-girl-count { font-size: 20px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks-foot { margin-top: auto; padding-top: 4px; font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks-none { padding-top: 16px; font-size: 22px; }
+/* The Koin badge under each name, on its ribbon over the ring's foot. */
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] { padding: 12px 14px 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-label { padding: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-girls { gap: 4px 0; margin-top: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-ring { width: 84px; height: 84px; margin-bottom: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-ring::before { inset: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-ring i { font-size: 40px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-girl-count { height: 24px; margin-top: -16px; padding: 0 8px; box-shadow: 0 0 0 2px var(--gold); font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-girl b { margin-top: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks[data-koin="true"] .wall-girl > .wall-place[data-place="koin"] { width: 110px; height: 36px; margin-top: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-koin { height: 36px; max-width: 110px; padding: 0 10px 0 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-koin-mark { width: 28px; height: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-koin > b { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-of { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-name[data-lines="2"] { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-left { font-size: 22px; }
+/* Seven to twelve lists: two rows of smaller rings, all inside the card. */
+.app.panel.wall[data-wall-size="small"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-girls { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 4px; margin-top: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring { width: 64px; height: 64px; margin-bottom: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring::before { inset: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-ring i { font-size: 30px; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks:is([data-rows="3"], [data-rows="4"]) .wall-girl b { font-size: 20px; }
+
+/* ---------- the photo ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-pic { inset: 8px 8px 44px; }
+.app.panel.wall[data-wall-size="small"] .wall-cap { left: 12px; right: 12px; bottom: 6px; gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-cap b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-cap span { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-open:focus-visible { outline-offset: -6px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-word { left: 14px; bottom: 52px; padding: 0 10px; font-size: 20px; line-height: 1.3; }
+.app.panel.wall[data-wall-size="small"] .wall-photo > .wall-health { top: 10px; right: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-pic-none { gap: 8px; padding: 0 16px; }
+.app.panel.wall[data-wall-size="small"] .wall-pic-none p { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-pic-seal { width: 64px; height: 64px; background: radial-gradient(circle, var(--surface-2) 0 18px, var(--line) 19px 21px, var(--surface-2) 22px 26px, var(--line-soft) 27px 29px, transparent 30px); }
+
+/* ---------- Today's verse and Today's Bread ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-v { margin-top: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-bread { gap: 2px; margin-top: 4px; padding-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-bread-head { gap: 8px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-faces { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-face { gap: 1px; }
+.app.panel.wall[data-wall-size="small"] .wall-face-mark { width: 32px; height: 32px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-tick { width: 20px; height: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-face-name { font-size: 20px; }
+
+/* ---------- the places on the stage ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-home > .wall-place[data-place="pinned"] { left: 632px; top: 234px; width: 376px; height: 64px; }
+.app.panel.wall[data-wall-size="small"] .wall-home:has(> .wall-place[data-place="pinned"]) .wall-photo { height: 144px; }
+.app.panel.wall[data-wall-size="small"] .wall-pinned { gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-pinned-action { gap: 0; padding: 0 4px; border-radius: 10px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-pinned-glyph { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-pinned-svg { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-home > .wall-place[data-place="dinner"] { left: 32px; top: 456px; width: 572px; height: 44px; padding-top: 6px; }
+.app.panel.wall[data-wall-size="small"][data-places~="dinner"] .wall-today { padding-bottom: 56px; }
+.app.panel.wall[data-wall-size="small"] .wall-dinner { gap: 8px; height: 38px; }
+.app.panel.wall[data-wall-size="small"] .wall-dinner-mark { width: 32px; height: 32px; }
+.app.panel.wall[data-wall-size="small"] .wall-dinner-mark svg { width: 32px; height: 32px; }
+.app.panel.wall[data-wall-size="small"] .wall-koin-mark svg { width: 28px; height: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-mark svg { width: 28px; height: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-dinner-word { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-dinner-dish { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-dinner-dish[data-lines="2"] { display: block; overflow: clip; white-space: nowrap; text-overflow: ellipsis; }
+.app.panel.wall[data-wall-size="small"] .wall-tasks > .wall-place[data-place="countdown"] { height: 36px; margin-top: auto; padding-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-mark { width: 28px; height: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-dots { gap: 4px; padding-left: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-dots i { width: 8px; height: 8px; border-radius: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-countdown-dots i[data-shown="true"] { width: 18px; }
+
+/* ---------- the dock ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-door { gap: 8px; padding: 0 8px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-door svg { width: 34px; height: 34px; }
+.app.panel.wall[data-wall-size="small"] .wall-door-words b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-door-words > span { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-ask-button { gap: 8px; min-height: 64px; padding: 0 8px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-ask-glyph { width: 34px; height: 34px; }
+.app.panel.wall[data-wall-size="small"] .wall-ask-glyph svg { width: 28px; height: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-ask-words b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-ask-words span { display: none; }
+
+/* ---------- the doors: a 60 px bar, the body under it ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-view-bar { height: 64px; margin: 8px 16px 0; gap: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar::after { bottom: -6px; }
+.app.panel.wall[data-wall-size="small"] .wall-home-btn { gap: 8px; min-width: 104px; min-height: 64px; padding: 0 12px; border-radius: 12px; font-size: 22px; letter-spacing: .08em; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar .wall-door-icon { width: 36px; height: 36px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-name { gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-name .wall-door-icon { width: 40px; height: 40px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-name h1 { font-size: 28px; letter-spacing: .16em; }
+.app.panel.wall[data-wall-size="small"] .wall-view-name p { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-view-pages { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-page-btn { gap: 0; min-width: 128px; min-height: 64px; padding: 0 12px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-page-btn span { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-page-btn small { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-page-btn span { line-height: 1.15; }
+/* THE DAY's bar holds Home, the door, Add event, the month and the pages on one line at 1024 px. */
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-home-btn { gap: 0; width: 64px; min-width: 64px; padding: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-home-btn span { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-view-name { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-view-name .wall-door-icon { width: 30px; height: 30px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-view-name h1 { font-size: 24px; letter-spacing: .06em; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-add-open { gap: 6px; min-width: 64px; padding: 0 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-add-open span { font-size: 20px; letter-spacing: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-add-icon { width: 24px; height: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-nav { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-step,
+.app.panel.wall[data-wall-size="small"] .wall-month-title { min-width: 0; min-height: 64px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-step { gap: 2px; padding: 0 6px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-step .wall-month-ico { width: 20px; height: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-title { padding: 0 10px; border-width: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-title b { font-size: 24px; line-height: 1.2; letter-spacing: .01em; }
+.app.panel.wall[data-wall-size="small"] .wall-month-title small { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-view-pages { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-bar.has-extra .wall-page-btn { min-width: 76px; padding: 0 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-view-body { margin: 12px 16px 14px; }
+.app.panel.wall[data-wall-size="small"] .wall-pane { padding: 12px 16px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-pane-empty { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-pane-more { height: 64px; margin-top: 8px; font-size: 22px; }
+
+/* ---------- THE DAY: the day sheet fills the stage, compact rows ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-month-scrim { inset: -84px -16px -14px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-sheet { left: 8px; right: 8px; top: -74px; max-height: 584px; padding: 14px 16px 12px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-sheet::before { inset: 6px; border-radius: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-sheet.is-paged { height: 584px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-sheet-head { gap: 10px; padding-bottom: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-sheet-head h2 { font-size: 26px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-month-sheet-head p { margin-top: 2px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-sheet-head p b { margin-right: 8px; font-size: 20px; letter-spacing: .12em; }
+.app.panel.wall[data-wall-size="small"] .wall-month-close { gap: 6px; min-width: 88px; height: 64px; padding: 0 12px; border-radius: 12px; font-size: 20px; letter-spacing: .08em; }
+.app.panel.wall[data-wall-size="small"] .wall-month-close .wall-month-ico { width: 22px; height: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-rows { padding-bottom: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-row { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; padding: 8px 0 8px 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-rows.cols-2 .wall-month-row,
+.app.panel.wall[data-wall-size="small"] .wall-month-rows.cols-3 .wall-month-row { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; padding: 8px 0 8px 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-row.has-faces { grid-template-columns: 76px minmax(0, 1fr) auto; }
+.app.panel.wall[data-wall-size="small"] .wall-month-rows.cols-2 .wall-month-row.has-faces,
+.app.panel.wall[data-wall-size="small"] .wall-month-rows.cols-3 .wall-month-row.has-faces { grid-template-columns: 76px minmax(0, 1fr) auto; }
+.app.panel.wall[data-wall-size="small"] .wall-month-row::before { top: 8px; bottom: 8px; width: 5px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-row time { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-row b { line-height: 1.25; }
+.app.panel.wall[data-wall-size="small"] .wall-month-row.is-done b { font-size: var(--sheet-title); }
+.app.panel.wall[data-wall-size="small"] .wall-month-row .wall-month-tag { margin-right: 8px; padding: 2px 6px; font-size: 20px; vertical-align: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-row small { margin-bottom: 0; font-size: 20px; letter-spacing: .1em; }
+.app.panel.wall[data-wall-size="small"] .wall-month-none { padding-top: 12px; font-size: 24px; }
+/* THE DAY's house-list pane: the add field fits the narrow pane. */
+.app.panel.wall[data-wall-size="small"] .wall-groceries .row { min-width: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-groceries input[name="grocery-item"] { min-width: 0; width: 100%; box-sizing: border-box; }
+
+/* ---------- the memories viewer: years on the left, the photo, the label card on the right ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-mem-bar { left: 16px; right: 16px; top: 10px; height: 60px; gap: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-bar::after { bottom: -6px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-count b { font-size: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-count span { margin-top: 2px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-empty { left: 16px; right: 16px; top: 240px; font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-years { left: 16px; top: 82px; width: 112px; height: 504px; gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-years-label { height: 24px; padding-left: 2px; font-size: 20px; line-height: 24px; letter-spacing: .16em; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-year { width: 112px; height: 72px; padding: 0 0 0 10px; border-radius: 12px; border-width: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-year b { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-year span { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-year-step b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-year.is-on::after { right: -16px; margin-top: -10px; border-width: 10px; border-left-width: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-view { left: 146px; top: 82px; width: 562px; height: 504px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-frame { padding: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-broken { width: 400px; height: 300px; gap: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-broken p { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-step { width: 64px; height: 64px; margin-top: -32px; border-width: 2px; box-shadow: 0 0 0 4px var(--wall-shade-4), 0 8px 18px var(--wall-shade-2); }
+.app.panel.wall[data-wall-size="small"] .wall-mem-step svg { width: 30px; height: 30px; }
+.app.panel.wall[data-wall-size="small"] .wall-card.wall-mem-side { left: 720px; top: 82px; width: 288px; height: 504px; padding: 12px 14px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-yr { margin-top: 2px; font-size: 44px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-ago { font-size: 20px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-who { margin-top: 6px; font-size: 22px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-where { margin-top: 4px; gap: 6px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-where svg { width: 20px; height: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-rule { margin: auto 0 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-set { gap: 6px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-set span { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-more { margin-top: 2px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-more-btn { min-height: 64px; margin-top: 4px; padding: 0 6px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-thumbs { margin-top: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-thumb { width: 100%; height: 52px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-thumb-none { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-mark { right: -5px; top: -5px; width: 24px; height: 24px; padding: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-pages { margin-top: 6px; gap: 6px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-page { width: 64px; height: 64px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-page svg { width: 26px; height: 26px; }
+
+/* ---------- the timer sheet: the name and length grids on the left, the keypad on the right ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-ts-sheet { left: 12px; top: 12px; width: 1000px; height: 576px; padding: 12px 16px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-sheet::before { inset: 6px; border-radius: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-head { gap: 10px; height: 56px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-title { gap: 8px; font-size: 24px; letter-spacing: .16em; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-title > em { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-title > em.wall-ts-problem { gap: 6px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-problem-mark { width: 26px; height: 26px; font-size: 20px; border-width: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-close { gap: 6px; min-width: 88px; min-height: 64px; padding: 0 12px; border-radius: 12px; font-size: 20px; letter-spacing: .06em; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-close svg { width: 20px; height: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-body { gap: 12px; margin-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-left { width: 560px; min-height: 0; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-step { gap: 8px; font-size: 20px; letter-spacing: .14em; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-step > i { width: 28px; height: 28px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-step > em { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-grid[data-timer-start="lengths"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.app.panel.wall[data-wall-size="small"] .wall-ts-gap { height: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-name { height: 72px; gap: 0; padding: 0 4px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-name .wall-kit-picture,
+.app.panel.wall[data-wall-size="small"] .wall-ts-name svg { width: 38px; height: 38px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-name > b { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-length { height: 64px; gap: 0; border-radius: 12px; border-width: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-length > b { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-length > b small { margin-left: 4px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-dial { width: 22px; height: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right { padding: 6px 8px 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-pad-head { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-number { height: 48px; margin: 2px 0 0; padding-top: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-number b { font-size: 34px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-number span { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-pad-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 64px; column-gap: 6px; row-gap: 6px; margin-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-pad-key { height: 64px; font-size: 26px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-pad-key.is-word { font-size: 20px; letter-spacing: .02em; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-right .wall-kit-pad-note { margin: 4px 0 0; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-start { min-height: 64px; margin-top: 6px; padding: 0 10px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-start > b { font-size: 22px; letter-spacing: .1em; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-start > span { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-start[data-go="true"] > b { font-size: 24px; letter-spacing: .12em; }
+.app.panel.wall[data-wall-size="small"] .wall-ts-hint { margin-top: 4px; font-size: 20px; }
+
+/* ---------- FAMILY: the PIN pad and her open list fill the stage without scrolling ---------- */
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-overlay { padding: 8px 12px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-overlay:has(.tasks-open),
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-overlay:has(.tasks-wall-keeper) { padding: 8px 12px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .card.tasks-pin { gap: 4px; width: min(560px, 100%); max-height: none; padding: 10px 14px; overflow: clip; touch-action: manipulation; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin-glyph { display: none; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-pad { width: 100%; height: auto; min-height: 0; gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-pad::before { display: none; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-pad-head { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-dots { gap: 12px; margin: 6px 0 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-dots i { width: 28px; height: 28px; border-width: 3px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-number { gap: 8px; margin: 4px 0 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-number b { font-size: 34px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-number span { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-pad-keys { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 64px; column-gap: 8px; row-gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-pad-key { height: 64px; font-size: 28px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-pad-key.is-word { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin .wall-kit-pad-note { min-height: 0; margin-top: 4px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-pin > .btn:last-child { min-height: 64px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-open { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-open-head .page-title { font-size: 26px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-open .tasks-name { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-open .tasks-row { min-height: 64px; gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-list-more.btn { width: 100%; min-width: 0; min-height: 64px; padding: 0 12px; font-size: 20px; }
+
+/* ---------- TASKS: four children in one row of four, so each card has the body's height for its rows ---------- */
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board { gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-card { gap: 8px; padding: 10px 12px 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-who.btn { gap: 8px; min-height: 64px; padding: 0 0 6px; font-size: 26px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-who .tasks-person-mark[data-size="56"] { width: 40px; height: 40px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-own-count b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-row { flex-wrap: wrap; gap: 4px 6px; min-height: 32px; padding: 2px 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-row .tasks-box { width: 24px; height: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-row .tasks-kit-picture { width: 26px; height: 26px; margin-block: 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-row .tasks-kit-picture svg { width: 26px; height: 26px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-row .tasks-name { font-size: 20px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-part.label { margin: 4px 0 2px; font-size: 20px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-done { padding-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-tap.btn { min-height: 64px; padding: 4px 0 0; font-size: 20px; line-height: 1.15; white-space: normal; text-align: right; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-foot { gap: 8px 14px; padding-top: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-foot p { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-foot .tasks-key { gap: 12px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-foot .tasks-key > span:nth-child(3) { display: none; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-parents { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-parents .btn { width: 64px; height: 64px; font-size: 24px; }
+
+/* ---------- the Daily Burrow and the Add event page ---------- */
+/* Both are drawn for the 1920 by 1080 stage with fixed boxes; on the small stage each is fitted whole (0.533 of its design)
+   instead of being clipped, inside the body's 976 px. */
+.app.panel.wall[data-wall-size="small"] .wall-add { width: 1832px; height: 880px; zoom: 0.533; }
+.app.panel.wall[data-wall-size="small"] .wall-front-paper { left: 14px; top: 12px; zoom: 0.527; }

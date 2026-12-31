@@ -23,7 +23,7 @@ import { fallbackTitle } from '../../pensieve.ts';
 import { createAnswerOrder, type AnswerOrder } from '../../answer-order.ts';
 import { WallDoorIcon } from '../views/WallViewBar.tsx';
 import {
-  allPhotos, daySet, dayWords, fitPhoto, PHOTO_MAX_H, PHOTO_MAX_H_IPAD, photosWords, slidePhoto, slidesSet, stayOrFirst, stepFrom, swipeStep, takeDay, thumbPage, THUMBS_PER_PAGE, whoLines, whoWords,
+  allPhotos, daySet, dayWords, fitPhoto, PHOTO_MAX_H, PHOTO_MAX_H_IPAD, PHOTO_MAX_H_SMALL, PHOTO_MAX_W, PHOTO_MAX_W_SMALL, photosWords, slidePhoto, slidesSet, stayOrFirst, stepFrom, swipeStep, takeDay, thumbPage, THUMBS_PER_PAGE, whoLines, whoWords,
   withPhoto,
   withYearDay, yearRail, type MemoryPhoto, type MemorySet,
 } from './model.ts';
@@ -47,6 +47,8 @@ export type WallMemoriesViewProps = {
   onFailed: (key: string) => void;
   /** The tallest the photo's frame may be: PHOTO_MAX_H, or PHOTO_MAX_H_IPAD on the iPad edition's taller viewer. */
   photoMaxH?: number;
+  /** The widest the photo's frame may be: PHOTO_MAX_W, or PHOTO_MAX_W_SMALL in the small edition's narrower view. */
+  photoMaxW?: number;
   /** Fetch every photo of a year's day. Without it the viewer says in words where the rest are. */
   onMore?: (year: number) => void;
   /** The years whose whole day is being fetched, or could not be. */
@@ -67,7 +69,7 @@ function Arrow({ way }: { way: 'before' | 'after' }) {
   );
 }
 
-export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onShow, onSize, onFailed, photoMaxH = PHOTO_MAX_H, onMore, moreState, swipe }: WallMemoriesViewProps) {
+export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onShow, onSize, onFailed, photoMaxH = PHOTO_MAX_H, photoMaxW = PHOTO_MAX_W, onMore, moreState, swipe }: WallMemoriesViewProps) {
   const photos = allPhotos(set);
   const current: MemoryPhoto | null = photos.find((photo) => photo.id === currentId) ?? photos[0] ?? null;
   const date = dayWords(set.date);
@@ -129,7 +131,7 @@ export function WallMemoriesView({ set, currentId, sizes, failed, onClose, onSho
   const neighbours = [stepFrom(set, current.id, -1), stepFrom(set, current.id, 1)]
     .filter((photo, at, list): photo is MemoryPhoto => photo !== null && photo.id !== current.id && list.findIndex((one) => one?.id === photo.id) === at);
   const size = sizes.get(current.id);
-  const box = fitPhoto(size?.w ?? 0, size?.h ?? 0, photoMaxH);
+  const box = fitPhoto(size?.w ?? 0, size?.h ?? 0, photoMaxH, photoMaxW);
   const broken = failed.has(`photo:${current.id}`);
   const more = year.photos - year.items.length;
   // The names take the lines the card has spare: a whole family is read in full when there is room for it.
@@ -301,6 +303,7 @@ export function WallMemories({ opened, slides, onClose, load = api.panelPensieve
   const [currentId, setCurrentId] = useState<string | null>(() => first?.id ?? null);
   const [sizes, setSizes] = useState<ReadonlyMap<string, PhotoSize>>(() => new Map());
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const size = useContext(WallSizeShown);
 
   useEffect(() => {
     setFailed((known) => (known.size ? new Set() : known));
@@ -395,7 +398,8 @@ export function WallMemories({ opened, slides, onClose, load = api.panelPensieve
       currentId={currentId}
       sizes={sizes}
       failed={failed}
-      photoMaxH={useContext(WallSizeShown) === 'ipad' ? PHOTO_MAX_H_IPAD : PHOTO_MAX_H}
+      photoMaxH={size === 'ipad' ? PHOTO_MAX_H_IPAD : size === 'small' ? PHOTO_MAX_H_SMALL : PHOTO_MAX_H}
+      photoMaxW={size === 'small' ? PHOTO_MAX_W_SMALL : PHOTO_MAX_W}
       onClose={onClose}
       onShow={setCurrentId}
       onSize={(id, w, h) => {

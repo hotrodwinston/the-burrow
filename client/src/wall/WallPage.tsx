@@ -28,9 +28,10 @@ import { FrontPage, READY as FRONT_PAGE_READY } from './front/FrontPage.tsx';
 import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
-import { WALL_IPAD_H, WALL_IPAD_W, wallSizeFor, WallSizeShown, type WallSize } from './size.ts';
+import { WALL_IPAD_H, WALL_IPAD_W, WALL_SMALL_H, WALL_SMALL_W, wallSizeFor, WallSizeShown, type WallSize } from './size.ts';
 import './wall.css';
 import './wall-ipad.css';
+import './wall-small.css';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
 type WallBaseView = Exclude<WallView, 'memories'>;
@@ -55,9 +56,14 @@ function writeReloadedFor(attempt: string): void {
   try { window.sessionStorage.setItem(RELOADED_FOR, JSON.stringify(note)); } catch { /* storage refused: the reload still goes */ }
 }
 
-/** The stage's scale: the 1920 by 1080 board (or the iPad edition's 1920 by 1440 one) fitted to the window from its centre, as the mockup's #stage is. */
-function stageScale(ipad: boolean): number {
-  if (ipad) return Math.min(window.innerWidth / WALL_IPAD_W, window.innerHeight / WALL_IPAD_H) || 1;
+/**
+ * The stage's scale: the 1920 by 1080 board (or the iPad edition's 1920 by 1440
+ * one, or the small edition's 1024 by 600 one) fitted to the window from its
+ * centre, as the mockup's #stage is.
+ */
+function stageScale(size: WallSize): number {
+  if (size === 'ipad') return Math.min(window.innerWidth / WALL_IPAD_W, window.innerHeight / WALL_IPAD_H) || 1;
+  if (size === 'small') return Math.min(window.innerWidth / WALL_SMALL_W, window.innerHeight / WALL_SMALL_H) || 1;
   return Math.min(window.innerWidth / WALL_W, window.innerHeight / WALL_H) || 1;
 }
 
@@ -141,7 +147,8 @@ function WallStage() {
   const [openedAt] = useState(() => Date.now());
   const [heardAt, setHeardAt] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
-  // The stage this window gets: the iPad edition's 1920 by 1440 one on a 4:3 screen (or /panel/ipad, ?size=ipad), else the wide one.
+  // The stage this window gets: the iPad edition's 1920 by 1440 one on a 4:3 screen (or /panel/ipad, ?size=ipad),
+  // the small edition's 1024 by 600 one on a 1024 by 600 screen (or /panel/small, ?size=small), else the wide one.
   const [size, setSize] = useState<WallSize>(() => wallSizeFor(window.innerWidth, window.innerHeight, window.location.pathname, window.location.search));
   const lastTouch = useRef(Date.now());
   // What the stage shows as last set, written by setView and by the viewer's
@@ -227,7 +234,7 @@ function WallStage() {
     const fit = () => {
       const next = wallSizeFor(window.innerWidth, window.innerHeight, window.location.pathname, window.location.search);
       setSize(next);
-      setScale(stageScale(next === 'ipad'));
+      setScale(stageScale(next));
     };
     fit();
     window.addEventListener('resize', fit);
@@ -281,7 +288,7 @@ function WallStage() {
       <div
         className="app panel wall"
         data-wall="stage"
-        data-wall-size={size === 'ipad' ? 'ipad' : undefined}
+        data-wall-size={size === 'wide' ? undefined : size}
         data-wall-view={view}
         data-wall-memories={memories ? 'open' : undefined}
         data-wall-pat={pat.phase}

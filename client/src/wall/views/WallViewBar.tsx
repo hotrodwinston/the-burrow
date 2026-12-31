@@ -10,7 +10,7 @@ import type { WallDoor } from '../contract.ts';
 
 export const WALL_VIEW_TITLE: Record<WallDoor, { title: string; sub: string }> = {
   day: { title: 'THE DAY', sub: 'calendar · photos · the house list' },
-  family: { title: 'FAMILY', sub: 'tasks · typing' },
+  family: { title: 'TASKS', sub: 'the family lists' },
   house: { title: 'THE HOUSE', sub: 'the map · lights · quick actions' },
   grocery: { title: 'GROCERIES', sub: 'the shopping list' },
 };
