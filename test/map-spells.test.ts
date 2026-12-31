@@ -28,7 +28,7 @@ import type {
   MapState,
 } from '../client/src/api.ts';
 import { api } from '../client/src/api.ts';
-import { KeeperSpellsManager } from '../client/src/screens/KeeperMap.tsx';
+import { MapAutomationsView } from '../client/src/screens/MapAutomations.tsx';
 import {
   groupMapSpells,
   MapSpellsStrip,
@@ -343,7 +343,118 @@ describe("Marauder's Map spells registry", () => {
     }
   });
 
-  test('Keeper spells manager exposes browse, add, edit, reorder, audience, and remove controls', () => {
+  test('demo automations and device settings persist edits by materializing demo rows', async () => {
+    const previousDemo = process.env.BURROW_DEMO_MODE;
+    process.env.BURROW_DEMO_MODE = 'on';
+    configureMapHomeAssistant(null);
+    const app = appWithPeople();
+    const alex = cookieFor(app, 'Alex');
+    try {
+      const initial = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(initial.spells.map((spell: MapSpell) => spell.entity_id)).toEqual([
+        'scene.movie_time',
+        'script.goodnight_house',
+        'scene.morning_sunshine',
+      ]);
+      const media = initial.devices.find((device: { kind: string; remote_capable: boolean }) => (
+        device.kind === 'media' && device.remote_capable
+      ));
+      expect(media).toBeTruthy();
+
+      const rejected = await mapRequest(app, alex, '/spells/1', {
+        method: 'PATCH',
+        body: { glyph: '' },
+      });
+      expect(rejected.status).toBe(400);
+      expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_spells').get())
+        .toEqual({ n: 0 });
+      expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_meta').get())
+        .toEqual({ n: 0 });
+      const badMapping = await mapRequest(app, alex, '/mapping', {
+        method: 'POST',
+        body: { entity_id: media.entity_id, hidden: 'nope' },
+      });
+      expect(badMapping.status).toBe(400);
+      expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_entities').get())
+        .toEqual({ n: 0 });
+      expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_meta').get())
+        .toEqual({ n: 0 });
+
+      const edited = await mapRequest(app, alex, '/spells/1', {
+        method: 'PATCH',
+        body: { display_name: 'Cinema Time', sort: 1 },
+      });
+      expect(edited.status).toBe(200);
+      expect(await edited.json()).toMatchObject({
+        display_name: 'Cinema Time',
+        sort: 1,
+      });
+      const reordered = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(reordered.spells.map((spell: MapSpell) => [spell.entity_id, spell.sort])).toEqual([
+        ['script.goodnight_house', 0],
+        ['scene.movie_time', 1],
+        ['scene.morning_sunshine', 2],
+      ]);
+
+      const renamed = await mapRequest(app, alex, '/mapping', {
+        method: 'POST',
+        body: {
+          entity_id: media.entity_id,
+          display_name: 'Den TV',
+          hidden: true,
+          hero: 1,
+          drive_by: 'adults',
+        },
+      });
+      expect(renamed.status).toBe(200);
+      expect(await renamed.json()).toMatchObject({
+        entity_id: media.entity_id,
+        display_name: 'Den TV',
+        hidden: true,
+        hero: 1,
+        drive_by: 'adults',
+      });
+      const afterRename = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(afterRename.devices.find((device: { entity_id: string }) =>
+        device.entity_id === media.entity_id
+      )).toMatchObject({
+        display_name: 'Den TV',
+        hidden: true,
+        hero: 1,
+        drive_by: 'adults',
+        remote_capable: true,
+      });
+
+      const removed = await mapRequest(app, alex, '/spells/3', { method: 'DELETE' });
+      expect(removed.status).toBe(200);
+      const added = await mapRequest(app, alex, '/spells', {
+        method: 'POST',
+        body: { entity_id: 'scene.morning_sunshine' },
+      });
+      expect(added.status).toBe(200);
+      const final = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(final.spells.map((spell: MapSpell) => spell.entity_id)).toEqual([
+        'script.goodnight_house',
+        'scene.movie_time',
+        'scene.morning_sunshine',
+      ]);
+
+      for (const spell of final.spells as MapSpell[]) {
+        expect((await mapRequest(app, alex, `/spells/${spell.id}`, {
+          method: 'DELETE',
+        })).status).toBe(200);
+      }
+      const emptied = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(emptied.spells).toEqual([]);
+    } finally {
+      configureMapHomeAssistant(null);
+      if (previousDemo === undefined) delete process.env.BURROW_DEMO_MODE;
+      else process.env.BURROW_DEMO_MODE = previousDemo;
+      app.db.close();
+    }
+  });
+
+  test('the Automations menu exposes browse, add, edit, reorder, audience, zone, and remove controls', () => {
     const spells: MapSpell[] = [
       {
         id: 7,
@@ -376,7 +487,7 @@ describe("Marauder's Map spells registry", () => {
         domain: 'automation',
       },
     ];
-    const html = renderToStaticMarkup(createElement(KeeperSpellsManager, {
+    const html = renderToStaticMarkup(createElement(MapAutomationsView, {
       spells,
       zones: [
         { id: 'downstairs', label: 'Downstairs', kind: 'area' },
@@ -385,13 +496,17 @@ describe("Marauder's Map spells registry", () => {
       candidates,
       query: '',
       busySpell: null,
+      notice: 'Kitchen Bright has been updated.',
       onQueryChange: () => undefined,
       onAdd: () => undefined,
       onEdit: () => undefined,
       onRemove: () => undefined,
     }));
 
-    expect(html).toContain('Curate the house quick actions');
+    expect(html).toContain('Automations');
+    expect(html).toContain('Curate the house automations');
+    expect(html).toContain('Curated automations');
+    expect(html).toContain('Kitchen Bright has been updated.');
     expect(html).toContain('Where it applies');
     expect(html).toContain('<option value="">The whole house</option>');
     expect(html).toContain('<optgroup label="Areas">');
@@ -410,7 +525,7 @@ describe("Marauder's Map spells registry", () => {
     expect(html).not.toContain('Add Bedtime');
   });
 
-  test('the Keeper client calls the exact add, edit/reorder, and remove routes', async () => {
+  test('the Automations area calls the exact add, edit/reorder, and remove routes', async () => {
     const originalFetch = globalThis.fetch;
     const requests: Array<{ path: string; method: string; body: unknown }> = [];
     const spell: MapSpell = {
@@ -647,10 +762,9 @@ describe("Marauder's Map spells registry", () => {
     ];
     const liveState = {
       floors: [
-        { floor: 1 as const, rooms: [] },
-        { floor: 2 as const, rooms: [] },
+        { floor: 1, name: 'Ground floor', rooms: [] },
+        { floor: 2, name: 'Upstairs', rooms: [] },
       ],
-      roomArt: {},
       devices: [],
       dogs: { room: 'living', at: null, mode: 'den' as const },
       spells,

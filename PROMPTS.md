@@ -50,20 +50,19 @@ bun run verify-custom
 
 ---
 
-## Prompt 3: Draw Our House Map from a Floorplan Image
+## Prompt 3: Shape Our Rooms and Floors
 
-Want the House map (`THE HOUSE`) on `/panel` and `/map` to show your actual home? Hand your AI a photo, screenshot, or hand-drawn sketch of your floorplan along with this prompt:
+Want the House map (`THE HOUSE`) on `/panel` and `/map` to match your actual home? Use the Keeper's Desk → **Rooms & floors** menu, or edit the starter data with this prompt:
 
 ```text
-Read AGENTS.md, server/modules/map/rooms.ts, server/modules/map/plan.ts, and server/modules/map/plan-v2.ts, and inspect the existing sample room SVGs in client/public/map/plan/rooms/.
+Read AGENTS.md, server/modules/map/rooms.ts, and server/modules/map/migrations/013_rooms.sql.
 
-I am providing an image or sketch of our home's floorplan (1 or 2 floors). I want you to redraw The Burrow's house map to match our house:
-1. List the rooms you see in my floorplan and ask me to confirm their labels, floor numbers (1 or 2), and (optionally) any Home Assistant light/media_player entity IDs we want mapped to each room.
-2. Compute clean polygon coordinates, centers, and bounding crops on the 1067x1067 canvas in `server/modules/map/plan.ts` and `server/modules/map/plan-v2.ts` for each room.
-3. Update `ROOM_LABELS` in `server/modules/map/rooms.ts` so every room ID and label matches.
-4. Generate a matching etched-ink architectural SVG file at `client/public/map/plan/rooms/<id>.svg` for every single room in `ROOMS` (using warm parchment/ink stroke styling, doorways, and subtle furniture outlines, with `pointer-events: none` on SVG elements so HTML touch targets stay responsive).
-5. Update the demo state fallback in `server/modules/map/` so every new room has working demo candles/switches when Home Assistant is not connected.
-6. Run the map and customization validator to confirm every room in `ROOMS` has matching `MAP_PLAN` geometry and an SVG on disk:
+I want you to update The Burrow's floors and rooms to match our house:
+1. List the floors and rooms we need and ask me to confirm their names and order, and (optionally) any Home Assistant light/media_player entity IDs to assign to each room.
+2. In Admin → Rooms & floors, rename, add, reorder, move, or remove floors and rooms. For starter defaults on new installs, update the SQL in `server/modules/map/migrations/013_rooms.sql` and keep `server/modules/map/rooms.ts` helpers in mind.
+3. Assign existing items to rooms in the Keeper's Desk → Rooms (`/map/keeper`). Items in a removed room go back to the drawer.
+4. If new rooms need demo devices when Home Assistant is not connected, update the demo fallback in `server/modules/map/` and `server/demo/index.ts`.
+5. Run the customization validator:
 bun run verify-custom
 ```
 

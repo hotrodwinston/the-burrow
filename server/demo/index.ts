@@ -12,8 +12,6 @@ import {
 } from '../ha.ts';
 import { dayOf, shiftDay, startOfDay, tz } from '../modules/calendar/time.ts';
 import type { CalendarFeed } from '../modules/calendar/types.ts';
-import { WALL_EXPANSION_PLACEMENTS } from '../modules/map/placement-migration.ts';
-import { ROOM_BY_ID } from '../modules/map/rooms.ts';
 import { deriveMapKind, houseDisplayName, mapSeedAreas } from '../modules/map/seed.ts';
 import { agoWords, type StoredItem } from '../modules/pensieve/items.ts';
 import type { LibraryYear } from '../modules/pensieve/sync.ts';
@@ -836,35 +834,40 @@ export function demoMapEntities(visibleOnly = false): DemoMapEntityRow[] {
         for (const id of ids) areaByEntity.set(id, roomId);
       }
     }
-    const explicitPlacements = new Map<string, readonly [string, 1 | 2, number, number]>();
-    for (const [id, room, floor, x, y] of WALL_EXPANSION_PLACEMENTS) {
-      explicitPlacements.set(id, [room, floor, x, y]);
-    }
+    const ROOM_FLOORS: Record<string, number> = {
+      kitchen: 1, living: 1, dining: 1, entry: 1, study: 1, pantry: 1,
+      'guest-bath': 1, porch: 1, garage: 1, stairs1: 1,
+      hallway: 2, master: 2, 'master-bath': 2, 'kids-1': 2, 'kids-2': 2,
+      bath: 2, laundry: 2, playroom: 2, stairs2: 2,
+    };
+    const cameraRoom = (entityId: string): string | null => {
+      const objectId = entityId.slice(entityId.indexOf('.') + 1);
+      if (objectId === 'starter_porch' || objectId.startsWith('starter_porch_')
+        || objectId === 'backyard' || objectId.startsWith('backyard_')) return 'porch';
+      if (objectId === 'starter_kitchen' || objectId.startsWith('starter_kitchen_')) return 'kitchen';
+      if (objectId.startsWith('starter_dining') || objectId.startsWith('dining')) return 'dining';
+      if (objectId === 'starter_stairs' || objectId.startsWith('starter_stairs_')) return 'stairs1';
+      if (objectId === 'starter_entry' || objectId.startsWith('starter_entry_')) return 'entry';
+      if (objectId === 'starter_hallway' || objectId.startsWith('starter_hallway_')) return 'hallway';
+      if (objectId === 'kids_room_1' || objectId.startsWith('kids_room_1_')) return 'kids-1';
+      if (objectId === 'playroom' || objectId.startsWith('playroom_')
+        || objectId === 'study' || objectId.startsWith('study_')) return 'playroom';
+      return null;
+    };
 
     const rows: DemoMapEntityRow[] = [];
-    const perRoomIdx = new Map<string, number>();
     for (const state of states) {
       const kind = deriveMapKind(state);
       if (!kind) continue;
-      const exp = explicitPlacements.get(state.entity_id);
-      const roomId = exp?.[0] ?? areaByEntity.get(state.entity_id) ?? null;
-      const room = roomId ? ROOM_BY_ID.get(roomId) : undefined;
-      let x: number | null = exp?.[2] ?? null;
-      let y: number | null = exp?.[3] ?? null;
-      if (room && (x === null || y === null)) {
-        const idx = perRoomIdx.get(room.id) ?? 0;
-        perRoomIdx.set(room.id, idx + 1);
-        const offsetX = ((idx % 3) - 1) * 4.5;
-        const offsetY = (Math.floor(idx / 3) - 0.5) * 4.5;
-        x = Number((room.cx + offsetX).toFixed(1));
-        y = Number((room.cy + offsetY).toFixed(1));
-      }
+      const roomId = (kind === 'camera' ? cameraRoom(state.entity_id) : null)
+        ?? areaByEntity.get(state.entity_id) ?? null;
+      const floor = roomId ? ROOM_FLOORS[roomId] ?? null : null;
       rows.push({
         entity_id: state.entity_id,
-        room: room?.id ?? null,
-        floor: room?.floor ?? null,
-        x,
-        y,
+        room: roomId && floor !== null ? roomId : null,
+        floor: roomId && floor !== null ? floor : null,
+        x: null,
+        y: null,
         kind,
         display_name: houseDisplayName(state),
         hidden: 0,
@@ -886,7 +889,7 @@ export function demoMapEntities(visibleOnly = false): DemoMapEntityRow[] {
     );
   }
   return visibleOnly
-    ? cachedDemoEntities.filter((r) => r.hidden === 0 && r.room !== null && r.floor !== null && r.x !== null && r.y !== null)
+    ? cachedDemoEntities.filter((r) => r.hidden === 0 && r.room !== null && r.floor !== null)
     : [...cachedDemoEntities];
 }
 

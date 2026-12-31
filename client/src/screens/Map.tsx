@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -6,7 +7,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type ComponentProps,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -20,92 +20,19 @@ import {
   type MapLiveState,
   type MapRemote,
   type MapRemoteCommand,
-  type MapRoomCrop,
   type MapSpell,
   type MapSpellVerb,
   type MapSpellZone,
   type MapState,
 } from '../api.ts';
-import {
-  type MapPinOffset,
-  type MapPinBounds,
-} from './map-pins.ts';
+import type { MapPinOffset } from './map-pins.ts';
 import { MapDinner } from './MapDinner.tsx';
-import { MAP_PLAN } from '../../../server/modules/map/plan.ts';
 import {
   mapUnfoldGate,
   readMapFloor,
   writeMapFloor,
 } from './map-house.ts';
 import './map-modern.css';
-
-const canvas = MAP_PLAN.canvas;
-
-/* The Map's parchment is character. Measure its canvas without resizing art;
-   only the HTML device buttons receive responsive offsets. */
-function useMapPinBounds(cropped = false) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [bounds, setBounds] = useState<MapPinBounds | null>(null);
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const measure = () => {
-      const rect = node.getBoundingClientRect();
-      const visible = cropped ? node.parentElement!.getBoundingClientRect() : rect;
-      const style = getComputedStyle(node);
-      const borderLeft = parseFloat(style.borderLeftWidth) || 0;
-      const borderTop = parseFloat(style.borderTopWidth) || 0;
-      const borderX = borderLeft + (parseFloat(style.borderRightWidth) || 0);
-      const borderY = borderTop + (parseFloat(style.borderBottomWidth) || 0);
-      const outerWidth = parseFloat(style.width) + (style.boxSizing === 'border-box' ? 0 :
-        borderX + (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0));
-      const outerHeight = parseFloat(style.height) + (style.boxSizing === 'border-box' ? 0 :
-        borderY + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0));
-      // Absolute percentages resolve against the padding box, inside borders.
-      const width = outerWidth - borderX;
-      const height = outerHeight - borderY;
-      if (width < 44 || height < 44 || rect.width === 0 || rect.height === 0) return;
-      // Floor-switch animation scales the painted rect, not CSS layout.
-      // Offsets are CSS pixels and must survive the animation finishing.
-      const scaleX = rect.width / outerWidth;
-      const scaleY = rect.height / outerHeight;
-      const originX = rect.left + borderLeft * scaleX;
-      const originY = rect.top + borderTop * scaleY;
-      const next = {
-        width, height,
-        // Candle artwork may grow with its room; pin collisions use one tap target.
-        targetSize: 44,
-        left: Math.max(0, (Math.max(0, visible.left) - originX) / scaleX),
-        top: Math.max(0, (visible.top - originY) / scaleY),
-        right: Math.min(width, (Math.min(document.documentElement.clientWidth, visible.right) - originX) / scaleX),
-        bottom: Math.min(height, (visible.bottom - originY) / scaleY),
-      };
-      setBounds((current) => current && Object.keys(next).every((key) =>
-        current[key as keyof MapPinBounds] === next[key as keyof MapPinBounds]) ? current : next);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    if (cropped && node.parentElement) observer.observe(node.parentElement);
-    const observedButtons = new Set<Element>();
-    const syncButtons = () => {
-      const buttons = new Set(node.querySelectorAll('.map-device-button'));
-      for (const button of observedButtons) if (!buttons.has(button)) { observer.unobserve(button); observedButtons.delete(button); }
-      for (const button of buttons) if (!observedButtons.has(button)) { observer.observe(button); observedButtons.add(button); }
-      measure();
-    };
-    // Polls can change the device inventory without resizing the painted canvas.
-    const inventoryObserver = new MutationObserver(syncButtons);
-    inventoryObserver.observe(node, { childList: true, subtree: true });
-    window.addEventListener('resize', measure);
-    syncButtons();
-    return () => { inventoryObserver.disconnect(); observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, [cropped]);
-  return { ref, bounds };
-}
-const mapPixelX = (percent: number) => percent * canvas.width / 100;
-const mapPixelY = (percent: number) => percent * canvas.height / 100;
-const mapPercentX = (pixel: number) => pixel / canvas.width * 100;
-const mapPercentY = (pixel: number) => pixel / canvas.height * 100;
 
 export const MAP_POLL_MS = 4_000;
 export const MAP_CAMERA_SNAPSHOT_REFRESH_MS = 2_000;
@@ -147,7 +74,6 @@ export type MapPresentationProps = {
   titleId?: string;
   title?: string;
   renderLabelsAsHtml?: boolean;
-  assetSources?: Partial<Record<1 | 2, string>>;
   busyDevices?: ReadonlySet<string>;
   activeMediaId?: string | null;
   /** Phase-5 PanelMap compatibility; clusters are no longer rendered. */
@@ -187,7 +113,7 @@ type MapRoomCoordinates = { x: number; y: number };
 export type MapDogTarget = MapRoomCoordinates & {
   room: string;
   roomLabel: string;
-  floor: 1 | 2;
+  floor: number;
   mode: MapLiveState['dogs']['mode'];
   sleeping: boolean;
 };
@@ -197,7 +123,7 @@ export type MapDogFloorTransfer = {
   pending: MapDogTarget | null;
 };
 export type MapDogFloorTransferEvent =
-  | { type: 'target'; target: MapDogTarget | null; floor: 1 | 2 }
+  | { type: 'target'; target: MapDogTarget | null; floor: number }
   | { type: 'departed' }
   | { type: 'arrived' };
 export type MapSnapshotCard = {
@@ -218,7 +144,7 @@ export function mapSpellVerb(entityId: string): MapSpellVerb | null {
 
 export function initialMapDogFloorTransfer(
   target: MapDogTarget | null,
-  floor: 1 | 2,
+  floor: number,
 ): MapDogFloorTransfer {
   return target?.floor === floor
     ? { phase: 'present', shown: target, pending: null }
@@ -756,23 +682,6 @@ export function MapDeviceControl({
   );
 }
 
-const clampRoomCoordinate = (value: number): number => (
-  Math.max(2, Math.min(98, value))
-);
-
-export function roomDeviceCoords(
-  device: Pick<MapDevice, 'room' | 'x' | 'y' | 'room_x' | 'room_y'>,
-  crop: MapRoomCrop,
-): MapRoomCoordinates | null {
-  if (device.room === null || device.x === null || device.y === null) return null;
-  const derivedX = (mapPixelX(device.x) - crop.x) / crop.w * 100;
-  const derivedY = (mapPixelY(device.y) - crop.y) / crop.h * 100;
-  return {
-    x: clampRoomCoordinate(device.room_x ?? derivedX),
-    y: clampRoomCoordinate(device.room_y ?? derivedY),
-  };
-}
-
 type OpenMapRoomDeviceHandlers = {
   onRoomOpen?: (roomId: string) => void;
   onCameraOpen?: (device: MapDevice) => void;
@@ -790,11 +699,6 @@ export function openMapRoomDevice(
   if (device.room === null) return;
   handlers.onRoomOpen?.(device.room);
   if (device.kind === 'media') handlers.onMediaOpen?.(device);
-}
-
-function ResponsiveFloorPlan(props: ComponentProps<typeof FloorPlan>) {
-  const pinCanvas = useMapPinBounds(true);
-  return <FloorPlan {...props} pinBounds={pinCanvas.bounds} pinRef={pinCanvas.ref} />;
 }
 
 /** The small order controls are read in inside a room: lights, then the rest. */
@@ -892,11 +796,6 @@ export function FloorPlan({
   onRoomOpen,
 }: {
   floor: MapFloorView;
-  dogs: MapLiveState['dogs'];
-  floors: MapLiveState['floors'];
-  roomArt: MapLiveState['roomArt'];
-  assetSources?: Partial<Record<1 | 2, string>>;
-  renderLabelsAsHtml: boolean;
   busyDevices: ReadonlySet<string>;
   activeMediaId: string | null;
   snapshotEntityId: string | null;
@@ -905,8 +804,6 @@ export function FloorPlan({
   onMediaOpen?: (device: MapDevice) => void;
   onRemoteOpen?: (device: MapDevice) => void;
   onRoomOpen?: (roomId: string) => void;
-  pinBounds?: MapPinBounds | null;
-  pinRef?: Ref<HTMLDivElement>;
 }) {
   const roomIds = new Set(floor.rooms.map((room) => room.id));
   const elsewhere = floor.devices.filter((device) => (
@@ -914,7 +811,7 @@ export function FloorPlan({
   ));
   return (
     <section className="map-floor">
-      <h2>{floor.floor === 1 ? 'Ground floor' : 'Upstairs'}</h2>
+      <h2>{floor.name}</h2>
       <div className="map-room-grid">
         {floor.rooms.map((room) => (
           <MapRoomCard
@@ -1152,7 +1049,7 @@ function MapCameraModal({
 
 export function MapRoomFlapShell({
   roomLabel,
-  art,
+  art = '',
   still = false,
   closeLabel = 'Close',
   planChildren,
@@ -1161,7 +1058,7 @@ export function MapRoomFlapShell({
   onClose,
 }: {
   roomLabel: string;
-  art: string;
+  art?: string;
   still?: boolean;
   planClassName?: string;
   planFineTuneId?: string;
@@ -1451,10 +1348,7 @@ function MapRemoteModal({
   );
 }
 
-function ResponsiveMapRoomFlap(props: ComponentProps<typeof MapRoomFlap>) {
-  const pinCanvas = useMapPinBounds();
-  return <MapRoomFlap {...props} pinBounds={pinCanvas.bounds} pinRef={pinCanvas.ref} />;
-}
+const ResponsiveMapRoomFlap = MapRoomFlap;
 
 export function MapRoomFlap({
   state,
@@ -1482,8 +1376,6 @@ export function MapRoomFlap({
   onMediaAction?: (device: MapDevice, action: 'play' | 'pause') => void;
   onRemoteOpen?: (device: MapDevice) => void;
   onClose: () => void;
-  pinBounds?: MapPinBounds | null;
-  pinRef?: Ref<HTMLDivElement>;
 }) {
   const room = state.floors
     .flatMap((floor) => floor.rooms)
@@ -1657,7 +1549,6 @@ export function MapPresentation({
   titleId,
   title = 'Rooms',
   renderLabelsAsHtml = false,
-  assetSources,
   busyDevices = new Set<string>(),
   activeMediaId = null,
   snapshotCard = null,
@@ -1676,9 +1567,13 @@ export function MapPresentation({
   onKeeper,
 }: MapPresentationProps) {
   const [localRoomId, setLocalRoomId] = useState<string | null>(null);
-  const [selectedFloor, setSelectedFloor] = useState<1 | 2>(() => {
+  const [selectedFloor, setSelectedFloor] = useState<number>(() => {
     try { return readMapFloor(window.localStorage); } catch { return 1; }
   });
+  const firstFloor = state.floors[0]?.floor ?? 1;
+  const activeFloor = state.floors.some((floor) => floor.floor === selectedFloor)
+    ? selectedFloor
+    : firstFloor;
   const [hasSwitched, setHasSwitched] = useState(false);
   const floorSwitchRef = useRef<HTMLDivElement>(null);
   const floorsRef = useRef<HTMLDivElement>(null);
@@ -1714,8 +1609,8 @@ export function MapPresentation({
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     setUnfold(mapUnfoldGate.claim(reducedMotion));
   }, []);
-  const chooseFloor = (floor: 1 | 2) => {
-    if (floor === selectedFloor) return;
+  const chooseFloor = (floor: number) => {
+    if (floor === activeFloor) return;
     const switchBottom = floorSwitchRef.current?.getBoundingClientRect().bottom ?? -Infinity;
     const floorTop = floorsRef.current?.getBoundingClientRect().top ?? Infinity;
     const floorIsBehindSwitch = floorTop < switchBottom;
@@ -1761,25 +1656,29 @@ export function MapPresentation({
         {stickerSpots?.parchment}
         {dinnerControl}
         <div ref={floorSwitchRef} className="map-floor-switch" role="group" aria-label="Map floor">
-          <button type="button" aria-pressed={selectedFloor === 1} onClick={() => chooseFloor(1)}>First floor</button>
-          <span aria-hidden="true">·</span>
-          <button type="button" aria-pressed={selectedFloor === 2} onClick={() => chooseFloor(2)}>Second floor</button>
+          {state.floors.map((floor, index) => (
+            <Fragment key={floor.floor}>
+              {index > 0 ? <span aria-hidden="true">·</span> : null}
+              <button
+                type="button"
+                aria-pressed={activeFloor === floor.floor}
+                onClick={() => chooseFloor(floor.floor)}
+              >
+                {floor.name}
+              </button>
+            </Fragment>
+          ))}
         </div>
         <div ref={floorsRef} className="map-floors">
           {floors.map((floor) => (
             <div
               key={floor.floor}
               className="map-floor-slot"
-              data-selected={selectedFloor === floor.floor}
-              data-switching={hasSwitched && selectedFloor === floor.floor}
+              data-selected={activeFloor === floor.floor}
+              data-switching={hasSwitched && activeFloor === floor.floor}
             >
-              <ResponsiveFloorPlan
+              <FloorPlan
                 floor={floor}
-                dogs={state.dogs}
-                floors={state.floors}
-                roomArt={state.roomArt}
-                assetSources={assetSources}
-                renderLabelsAsHtml={renderLabelsAsHtml}
                 busyDevices={busyDevices}
                 activeMediaId={activeMediaId}
                 snapshotEntityId={snapshotCard?.entityId ?? null}

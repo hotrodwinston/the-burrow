@@ -94,6 +94,16 @@ describe("Marauder's Map export and restore", () => {
         'SELECT * FROM map_dog_sightings ORDER BY room',
       )
       .all();
+    const floors = db
+      .query<Record<string, unknown>, []>(
+        'SELECT * FROM map_floors ORDER BY sort, floor',
+      )
+      .all();
+    const rooms = db
+      .query<Record<string, unknown>, []>(
+        'SELECT * FROM map_rooms ORDER BY floor, sort, id',
+      )
+      .all();
     expect(entities.length).toBeGreaterThan(0);
     expect(spells.length).toBeGreaterThan(0);
     expect(dogSightings.length).toBeGreaterThan(0);
@@ -104,7 +114,7 @@ describe("Marauder's Map export and restore", () => {
       JSON.parse(
         readFileSync(join(exportDir, 'map', 'entities.json'), 'utf8'),
       ),
-    ).toEqual({ coordinate_system: 'house-plan-1067-v3', entities });
+    ).toEqual({ coordinate_system: 'rooms-v1', entities });
     expect(existsSync(join(exportDir, 'map', 'oath.json'))).toBe(false);
     const manifest = JSON.parse(readFileSync(join(exportDir, 'manifest.json'), 'utf8')) as { files: string[] };
     expect(manifest.files).not.toContain('map/oath.json');
@@ -116,6 +126,12 @@ describe("Marauder's Map export and restore", () => {
         readFileSync(join(exportDir, 'map', 'dog-sightings.json'), 'utf8'),
       ),
     ).toEqual(dogSightings);
+    expect(
+      JSON.parse(readFileSync(join(exportDir, 'map', 'floors.json'), 'utf8')),
+    ).toEqual(floors);
+    expect(
+      JSON.parse(readFileSync(join(exportDir, 'map', 'rooms.json'), 'utf8')),
+    ).toEqual(rooms);
 
     const target = join(tmp, `${rid('map-restored')}.sqlite`);
     expect(restore(exportDir, target)).toEqual(countOf(db));
@@ -142,6 +158,20 @@ describe("Marauder's Map export and restore", () => {
         )
         .all(),
     ).toEqual(dogSightings);
+    expect(
+      restored
+        .query<Record<string, unknown>, []>(
+          'SELECT * FROM map_floors ORDER BY sort, floor',
+        )
+        .all(),
+    ).toEqual(floors);
+    expect(
+      restored
+        .query<Record<string, unknown>, []>(
+          'SELECT * FROM map_rooms ORDER BY floor, sort, id',
+        )
+        .all(),
+    ).toEqual(rooms);
     restored.close();
     db.close();
   });

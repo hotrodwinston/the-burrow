@@ -28,7 +28,7 @@ function houseMap(lampState: string, speakerState = 'playing'): MapPanelBlock {
     entity_id, kind, room: 'kitchen', floor: 1, x: 1, y: 1, hero: 0, room_x: null, room_y: null, display_name: entity_id, state,
   }) as MapDevice;
   return {
-    dogs: { room: null, at: null, mode: 'den' }, spells: [], spellZones: [], roomArt: {}, floors: [],
+    dogs: { room: null, at: null, mode: 'den' }, spells: [], spellZones: [], floors: [],
     devices: [device(LAMP, 'light', lampState), device(HOUSE_SPEAKER, 'media', speakerState)],
   } as unknown as MapPanelBlock;
 }

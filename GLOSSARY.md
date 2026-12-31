@@ -27,7 +27,7 @@ The shared household schedule (`calendar_events`) and countdowns (`calendar_coun
 On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo broadsheet front page on the kitchen wall.
 
 **House map** (`map`):
-The two-floor etched-ink architectural house map (`map_entities`, `map_spells`), room candles, timers, and header weather.
+The family room dashboard (`map_floors`, `map_rooms`, `map_entities`, `map_spells`), with one card per room grouped by floor, room candles, timers, and header weather. The Keeper's Desk has **Rooms & floors** for floors and rooms, **Device settings** for names, visibility, hero marks, and remote drive access, and **Automations** for family quick actions.
 
 ### Tasks & Burrow Koin (`tasks`)
 

@@ -319,6 +319,8 @@ describe('the Perch letter half and schema', () => {
       'login_attempts',
       'map_dog_sightings',
       'map_entities',
+      'map_floors',
+      'map_rooms',
       'map_spells',
       'media',
       'module_grants',

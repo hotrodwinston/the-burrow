@@ -12,13 +12,12 @@ import { createApp } from '../server/app.ts';
 import { COOKIE, hasScope, resolveActor } from '../server/auth.ts';
 import { openDb, type DB } from '../server/db.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
+import { map } from '../server/modules/map/index.ts';
 import {
-  map,
-  SPELL_ZONES,
-} from '../server/modules/map/index.ts';
-import { ROOM_ART } from '../server/modules/map/roomart.ts';
-import { ROOMS } from '../server/modules/map/rooms.ts';
-import { MAP_PLAN } from '../server/modules/map/plan.ts';
+  listFloors,
+  listRooms,
+  spellZones,
+} from '../server/modules/map/rooms.ts';
 import {
   allMigrations,
   MODULES,
@@ -122,12 +121,11 @@ const EXPECTED_ROOMS = ([
   ['hallway', 'Upstairs Hall', 2], ['master', 'Primary Bedroom', 2], ['master-bath', 'Primary Bath', 2],
   ['kids-1', 'Kids Room 1', 2], ['kids-2', 'Kids Room 2', 2], ['bath', 'Family Bath', 2],
   ['laundry', 'Laundry', 2], ['playroom', 'Playroom', 2], ['stairs2', 'Stairs', 2],
-] as const).map(([id, label, floor]) => ({ id, label, floor,
-  cx: MAP_PLAN.rooms[id].center.x / MAP_PLAN.canvas.width * 100,
-  cy: MAP_PLAN.rooms[id].center.y / MAP_PLAN.canvas.height * 100 }));
+] as const).map(([id, label, floor]) => ({ id, label, floor }));
 
-const EXPECTED_FLOORS = [1, 2].map((floor) => ({
+const EXPECTED_FLOORS = ([[1, 'Ground floor'], [2, 'Upstairs']] as const).map(([floor, name]) => ({
   floor,
+  name,
   rooms: EXPECTED_ROOMS.filter((room) => room.floor === floor).map(
     ({ floor: _floor, ...room }) => room,
   ),
@@ -158,25 +156,34 @@ describe("Marauder's Map registry contract", () => {
       'map/010_roomier_plan',
       'map/011_same_walls',
       'map/012_wall_expansion',
+      'map/013_rooms.sql',
+      'map/014_map_meta.sql',
     ]);
     expect(typeof map.widget).toBe('function');
     expect(typeof map.panel).toBe('function');
     expect(typeof map.panelApi).toBe('function');
-    expect(map.exportContent(freshDb())).toEqual([
-      { path: 'map/entities.json', content: '{\n  "coordinate_system": "house-plan-1067-v3",\n  "entities": []\n}\n' },
-      { path: 'map/spells.json', content: '[]\n' },
-      { path: 'map/dog-sightings.json', content: '[]\n' },
+    const exported = map.exportContent(freshDb());
+    expect(exported.map((file) => file.path)).toEqual([
+      'map/entities.json',
+      'map/spells.json',
+      'map/dog-sightings.json',
+      'map/floors.json',
+      'map/rooms.json',
     ]);
+    expect(JSON.parse(exported[0]?.content ?? '')).toEqual({
+      coordinate_system: 'rooms-v1',
+      entities: [],
+    });
     expect(map.widget!({ db: freshDb(), userId: '', today: new Date() })).toEqual({
       candles: 0,
       quiet: true,
     });
-    expect(map.panel?.({ db: freshDb(), userId: '', today: new Date() })).toEqual({
+    const panelDb = freshDb();
+    expect(map.panel?.({ db: panelDb, userId: '', today: new Date() })).toEqual({
       floors: EXPECTED_FLOORS,
-      roomArt: ROOM_ART,
       devices: [],
       spells: [],
-      spellZones: SPELL_ZONES,
+      spellZones: spellZones(panelDb),
       dogs: { room: 'living', at: null, mode: 'den' },
     });
 
@@ -275,6 +282,12 @@ describe("Marauder's Map registry contract", () => {
         scope: 'map:write',
         admin: true,
       },
+      { method: 'POST', path: '/floors', scope: 'map:write', admin: true },
+      { method: 'PATCH', path: '/floors/:floor', scope: 'map:write', admin: true },
+      { method: 'DELETE', path: '/floors/:floor', scope: 'map:write', admin: true },
+      { method: 'POST', path: '/rooms', scope: 'map:write', admin: true },
+      { method: 'PATCH', path: '/rooms/:id', scope: 'map:write', admin: true },
+      { method: 'DELETE', path: '/rooms/:id', scope: 'map:write', admin: true },
     ]);
 
     const without = MODULES.filter((module) => module.id !== 'map');
@@ -373,10 +386,13 @@ describe("Marauder's Map registry contract", () => {
 
   });
 
-  test('the room constant preserves the 19 frozen ids', () => {
-    expect(ROOMS).toEqual(EXPECTED_ROOMS);
-    expect(ROOMS.filter((room) => room.floor === 1)).toHaveLength(10);
-    expect(ROOMS.filter((room) => room.floor === 2)).toHaveLength(9);
+  test('the room tables preserve the 19 seeded rooms and two floors', () => {
+    const db = freshDb();
+    expect(listRooms(db)).toEqual(EXPECTED_ROOMS);
+    expect(listFloors(db)).toEqual(EXPECTED_FLOORS);
+    expect(EXPECTED_ROOMS.filter((room) => room.floor === 1)).toHaveLength(10);
+    expect(EXPECTED_ROOMS.filter((room) => room.floor === 2)).toHaveLength(9);
+    db.close();
   });
 });
 
@@ -389,10 +405,9 @@ describe("Marauder's Map state without an entrance", () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
         floors: EXPECTED_FLOORS,
-        roomArt: ROOM_ART,
         devices: [],
         spells: [],
-        spellZones: SPELL_ZONES,
+        spellZones: spellZones(app.db),
         dogs: { room: 'living', at: null, mode: 'den' },
         ...(name === 'Alex' ? { dinner: { ready: false } } : {}),
       });
@@ -449,7 +464,7 @@ describe("Marauder's Map state without an entrance", () => {
     };
     const before = snapshot(fresh);
     expect(before.tables.filter(table => table.name.startsWith('map_')).map(table => table.name))
-      .toEqual(['map_dog_sightings', 'map_entities', 'map_spells']);
+      .toEqual(['map_dog_sightings', 'map_entities', 'map_floors', 'map_meta', 'map_rooms', 'map_spells']);
     fresh.close();
     const secondBoot = openDb(freshPath, allMigrations());
     expect(snapshot(secondBoot)).toEqual(before);

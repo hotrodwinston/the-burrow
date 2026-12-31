@@ -1,5 +1,3 @@
-import { MAP_PLAN } from '../../../server/modules/map/plan.ts';
-
 export type MapPinInput = {
   id: string;
   x: number;
@@ -31,10 +29,9 @@ export type MapPinBounds = {
 export const MAP_PIN_FAN_RADIUS = 24;
 
 // The 44px touch target at the nominal 610px floor and 830px room widths.
-// Height follows the generated canvas or each room's own crop aspect.
 export const MAP_FLOOR_PIN_GAP: MapPinGap = {
   x: 44 / 610 * 100,
-  y: 44 / (610 * MAP_PLAN.canvas.height / MAP_PLAN.canvas.width) * 100,
+  y: 44 / 830 * 100,
 };
 export function roomPinGap(crop: { w: number; h: number }): MapPinGap {
   return { x: 44 / 830 * 100, y: 44 / (830 * crop.h / crop.w) * 100 };

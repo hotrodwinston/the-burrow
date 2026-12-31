@@ -491,7 +491,7 @@ export function WallHouse({ panel, panelAsked, onHome }: { panel: WallPanel; pan
     );
   }
 
-  const place = (device: MapDevice | null, anchor?: WallMapAnchor): WallMapCardPlace => ({ floor: device?.floor === 2 ? 2 : 1, ...(anchor ? { anchor } : {}) });
+  const place = (device: MapDevice | null, anchor?: WallMapAnchor): WallMapCardPlace => ({ floor: device?.floor ?? state.floors[0]?.floor ?? 1, ...(anchor ? { anchor } : {}) });
   const closeButton = <button type="button" className="wall-map-card-close" onClick={closeCard}>Close</button>;
   // A lamp opens no card: its own candle presses its own state (ISC-16).
   let card = null;

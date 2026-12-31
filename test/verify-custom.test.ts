@@ -7,7 +7,6 @@ import {
   verifyClientCss,
   verifyCssFile,
   verifyFamilyJson,
-  verifyMapRooms,
   verifyMediaClean,
 } from '../tools/verify-custom.ts';
 
@@ -16,17 +15,12 @@ const ROOT = join(import.meta.dir, '..');
 describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation validator', () => {
   test('passes on the starter repository with 0 errors', () => {
     expect(verifyFamilyJson()).toEqual([]);
-    expect(verifyMapRooms()).toEqual([]);
     expect(verifyClientCss()).toEqual([]);
     expect(verifyMediaClean()).toEqual([]);
     expect(verifyAgentsDoc()).toEqual([]);
   });
 
-  test('fails when given an invalid room ID or forbidden CSS background transition', () => {
-    const badRoomErrors = verifyMapRooms(['broken-room']);
-    expect(badRoomErrors.length).toBeGreaterThan(0);
-    expect(badRoomErrors.some((e) => e.message.includes('broken-room'))).toBe(true);
-
+  test('fails when given a forbidden CSS background transition', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'verify-custom-test-'));
     try {
       const badCssPath = join(tmp, 'bad.css');

@@ -139,7 +139,7 @@ type RoomRow = {
  */
 const CHIP_ALLOWANCE = 30;
 
-function roomRows(state: WallMapFloorProps['state'], floor: 1 | 2): RoomRow[] {
+function roomRows(state: WallMapFloorProps['state'], floor: number): RoomRow[] {
   const rooms = state.floors.find((entry) => entry.floor === floor)?.rooms ?? [];
   const onFloor = state.devices.filter((device) => device.floor === floor);
   const known = new Set(rooms.map((room) => room.id));

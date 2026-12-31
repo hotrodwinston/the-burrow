@@ -19,33 +19,26 @@ import {
   MapPresentation,
   mapRoomFlapKey,
   openMapRoomDevice,
-  roomDeviceCoords,
 } from '../client/src/screens/Map.tsx';
-import { roomCoords } from '../server/modules/map/roomart.ts';
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 type DeviceControlElement = ReactElement<{ onClick: () => void }>;
 
-const kitchenCrop = { x: 40, y: 40, w: 340, h: 390 };
-const livingCrop = { x: 545, y: 25, w: 450, h: 375 };
 const state: MapState = {
   dogs: { room: 'living', at: null, mode: 'den' },
   spells: [],
   spellZones: [],
-  roomArt: {
-    kitchen: { crop: kitchenCrop, art: '/map/rooms/kitchen.webp' },
-    living: { crop: livingCrop, art: '/map/rooms/living.webp' },
-  },
   floors: [
     {
       floor: 1,
+      name: 'Ground floor',
       rooms: [
         { id: 'kitchen', label: 'Kitchen', cx: 18, cy: 25 },
         { id: 'living', label: 'Living', cx: 76, cy: 30 },
       ],
     },
-    { floor: 2, rooms: [] },
+    { floor: 2, name: 'Upstairs', rooms: [] },
   ],
   devices: [
     {
@@ -163,10 +156,6 @@ describe("Marauder's Map room flap", () => {
     const opened: string[] = [];
     const floor = FloorPlan({
       floor: { ...state.floors[0]!, devices: state.devices },
-      dogs: state.dogs,
-      floors: state.floors,
-      roomArt: state.roomArt,
-      renderLabelsAsHtml: false,
       busyDevices: new Set(),
       activeMediaId: null,
       snapshotEntityId: null,
@@ -206,17 +195,7 @@ describe("Marauder's Map room flap", () => {
   });
 
   test('the room inventory includes non-heroes and listens to the same callbacks', () => {
-    const hero = state.devices[0]!;
     const everyday = state.devices[1]!;
-    // The plan-coordinate helpers still exist for the Keeper's editor.
-    const expected = roomCoords({
-      room: hero.room,
-      x: hero.x!,
-      y: hero.y!,
-      room_x: hero.room_x,
-      room_y: hero.room_y,
-    }, kitchenCrop);
-    expect(roomDeviceCoords(hero, kitchenCrop)).toEqual(expected);
 
     const toggled: string[] = [];
     const flap = MapRoomFlap({

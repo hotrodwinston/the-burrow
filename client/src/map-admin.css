@@ -1,0 +1,253 @@
+/* Keeper's Desk map areas: Rooms & floors, Device settings, and Automations. */
+.ad-map-rooms {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.ad-map-rooms .ad-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.ad-map-rooms-note {
+  margin: var(--sp-1) 0 0;
+  max-width: 60ch;
+  color: var(--on-bg-2);
+}
+
+.map-rooms-notice {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.map-rooms-floors {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.map-rooms-floor {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.map-rooms-floor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.map-rooms-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.map-rooms-name-form input,
+.map-rooms-field select {
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.map-rooms-name-form button,
+.map-rooms-row-actions button,
+.map-rooms-add-floor .ad-button {
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.map-rooms-name-form button:disabled,
+.map-rooms-row-actions button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.map-rooms-list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-rooms-room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.map-rooms-field {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--on-bg-2);
+}
+
+.map-rooms-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.map-rooms-remove {
+  border-color: var(--danger, var(--line)) !important;
+}
+
+.map-rooms-order {
+  flex: 1 1 100%;
+  font-size: 12px;
+  color: var(--on-bg-2);
+}
+
+.map-rooms-add-floor {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.map-rooms-add-floor h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 18px;
+}
+
+.map-device-list {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-device-row {
+  display: grid;
+  grid-template-columns: auto minmax(160px, 1fr) minmax(220px, 1.3fr);
+  align-items: end;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.map-device-kind {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-soft);
+  border-radius: 50%;
+  background-color: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.map-device-kind svg {
+  width: 24px;
+  height: 24px;
+}
+
+.map-device-copy {
+  min-width: 0;
+  align-self: center;
+}
+
+.map-device-copy strong {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-device-copy small {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.map-device-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-2);
+}
+
+.map-device-name-form .ad-field {
+  flex: 1 1 160px;
+}
+
+.map-device-name-form input,
+.map-device-drive select {
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.map-device-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-2);
+  grid-column: 2 / -1;
+}
+
+.map-device-toggles .ad-button {
+  min-height: 44px;
+}
+
+.map-device-drive {
+  min-width: 150px;
+}
+
+.map-device-row :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.map-devices-empty {
+  margin: 0;
+  padding: var(--sp-3);
+  color: var(--ink-2);
+}
+
+@media (max-width: 820px) {
+  .map-device-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .map-device-name-form,
+  .map-device-toggles {
+    grid-column: 1 / -1;
+  }
+}

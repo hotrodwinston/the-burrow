@@ -47,10 +47,6 @@ import {
   type MapMappingDevice,
   type MapRemote,
 } from '../client/src/api.ts';
-import {
-  KeeperMapEditor,
-  applyMapMappingPatch,
-} from '../client/src/screens/KeeperMap.tsx';
 import { MapRemoteCard, MapRoomFlap } from '../client/src/screens/Map.tsx';
 
 type RequestEntry = {
@@ -497,7 +493,6 @@ describe("Marauder's Map remote server contract", () => {
         'devices',
         'dogs',
         'floors',
-        'roomArt',
         'spellZones',
         'spells',
       ]);
@@ -881,14 +876,9 @@ describe("Marauder's Map remote client contract", () => {
     const state: MapLiveState = {
       floors: [{
         floor: 1,
+        name: 'Ground floor',
         rooms: [{ id: 'living', label: 'Living Room', cx: 50, cy: 50 }],
       }],
-      roomArt: {
-        living: {
-          art: '/map/rooms/living.webp',
-          crop: { x: 0, y: 0, w: 100, h: 100 },
-        },
-      },
       devices: [mediaDevice],
       dogs: { room: 'living', at: null, mode: 'den' },
       spells: [],
@@ -947,14 +937,9 @@ describe("Marauder's Map remote client contract", () => {
     const state: MapLiveState = {
       floors: [{
         floor: 1,
+        name: 'Ground floor',
         rooms: [{ id: 'living', label: 'Living Room', cx: 50, cy: 50 }],
       }],
-      roomArt: {
-        living: {
-          art: '/map/rooms/living.webp',
-          crop: { x: 0, y: 0, w: 100, h: 100 },
-        },
-      },
       devices: [mediaDevice],
       dogs: { room: 'living', at: null, mode: 'den' },
       spells: [],
@@ -1019,105 +1004,6 @@ describe("Marauder's Map remote client contract", () => {
     }]);
   });
 
-  test('Keeper offers drive access only for remote-capable media and locks it while saving', () => {
-    const media: MapMappingDevice = {
-      entity_id: MEDIA_ENTITY,
-      kind: 'media',
-      room: 'living',
-      floor: 1,
-      x: 50,
-      y: 50,
-      hero: 0,
-      room_x: 50,
-      room_y: 50,
-      display_name: 'Living Room Apple TV',
-      hidden: false,
-      drive_by: 'adults',
-      placed_by: null,
-      named_by: null,
-      updated_at: '2026-08-23T12:00:00.000Z',
-    };
-    const light: MapMappingDevice = {
-      ...media,
-      entity_id: 'light.starter_living_room',
-      kind: 'light',
-      display_name: 'Living Room Light',
-    };
-    const mapping: MapMapping = {
-      floors: [{
-        floor: 1,
-        rooms: [{ id: 'living', label: 'Living Room', cx: 50, cy: 50 }],
-      }],
-      roomArt: {
-        living: {
-          art: '/map/rooms/living.webp',
-          crop: { x: 0, y: 0, w: 100, h: 100 },
-        },
-      },
-      devices: [media, light],
-      spells: [],
-      spellZones: [],
-      spellEntities: [],
-    };
-    const noop = () => undefined;
-    const noopPointer = (
-      _event: PointerEvent<HTMLButtonElement>,
-      _device: MapMappingDevice,
-    ) => undefined;
-    const noopKey = (
-      _event: KeyboardEvent<HTMLButtonElement>,
-      _device: MapMappingDevice,
-    ) => undefined;
-    const editor = (busyEntity: string | null, remoteCapableEntityIds: ReadonlySet<string>) => (
-      renderToStaticMarkup(createElement(KeeperMapEditor, {
-        mapping,
-        selectedFloor: 1,
-        roomChoices: {},
-        rename: null,
-        previewPositions: {},
-        busyEntity,
-        notice: '',
-        remoteCapableEntityIds,
-        onFloorChange: noop,
-        onRoomChoice: noop,
-        onBeginPlace: noop,
-        onPlanActivate: (_event: MouseEvent<HTMLButtonElement>) => undefined,
-        onMarkerPointerDown: noopPointer,
-        onMarkerPointerMove: noopPointer,
-        onMarkerPointerUp: noopPointer,
-        onMarkerPointerCancel: noopPointer,
-        onMarkerLostPointerCapture: noopPointer,
-        onMarkerKeyDown: noopKey,
-        onToggleHidden: noop,
-        onBeginRename: noop,
-        onRenameChange: noop,
-        onSaveRename: noop,
-        onCancelRename: noop,
-      }))
-    );
-
-    const eligible = editor(null, new Set([MEDIA_ENTITY, light.entity_id]));
-    const driveField = eligible.slice(
-      eligible.indexOf('Who may drive'),
-      eligible.indexOf('</label>', eligible.indexOf('Who may drive')),
-    );
-    expect(eligible.match(/Who may drive/g)).toHaveLength(1);
-    expect(driveField).toContain('<option value="adults" selected="">Adults only</option>');
-    expect(driveField).toContain('<option value="all">Everyone</option>');
-    expect(driveField).not.toContain('<select disabled=""');
-    expect(editor('another-write', new Set([MEDIA_ENTITY]))).toMatch(
-      /Who may drive<\/span><select disabled=""/,
-    );
-    expect(editor(null, new Set())).not.toContain('Who may drive');
-
-    const opened = applyMapMappingPatch(mapping, {
-      entity_id: MEDIA_ENTITY,
-      drive_by: 'all',
-    });
-    expect(opened.devices[0]?.drive_by).toBe('all');
-    expect(opened.devices[1]).toBe(mapping.devices[1]);
-  });
-
   test('client wiring keeps one-shot map state, remote calls, and Keeper permission editing', () => {
     const apiSource = readFileSync(
       new URL('../client/src/api.ts', import.meta.url),
@@ -1127,8 +1013,8 @@ describe("Marauder's Map remote client contract", () => {
       new URL('../client/src/screens/Map.tsx', import.meta.url),
       'utf8',
     );
-    const keeperSource = readFileSync(
-      new URL('../client/src/screens/KeeperMap.tsx', import.meta.url),
+    const roomsSource = readFileSync(
+      new URL('../client/src/screens/MapRooms.tsx', import.meta.url),
       'utf8',
     );
     const remoteHandler = mapSource.slice(
@@ -1146,15 +1032,9 @@ describe("Marauder's Map remote client contract", () => {
     expect(remoteHandler.indexOf('await api.controlMapRemote')).toBeLessThan(
       remoteHandler.indexOf('setState'),
     );
-    expect(keeperSource).toContain('Who may drive');
-    expect(keeperSource).toContain('remoteCapableEntityIds.has(device.entity_id)');
-    expect(keeperSource).toContain(
-      "if (device.kind !== 'media' || !remoteCapable) return null",
-    );
-    expect(keeperSource).toContain(
-      '{ entity_id: device.entity_id, drive_by: driveBy }',
-    );
-    expect(keeperSource.match(/api\.mapState\(\)/g)).toHaveLength(1);
+    expect(roomsSource).toContain('Rooms & floors');
+    expect(roomsSource).toContain('api.addMapFloor');
+    expect(roomsSource).toContain('api.updateMapRoom');
   });
 
   test('remote CSS stays token-only, transition-safe, and gives every control a 44px floor', () => {

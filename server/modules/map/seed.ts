@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DB } from '../../db.ts';
 import type { HAState } from './ha.ts';
-import { ROOMS, type MapRoom } from './rooms.ts';
+import { listRooms } from './rooms.ts';
 
 export type MapKind =
   | 'light'
@@ -39,9 +39,6 @@ type SeedSourceOptions = {
 
 type Placement = {
   room: string;
-  floor: 1 | 2;
-  x: number;
-  y: number;
 };
 
 const FIXTURE_STATES = join(import.meta.dir, 'fixtures', 'ha-states.json');
@@ -81,10 +78,6 @@ const AREA_ROOMS: Readonly<Record<string, string>> = {
   playroom: 'playroom',
   g: 'master',
 };
-
-const ROOM_BY_ID: ReadonlyMap<string, MapRoom> = new Map(
-  ROOMS.map((room) => [room.id, room]),
-);
 
 export function deriveMapKind(state: HAState): MapKind | undefined {
   const domain = state.entity_id.split('.', 1)[0];
@@ -129,69 +122,44 @@ function areaByEntity(areas: HAAreas): Map<string, string | null> {
 function cameraPlacement(entityId: string): Placement | undefined {
   const objectId = entityId.slice(entityId.indexOf('.') + 1);
   if (objectId === 'starter_porch' || objectId.startsWith('starter_porch_')) {
-    return { room: 'porch', floor: 1, x: 52, y: 91 };
+    return { room: 'porch' };
   }
   if (objectId === 'backyard' || objectId.startsWith('backyard_')) {
-    return { room: 'porch', floor: 1, x: 80, y: 91 };
+    return { room: 'porch' };
   }
   if (objectId === 'starter_kitchen' || objectId.startsWith('starter_kitchen_')) {
-    return { room: 'kitchen', floor: 1, x: 38, y: 16 };
+    return { room: 'kitchen' };
   }
   if (objectId.startsWith('starter_dining') || objectId.startsWith('dining')) {
-    return { room: 'dining', floor: 1, x: 24, y: 32 };
+    return { room: 'dining' };
   }
   if (objectId === 'starter_stairs' || objectId.startsWith('starter_stairs_')) {
-    return { room: 'stairs1', floor: 1, x: 80, y: 59 };
+    return { room: 'stairs1' };
   }
   if (objectId === 'starter_entry' || objectId.startsWith('starter_entry_')) {
-    return { room: 'entry', floor: 1, x: 52, y: 80 };
+    return { room: 'entry' };
   }
   if (objectId === 'starter_hallway' || objectId.startsWith('starter_hallway_')) {
-    return { room: 'hallway', floor: 2, x: 52, y: 80 };
+    return { room: 'hallway' };
   }
   if (
     objectId === 'kids_room_1'
     || objectId.startsWith('kids_room_1_')
   ) {
-    return { room: 'kids-1', floor: 2, x: 28, y: 48 };
+    return { room: 'kids-1' };
   }
   if (objectId === 'playroom' || objectId.startsWith('playroom_') || objectId === 'study' || objectId.startsWith('study_')) {
-    return { room: 'playroom', floor: 2, x: 34, y: 80 };
+    return { room: 'playroom' };
   }
   return undefined;
 }
 
-function stableHash(value: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = Math.imul(hash ^ value.charCodeAt(index), 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-function stagger(entityId: string, axis: 'x' | 'y'): number {
-  const hash = stableHash(`${axis}:${entityId}`);
-  return ((hash % 601) - 300) / 100;
-}
-
-function bounded(value: number): number {
-  return Number(Math.max(1, Math.min(99, value)).toFixed(2));
-}
-
-function areaPlacement(area: string | null | undefined, entityId: string): Placement | undefined {
+function areaPlacement(area: string | null | undefined): Placement | undefined {
   if (!area) return undefined;
   const roomId = Object.hasOwn(AREA_ROOMS, area)
     ? AREA_ROOMS[area]
     : undefined;
-  if (!roomId) return undefined;
-  const room = ROOM_BY_ID.get(roomId);
-  if (!room) throw new Error(`map seed names unknown room ${roomId}`);
-  return {
-    room: room.id,
-    floor: room.floor,
-    x: bounded(room.cx + stagger(entityId, 'x')),
-    y: bounded(room.cy + stagger(entityId, 'y')),
-  };
+  return roomId ? { room: roomId } : undefined;
 }
 
 /** The name the house itself would give this entity, friendly_name first. */
@@ -215,6 +183,7 @@ export function seedMapEntities(
   at = new Date(),
 ): MapSeedResult {
   const entityAreas = areaByEntity(areas);
+  const roomsById = new Map(listRooms(db).map((room) => [room.id, room]));
   const updatedAt = at.toISOString();
   const insert = db.query(
     `INSERT INTO map_entities
@@ -242,16 +211,17 @@ export function seedMapEntities(
       if (!kind) continue;
       result.eligible += 1;
       const placement = kind === 'camera'
-        ? cameraPlacement(state.entity_id)
-          ?? areaPlacement(entityAreas.get(state.entity_id), state.entity_id)
-        : areaPlacement(entityAreas.get(state.entity_id), state.entity_id);
+        ? cameraPlacement(state.entity_id) ?? areaPlacement(entityAreas.get(state.entity_id))
+        : areaPlacement(entityAreas.get(state.entity_id));
+      const room = placement ? roomsById.get(placement.room) : undefined;
+      if (placement && !room) throw new Error(`map seed names unknown room ${placement.room}`);
 
       const changes = insert.run(
         state.entity_id,
-        placement?.room ?? null,
-        placement?.floor ?? null,
-        placement?.x ?? null,
-        placement?.y ?? null,
+        room?.id ?? null,
+        room?.floor ?? null,
+        null,
+        null,
         kind,
         houseDisplayName(state),
         updatedAt,

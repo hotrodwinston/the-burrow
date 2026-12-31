@@ -26,7 +26,7 @@ function controlFixture(send: () => ReturnType<typeof api.callDinner> = async ()
   };
 }
 
-const BASE: MapState = { floors: [], devices: [], roomArt: {}, spells: [], spellZones: [],
+const BASE: MapState = { floors: [], devices: [], spells: [], spellZones: [],
   dogs: { room: 'living', at: null, mode: 'den' } };
 const html = (state: MapState) => renderToStaticMarkup(createElement(MapView, { state, problem: '' }));
 

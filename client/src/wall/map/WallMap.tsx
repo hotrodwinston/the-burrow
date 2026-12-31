@@ -41,7 +41,7 @@ export type { WallMapAnchor } from './contract.ts';
 import type { WallMapAnchor } from './contract.ts';
 
 /** Where an open card sits: the modern sheet centres it over the floors. */
-export type WallMapCardPlace = { floor: 1 | 2; anchor?: WallMapAnchor };
+export type WallMapCardPlace = { floor: number; anchor?: WallMapAnchor };
 
 type DrawLife = { ink: WallMapInk; round: number; replay: () => void; leave: () => void };
 
@@ -92,7 +92,7 @@ export function wallMapSpellPages(count: number): number {
 }
 
 /** Lit lights on a floor, for its heading. */
-export function wallMapLit(state: MapPanelBlock, floor: 1 | 2): number {
+export function wallMapLit(state: MapPanelBlock, floor: number): number {
   return state.devices.filter((device) => device.floor === floor && device.kind === 'light' && device.state === 'on').length;
 }
 
@@ -134,8 +134,6 @@ export function wallMapFit(width: number, height: number): number {
   if (!(width > 0) || !(height > 0)) return 1;
   return Math.min(1, width / WALL_MAP_SHEET.width, height / WALL_MAP_SHEET.height);
 }
-
-const floorName = (floor: 1 | 2) => (floor === 1 ? WALL_MAP_WORDS.floor1 : WALL_MAP_WORDS.floor2);
 
 function QuickActions({
   spells,
@@ -285,14 +283,15 @@ export function WallMap(props: WallMapProps) {
           {refusalLine ? <p className="wall-map-line wall-map-refusal" role="alert" data-wall-map-refusal="">{refusalLine}</p> : null}
         </div>
 
-        <div className="wall-map-floors">
-          {([1, 2] as const).map((floor) => {
+        <div className="wall-map-floors" data-floor-count={state.floors.length}>
+          {state.floors.map((entry) => {
+            const floor = entry.floor;
             const lit = wallMapLit(state, floor);
-            const rooms = state.floors.find((entry) => entry.floor === floor)?.rooms.length ?? 0;
+            const rooms = entry.rooms.length;
             return (
-              <section key={floor} className="wall-map-floor-panel" aria-label={floorName(floor)}>
+              <section key={floor} className="wall-map-floor-panel" aria-label={entry.name}>
                 <header className="wall-map-floor-head" data-wall-map-floor-head={floor}>
-                  <h3>{floorName(floor)}</h3>
+                  <h3>{entry.name}</h3>
                   <p>{rooms} {rooms === 1 ? 'room' : 'rooms'} · {lit} {lit === 1 ? 'light' : 'lights'} on</p>
                 </header>
                 <WallMapFloor

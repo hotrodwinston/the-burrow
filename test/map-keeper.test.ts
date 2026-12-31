@@ -28,6 +28,7 @@ function device(overrides: Partial<MapMappingDevice> = {}): MapMappingDevice {
     room_y: null,
     display_name: 'Kitchen lamp',
     hidden: false,
+    remote_capable: false,
     placed_by: null,
     named_by: null,
     updated_at: '2026-12-30T10:00:00.000Z',
@@ -39,6 +40,7 @@ const mapping: MapMapping = {
   floors: [
     {
       floor: 1,
+      name: 'Ground floor',
       rooms: [
         { id: 'kitchen', label: 'Kitchen', cx: 42.5, cy: 38.25 },
         { id: 'living', label: 'Living Room', cx: 20, cy: 55 },
@@ -46,11 +48,11 @@ const mapping: MapMapping = {
     },
     {
       floor: 2,
+      name: 'Upstairs',
       rooms: [{ id: 'study', label: 'Study', cx: 60, cy: 30 }],
     },
   ],
   devices: [],
-  roomArt: {},
   spells: [],
   spellZones: [],
   spellEntities: [],
@@ -64,15 +66,11 @@ describe("the Keeper's rooms desk", () => {
     expect(MAP_KEEPER_PATH).toBe('/map/keeper');
   });
 
-  test('picking a room puts an unplaced item at the room centre and clears its old spots', () => {
+  test('picking a room sends its room and floor', () => {
     expect(roomPatch(device(), mapping, 'kitchen')).toEqual({
       entity_id: 'light.kitchen_lamp',
       room: 'kitchen',
       floor: 1,
-      x: 42.5,
-      y: 38.25,
-      room_x: null,
-      room_y: null,
     });
   });
 
@@ -91,10 +89,6 @@ describe("the Keeper's rooms desk", () => {
       entity_id: 'light.hall',
       room: 'study',
       floor: 2,
-      x: 60,
-      y: 30,
-      room_x: null,
-      room_y: null,
     });
     expect(roomPatch(placed, mapping, 'no-such-room')).toBeNull();
   });
@@ -105,10 +99,6 @@ describe("the Keeper's rooms desk", () => {
       entity_id: 'light.kitchen_lamp',
       room: null,
       floor: null,
-      x: null,
-      y: null,
-      room_x: null,
-      room_y: null,
     });
     expect(roomPatch(device(), mapping, '')).toBeNull();
   });
@@ -155,6 +145,8 @@ describe("the Keeper's rooms desk", () => {
     expect(html).toContain('Ground floor');
     expect(html).toContain('Upstairs');
     expect(html).toContain('assign each smart home item to a room');
+    expect(html).toContain('href="/admin#map"');
+    expect(html).toContain('Edit rooms and floors');
     expect(html).not.toContain('undefined');
   });
 

@@ -1,96 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAP_PLAN } from '../server/modules/map/plan.ts';
 import {
-  houseBox,
-  houseCanvasStyle,
-  mapPointToHouse,
   readMapFloor,
   writeMapFloor,
   createMapUnfoldGate,
-  fitFloorWidth,
-  MAP_HOUSE_BOX,
-  MAP_NATIVE_CROP_WIDTH,
 } from '../client/src/screens/map-house.ts';
-import { keeperMapPoint } from '../client/src/screens/KeeperMap.tsx';
 
 const source = (path: string) => readFileSync(join(import.meta.dir, '..', path), 'utf8');
 
 describe('full page map', () => {
-  test('one plan-derived crop contains every polygon with margin on all sides', () => {
-    const box = houseBox(MAP_PLAN);
-    const points = Object.values(MAP_PLAN.rooms).flatMap(
-      (room) => room.polygon as readonly { x: number; y: number }[],
-    );
-    expect(points.length).toBeGreaterThan(20);
-    for (const point of points) {
-      expect(point.x).toBeGreaterThan(box.x);
-      expect(point.x).toBeLessThan(box.x + box.w);
-      expect(point.y).toBeGreaterThan(box.y);
-      expect(point.y).toBeLessThan(box.y + box.h);
-    }
-    expect(box.w).toBeLessThan(MAP_PLAN.canvas.width);
-    expect(box.h).toBeLessThan(MAP_PLAN.canvas.height);
-    const minY = Math.min(...points.map((point) => point.y));
-    const houseSpan = Math.max(
-      Math.max(...points.map((point) => point.x)) - Math.min(...points.map((point) => point.x)),
-      Math.max(...points.map((point) => point.y)) - minY,
-    );
-    expect(minY - box.y).toBeGreaterThan(0);
-    expect(minY - box.y).toBeLessThan(houseSpan * .015);
-    const changed = {
-      ...MAP_PLAN,
-      rooms: {
-        ...MAP_PLAN.rooms,
-        porch: {
-          ...MAP_PLAN.rooms.porch,
-          polygon: MAP_PLAN.rooms.porch.polygon.map((point) => ({ ...point, x: point.x - 600 })),
-        },
-      },
-    };
-    expect(houseBox(changed)).not.toEqual(box);
-  });
-
-  test('the single canvas transform and point conversion agree for every room centre', () => {
-    const box = houseBox(MAP_PLAN);
-    const style = houseCanvasStyle(MAP_PLAN.canvas, box);
-    expect(style.width).toBe(`${MAP_PLAN.canvas.width / box.w * 100}%`);
-    expect(style.left).toBe(`${-box.x / box.w * 100}%`);
-    for (const room of Object.values(MAP_PLAN.rooms)) {
-      const mapped = mapPointToHouse(room.center, box);
-      expect(mapped.x).toBeGreaterThan(0);
-      expect(mapped.x).toBeLessThan(100);
-      expect(mapped.y).toBeGreaterThan(0);
-      expect(mapped.y).toBeLessThan(100);
-      const originalX = box.x + mapped.x / 100 * box.w;
-      const originalY = box.y + mapped.y / 100 * box.h;
-      expect(originalX).toBeCloseTo(room.center.x, 8);
-      expect(originalY).toBeCloseTo(room.center.y, 8);
-      const polygon = room.polygon as readonly { x: number; y: number }[];
-      const projected = polygon.map((point) => mapPointToHouse(point, box));
-      expect(mapped.x).toBeGreaterThanOrEqual(Math.min(...projected.map((point) => point.x)));
-      expect(mapped.x).toBeLessThanOrEqual(Math.max(...projected.map((point) => point.x)));
-      expect(mapped.y).toBeGreaterThanOrEqual(Math.min(...projected.map((point) => point.y)));
-      expect(mapped.y).toBeLessThanOrEqual(Math.max(...projected.map((point) => point.y)));
-    }
-  });
-
-  test('a worked crop transforms all four canvas edges, including vertical placement', () => {
-    expect(houseCanvasStyle(
-      { width: 200, height: 100 },
-      { x: 25, y: 10, w: 100, h: 50 },
-    )).toEqual({ width: '200%', height: '200%', left: '-25%', top: '-20%' });
-  });
-
-  test('Keeper pointer positions invert the visible crop into plan coordinates', () => {
-    const box = houseBox(MAP_PLAN);
-    const bounds = { left: 10, top: 20, width: 200, height: 300 };
-    const centre = keeperMapPoint(bounds, 110, 170, box);
-    expect(centre.x).toBeCloseTo((box.x + box.w / 2) / MAP_PLAN.canvas.width * 100, 2);
-    expect(centre.y).toBeCloseTo((box.y + box.h / 2) / MAP_PLAN.canvas.height * 100, 2);
-  });
-
   test('floor preference survives switching and storage access failures', () => {
     const values = new Map<string, string>();
     const storage = {
@@ -100,11 +19,15 @@ describe('full page map', () => {
     expect(readMapFloor(storage)).toBe(1);
     writeMapFloor(storage, 2);
     expect(readMapFloor(storage)).toBe(2);
+    writeMapFloor(storage, 3);
+    expect(readMapFloor(storage)).toBe(3);
+    expect(readMapFloor(storage, 5)).toBe(3);
     const throwing = {
       getItem: (): string => { throw new Error('denied'); },
       setItem: (): void => { throw new Error('denied'); },
     };
     expect(readMapFloor(throwing)).toBe(1);
+    expect(readMapFloor(throwing, 4)).toBe(4);
     expect(() => writeMapFloor(throwing, 2)).not.toThrow();
   });
 
@@ -126,15 +49,15 @@ describe('full page map', () => {
     expect(gate.claim(false)).toBe(false);
   });
 
-  test('all three floor surfaces share the crop, and live content is never inside fold panels', () => {
+  test('all floor surfaces use the room grid, and live content is never inside fold panels', () => {
     const map = source('client/src/screens/Map.tsx');
     const panel = source('client/src/screens/PanelMap.tsx');
-    const keeper = source('client/src/screens/KeeperMap.tsx');
-    // The portal and the wall panel now render room cards; only the Keeper's
-    // placement editor still works on the plan canvas.
+    const rooms = source('client/src/screens/MapRooms.tsx');
     expect(map).toContain('map-room-grid');
     expect(panel).toContain('map-panel-mini-rooms');
-    expect(keeper).toContain('houseCanvasStyle(');
+    expect(rooms).toContain('Rooms & floors');
+    expect(map).not.toContain('KeeperMap');
+    expect(map).not.toContain('houseCanvasStyle(');
     expect(map).not.toContain('className="map-plan-canvas"');
     expect(map).toContain('className="map-unfold"');
     expect(map.indexOf('className="map-unfold"')).toBeGreaterThan(map.indexOf('className="map-floors"'));
@@ -166,10 +89,11 @@ describe('full page map', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.map-floor-slot\[data-switching='true'\]\s*\{\s*animation:\s*none/);
     expect(map).toContain('data-switching={');
     expect(map).toContain('writeMapFloor(window.localStorage, floor)');
+    expect(map).toContain('state.floors.map((floor, index)');
     expect(source('client/src/screens/PanelMap.tsx')).toContain('<MapPresentation');
   });
 
-  test('the sticky switch has a parchment surface and no unintended scroll ancestor', () => {
+  test('the sticky switch has a plain surface and no unintended scroll ancestor', () => {
     const css = source('client/src/app.css');
     const declaration = (selector: string) => {
       const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -192,65 +116,9 @@ describe('full page map', () => {
     expect(screen).toContain('background-color: var(--bg)');
     expect(screen).not.toContain('parchment');
     expect(screen).not.toMatch(/background-image:\s*url\(/);
-    // The old sheet's inset printed frame is gone with the parchment.
     expect(css).toMatch(/^\.map-screen::before\s*\{\s*content:\s*none;\s*\}/m);
   });
 
-  // Alex, 2026-09-30: "the map on the desktop, it's a bit much. It's a bit
-  // too big when I'm on the browser. The phone is great." He picked "Fit the
-  // screen": on a desktop the whole floor fits in the window.
-  test('on a desktop the floor fits both the sheet width and the height under the switch', () => {
-    const aspect = MAP_HOUSE_BOX.w / MAP_HOUSE_BOX.h;
-    expect(MAP_NATIVE_CROP_WIDTH).toBeCloseTo(2048 * MAP_HOUSE_BOX.w / MAP_PLAN.canvas.width, 8);
-    // Common desktop windows: sheet width and the height left under the
-    // masthead, switch and floor title, with a gap at the bottom.
-    for (const [sheet, left] of [[983, 400], [1133, 580], [1596, 760], [700, 2000], [3000, 3000]] as const) {
-      const width = fitFloorWidth(sheet, left);
-      expect(width).toBeLessThanOrEqual(sheet);
-      expect(width).toBeLessThanOrEqual(MAP_NATIVE_CROP_WIDTH);
-      expect(width / aspect, `height at ${sheet}x${left}`).toBeLessThanOrEqual(left + 1e-9);
-      // The largest size that fits: one of the three limits is met.
-      expect(Math.min(sheet - width, MAP_NATIVE_CROP_WIDTH - width, left - width / aspect)).toBeCloseTo(0, 8);
-    }
-    expect(fitFloorWidth(983, 400)).toBeCloseTo(400 * aspect, 8);
-    expect(fitFloorWidth(700, 2000)).toBe(700);
-    expect(fitFloorWidth(3000, 3000)).toBeCloseTo(MAP_NATIVE_CROP_WIDTH, 8);
-    expect(fitFloorWidth(900, -50)).toBe(0);
-  });
-
-  test('the desktop fit lives above the phone breakpoint only, and the phone rule is untouched', () => {
-    const css = source('client/src/app.css').split("/* ---------------- the Marauder's Map ---------------- */")[1] ?? '';
-    expect(css.length).toBeGreaterThan(2_000);
-    const block = (header: string) => {
-      const at = css.indexOf(header);
-      expect(at, header).toBeGreaterThanOrEqual(0);
-      let depth = 0;
-      for (let i = css.indexOf('{', at); i < css.length; i++) {
-        if (css[i] === '{') depth++;
-        else if (css[i] === '}' && --depth === 0) return css.slice(at, i + 1);
-      }
-      return '';
-    };
-    const desktop = block('@media (min-width: 981px)');
-    expect(desktop).toMatch(/\.map-plan\s*\{[^}]*width:\s*min\(100%,\s*calc\(\(100dvh - var\(--map-fit-top[^)]*\) - var\(--map-fit-gap\)\) \* var\(--map-aspect\)\)\)/);
-    // Phones keep the full-width floor: no plan rule at or below 980 px, and
-    // the base rule has no viewport-height cap.
-    const phone = block('@media (max-width: 980px)');
-    expect(phone).not.toMatch(/\.map-plan[\s{,]/);
-    const base = css.match(/^\.map-plan\s*\{([^}]*)\}/m)?.[1] ?? '';
-    expect(base).toContain('width: 100%');
-    expect(base).not.toMatch(/dvh|vh/);
-    // The plan carries its aspect for the CSS, and the screen measures the
-    // height above the plan in the page or in the wall panel's dialog.
-    const map = source('client/src/screens/Map.tsx');
-    // The modern floor is a room grid, not a plan painted at an aspect ratio.
-    expect(map).toContain('map-room-grid');
-    expect(map).not.toContain('map-floor-art');
-    expect(map).toContain("setProperty('--map-fit-top'");
-    expect(map).toContain("closest<HTMLElement>('.map-panel-full')");
-  });
-
-  // Alex, 2026-09-30, picked "Smaller title, bigger floor" for desktops.
   test('above the phone breakpoint the masthead is compact; the phone masthead is untouched', () => {
     const css = source('client/src/app.css').split("/* ---------------- the Marauder's Map ---------------- */")[1] ?? '';
     const blocks = (header: string) => {
@@ -271,8 +139,6 @@ describe('full page map', () => {
     expect(desktop).toMatch(/\.map-masthead h1\s*\{[^}]*font-size:/);
     expect(desktop).toMatch(/\.map-floor-switch\s*\{[^}]*min-height:\s*44px/);
     expect(desktop).toMatch(/\.map-floor h2\s*\{[^}]*margin:/);
-    // The rules phones use are exactly as before: the base masthead and the
-    // two phone blocks never mention the compact values.
     const rule = (selector: string) => css.match(new RegExp(`^${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? '';
     expect(rule('.map-masthead h1')).toContain('font-size: clamp(28px, 4vw, 46px)');
     expect(rule('.map-subtitle')).toContain('font-size: 15px');

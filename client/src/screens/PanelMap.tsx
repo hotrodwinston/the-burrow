@@ -226,7 +226,7 @@ function MiniFloor({
   devices: MapDevice[];
   onExpand: (opener: HTMLButtonElement) => void;
 }) {
-  const floorName = floor.floor === 1 ? 'Ground floor' : 'Upstairs';
+  const floorName = floor.name;
   const lit = devices.filter((device) => device.kind === 'light' && device.state === 'on').length;
   return (
     <button
@@ -264,7 +264,6 @@ export function PanelMapView({
   expanded,
   busyDevices,
   problem,
-  assetSources,
   dialogRef,
   onExpand,
   onCollapse,
@@ -286,7 +285,6 @@ export function PanelMapView({
   expanded: boolean;
   busyDevices: ReadonlySet<string>;
   problem: string;
-  assetSources?: Partial<Record<1 | 2, string>>;
   dialogRef?: Ref<HTMLElement>;
   onExpand: (opener: HTMLButtonElement) => void;
   onCollapse: () => void;
@@ -349,7 +347,6 @@ export function PanelMapView({
         titleId="map-panel-title"
         title="Rooms"
         renderLabelsAsHtml
-        assetSources={assetSources}
         busyDevices={busyDevices}
         activeMediaId={activeMediaId}
         activeClusterIds={activeClusterIds}

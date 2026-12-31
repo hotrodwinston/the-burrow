@@ -48,7 +48,7 @@ export type WallMapAnchor = { x: number; y: number };
 export type WallMapOrientation = 'upright' | 'sideways';
 
 export type WallMapFloorProps = {
-  floor: 1 | 2;
+  floor: number;
   /** Upright when left out. */
   orientation?: WallMapOrientation;
   /** The whole panel block; the floor draws its own rooms and devices from it. */

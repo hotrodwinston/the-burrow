@@ -30,13 +30,13 @@ import {
   type OpenHabItem,
 } from './openhab.ts';
 import { deriveMapKind } from './modules/map/seed.ts';
-import { ROOMS } from './modules/map/rooms.ts';
+import { findRoom, listRooms } from './modules/map/rooms.ts';
 import { saveIntegrationSettings } from './integrations.ts';
 
 /** The kinds the map can draw. A kind with no mark is an item the wall ignores. */
 export type HouseModelKind = 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
 
-export type HouseModelRoom = { id: string; label: string; floor: 1 | 2 };
+export type HouseModelRoom = { id: string; label: string; floor: number };
 
 export type HouseModelItem = {
   /** The openHAB item name. */
@@ -323,7 +323,7 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
     base_url: config ? safeBaseUrl(config.baseUrl) : null,
     reachable: config ? model.problem === null : null,
     problem,
-    rooms: ROOMS.map((room) => ({ id: room.id, label: room.label, floor: room.floor })),
+    rooms: listRooms(db).map((room) => ({ id: room.id, label: room.label, floor: room.floor })),
     items,
     counts: {
       items: items.length,
@@ -332,23 +332,6 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
     },
     checked_at: at,
   };
-}
-
-function stableHash(value: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = Math.imul(hash ^ value.charCodeAt(index), 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-function stagger(entityId: string, axis: 'x' | 'y'): number {
-  const hash = stableHash(`${axis}:${entityId}`);
-  return ((hash % 601) - 300) / 100;
-}
-
-function bounded(value: number): number {
-  return Number(Math.max(1, Math.min(99, value)).toFixed(2));
 }
 
 function actorId(actor: Actor): string | null {
@@ -369,7 +352,7 @@ export type HouseModelSaved = {
   entity_id: string;
   display_name: string;
   room: string | null;
-  floor: 1 | 2 | null;
+  floor: number | null;
 };
 
 /**
@@ -406,7 +389,7 @@ export async function placeHouseModelItem(
     throw badRequest('room must be a map room or null');
   }
   const roomId = rawRoom as string | null;
-  const room = roomId === null ? undefined : ROOMS.find((entry) => entry.id === roomId);
+  const room = roomId === null ? undefined : findRoom(db, roomId);
   if (roomId !== null && !room) throw badRequest('room must be a map room or null');
 
   const current = await houseModel(db, options);
@@ -436,18 +419,14 @@ export async function placeHouseModelItem(
 
   const placedAt = now();
   const placedBy = actorId(actor);
-  const x = room ? bounded(room.cx + stagger(entityId, 'x')) : null;
-  const y = room ? bounded(room.cy + stagger(entityId, 'y')) : null;
   db.query(
     `INSERT INTO map_entities
        (entity_id, room, floor, x, y, kind, display_name, hidden,
         placed_by, updated_at, named_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+     VALUES (?, ?, ?, NULL, NULL, ?, ?, 0, ?, ?, ?)
      ON CONFLICT(entity_id) DO UPDATE SET
        room = excluded.room,
        floor = excluded.floor,
-       x = COALESCE(map_entities.x, excluded.x),
-       y = COALESCE(map_entities.y, excluded.y),
        display_name = excluded.display_name,
        placed_by = excluded.placed_by,
        named_by = excluded.named_by,
@@ -456,8 +435,6 @@ export async function placeHouseModelItem(
     entityId,
     room?.id ?? null,
     room?.floor ?? null,
-    x,
-    y,
     found.kind,
     displayName,
     placedBy,

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   api,
   isRefusal,
-  type MapDevice,
   type MapMapping,
   type MapMappingDevice,
   type MapMappingPatch,
@@ -12,15 +11,15 @@ import {
 import { kept } from '../kept.ts';
 import { Masthead } from '../ui.tsx';
 import { MapDeviceGlyph } from './Map.tsx';
+import { MAP_KIND_WORDS, mapAreaMessage } from './MapArea.tsx';
 import '../map-keeper.css';
 
 /**
  * THE ROOMS DESK — assign each smart home item to a room.
  *
- * The Keeper's Desk has the floor plan for fine placement. This page is the
- * short way there from the family map: one list of every item the house
- * knows, with a room picker on each row. Picking a room keeps the item in
- * the middle of that room so it shows on the family map at once.
+ * This page is the short way there from the family map: one list of every
+ * item the house knows, with a room picker on each row. Floors and rooms are
+ * edited in Admin under Rooms & floors.
  */
 
 export const MAP_KEEPER_PATH = '/map/keeper';
@@ -29,22 +28,8 @@ export function canOpenMapKeeper(role: Person['role']): boolean {
   return role === 'admin';
 }
 
-const KIND_WORDS: Record<MapDevice['kind'], string> = {
-  light: 'Light',
-  switch: 'Switch',
-  media: 'Media',
-  camera: 'Camera',
-  door: 'Door',
-  motion: 'Motion',
-  temp: 'Temperature',
-};
-
 function message(error: unknown): string {
-  return error instanceof Error ? error.message : 'The rooms desk did not answer.';
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return mapAreaMessage(error, 'The rooms desk did not answer.');
 }
 
 /** The room's name, for notices. */
@@ -58,8 +43,7 @@ export function roomLabel(mapping: MapMapping, roomId: string): string | null {
 
 /**
  * The change to send when a room is picked for an item, or null when nothing
- * would change. A room keeps the item at its centre so it is visible on the
- * family map; "No room yet" sends it back to the drawer.
+ * would change. "No room yet" sends it back to the drawer.
  */
 export function roomPatch(
   device: MapMappingDevice,
@@ -67,22 +51,11 @@ export function roomPatch(
   roomId: string,
 ): MapMappingPatch | null {
   if (roomId === '') {
-    if (
-      device.room === null
-      && device.floor === null
-      && device.x === null
-      && device.y === null
-      && device.room_x === null
-      && device.room_y === null
-    ) return null;
+    if (device.room === null && device.floor === null) return null;
     return {
       entity_id: device.entity_id,
       room: null,
       floor: null,
-      x: null,
-      y: null,
-      room_x: null,
-      room_y: null,
     };
   }
   if (device.room === roomId) return null;
@@ -93,10 +66,6 @@ export function roomPatch(
     entity_id: device.entity_id,
     room: room.id,
     floor: floor.floor,
-    x: round2(room.cx),
-    y: round2(room.cy),
-    room_x: null,
-    room_y: null,
   };
 }
 
@@ -192,6 +161,7 @@ export function MapKeeperView({
               {refreshing ? 'Asking the house…' : 'Ask the house'}
             </button>
           ) : null}
+          <a className="map-keeper-edit" href="/admin#map">Edit rooms and floors</a>
         </div>
         {notice ? <p className="map-keeper-notice" role="status">{notice}</p> : null}
         <section className="card map-keeper-filters">
@@ -242,7 +212,7 @@ export function MapKeeperView({
                   <span className="map-keeper-copy">
                     <strong>{device.display_name}</strong>
                     <small>
-                      {KIND_WORDS[device.kind]} · {device.entity_id}
+                      {MAP_KIND_WORDS[device.kind]} · {device.entity_id}
                       {device.hidden ? ' · hidden from the family map' : ''}
                     </small>
                   </span>
@@ -259,7 +229,7 @@ export function MapKeeperView({
                     {mapping.floors.map((floor) => (
                       <optgroup
                         key={floor.floor}
-                        label={floor.floor === 1 ? 'Ground floor' : 'Upstairs'}
+                        label={floor.name}
                       >
                         {floor.rooms.map((room) => (
                           <option key={room.id} value={room.id}>{room.label}</option>

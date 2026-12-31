@@ -671,8 +671,6 @@ svg.i {
   .fc-letter-art .fc-letter-body { width: min(100%, 480px); min-height: 0; aspect-ratio: 4 / 3; }
 }
 
-.ad-map > .meta { color: var(--on-bg-2); }
-
 /* ---------------- sign in ---------------- */
 
 .signin { max-width: 420px; margin: 0 auto; padding: 0 16px 40px; }
@@ -785,11 +783,6 @@ svg.i {
   font-size: 13px;
   letter-spacing: var(--track);
   text-transform: uppercase;
-}
-
-.ad-map-plan-canvas {
-  position: absolute;
-  display: block;
 }
 
 .map-panel-full {
@@ -2903,423 +2896,9 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   .map-room-flap-backdrop:not(.map-room-flap-still) { animation: burrow-enter-fade var(--motion-base) var(--ease-out); }
 }
 
-/* ---------------- Keeper's map editor ---------------- */
-.ad-map-floor-picker {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.ad-map-floor-picker button {
-  min-height: 44px;
-  padding: 9px 12px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--on-bg-3);
-  border-radius: var(--radius-sm);
-  color: var(--on-bg-2);
-  font-family: var(--display);
-  font-size: 12px;
-  letter-spacing: .01em;
-}
-.ad-map-floor-picker button[aria-pressed='true'] {
-  background-color: var(--surface);
-  border-color: var(--line);
-  color: var(--accent-ink);
-}
-.ad-map-board {
-  gap: var(--sp-3);
-  padding: var(--sp-3);
-}
-.ad-map-board-head {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--sp-3);
-}
-.ad-map-board-note {
-  display: grid;
-  justify-items: end;
-  gap: 7px;
-  max-width: 48%;
-}
-.ad-map-board-note > p {
-  margin: 0;
-  color: var(--ink-2);
-  font-family: var(--body);
-  font-size: 14px;
-  text-align: right;
-}
-.ad-map-plan {
-  position: relative;
-  width: 100%;
-  overflow: hidden;
-  background-color: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-.ad-map-plan[data-placing='true'] {
-  cursor: crosshair;
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-.ad-map-place-target {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  cursor: crosshair;
-  touch-action: manipulation;
-  background-color: transparent;
-  border: 0;
-  color: var(--ink);
-}
-.ad-map-place-target:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: -4px;
-}
-.ad-map-placement-cursor {
-  pointer-events: none;
-}
-.ad-map-plan-canvas > img {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  user-select: none;
-}
-.ad-map-marker {
-  position: absolute;
-  z-index: 2;
-  left: clamp(22px, calc(var(--map-x) * 1%), calc(100% - 22px));
-  top: clamp(22px, calc(var(--map-y) * 1%), calc(100% - 22px));
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  cursor: grab;
-  touch-action: none;
-  background-color: var(--surface);
-  border: 1px solid var(--ink-2);
-  border-radius: 50%;
-  color: var(--ink-2);
-  box-shadow: var(--shadow-sm);
-  transform: translate(-50%, -50%);
-}
-.ad-map-marker:active { cursor: grabbing; }
-.ad-map-marker:disabled {
-  cursor: wait;
-  opacity: .65;
-}
-.ad-map-marker-hero-toggle {
-  position: absolute;
-  z-index: 4;
-  left: clamp(22px, calc(var(--map-x) * 1%), calc(100% - 22px));
-  top: clamp(22px, calc(var(--map-y) * 1%), calc(100% - 22px));
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  cursor: pointer;
-  touch-action: manipulation;
-  background-color: var(--surface-2);
-  border: 1px dashed var(--gold-ink);
-  border-radius: 50%;
-  color: var(--gold-ink);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .01em;
-  text-transform: uppercase;
-}
-.ad-map-marker-hero-right {
-  transform: translate(calc(-50% + 46px), -50%);
-}
-.ad-map-marker-hero-left {
-  transform: translate(calc(-50% - 46px), -50%);
-}
-.ad-map-marker-hero-toggle[aria-pressed='true'] {
-  background-color: var(--accent);
-  color: var(--surface);
-  border-style: solid;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-  font-weight: 700;
-}
-.ad-map-marker-hero-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.ad-map-marker svg,
-.ad-map-kind svg {
-  width: 24px;
-  height: 24px;
-}
-.ad-map-marker-media,
-.ad-map-kind-media {
-  color: var(--gold-ink);
-}
-
-.ad-map-marker:focus-visible,
-.ad-map-floor-picker button:focus-visible,
-.ad-map-room select:focus-visible,
-.ad-map-drive select:focus-visible,
-.ad-map-rename input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.ad-map-floor-picker button:focus-visible {
-  outline-color: var(--on-accent);
-}
-.ad-map-floor-picker button[aria-pressed='true']:focus-visible {
-  outline-color: var(--accent);
-}
-.ad-map .ad-button,
-.ad-map .ad-field input,
-.ad-map .ad-field select {
-  min-height: 44px;
-}
-.ad-map-filter {
-  gap: var(--sp-3);
-}
-.ad-map-filter-kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ad-map-filter-kinds button {
-  min-height: var(--tap-target);
-  padding: 8px 12px;
-  cursor: pointer;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 12px;
-  letter-spacing: .09em;
-}
-.ad-map-filter-kinds button[aria-pressed='true'] {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  color: var(--surface);
-}
-.ad-map-marker-ghost {
-  opacity: .45;
-}
-.ad-map-marker-dim {
-  opacity: .22;
-}
-.ad-map-placed {
-  gap: var(--sp-3);
-}
-.ad-map-placed-list {
-  display: grid;
-  gap: 0;
-}
-.ad-map-placed-row {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.2fr) minmax(180px, .8fr) auto;
-  align-items: end;
-  gap: 10px;
-  padding: 14px 0;
-  border-top: 1px dotted var(--line-soft);
-}
-.ad-map-drawer {
-  gap: var(--sp-3);
-}
-.ad-map-drawer-help {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.55;
-}
-.ad-map-drawer-list {
-  display: grid;
-  gap: 0;
-}
-.ad-map-drawer-row {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.2fr) minmax(180px, .8fr) auto;
-  align-items: end;
-  gap: 10px;
-  padding: 14px 0;
-  border-top: 1px dotted var(--line-soft);
-}
-.ad-map-device-name {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
-  align-self: center;
-}
-.ad-map-device-name > span:nth-child(2) {
-  min-width: 0;
-  flex: 1;
-}
-.ad-map-drive {
-  min-width: 140px;
-  margin-left: auto;
-}
-.ad-map-device-name strong {
-  display: block;
-  overflow: hidden;
-  color: var(--ink);
-  font-family: var(--display);
-  font-size: 15px;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ad-map-device-name small {
-  display: block;
-  margin-top: 3px;
-  overflow-wrap: anywhere;
-  color: var(--ink-2);
-  font-size: 12px;
-}
-.ad-map-kind {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: 50%;
-  color: var(--ink-2);
-}
-.ad-map-room {
-  min-width: 180px;
-}
-.ad-map-room select { font-size: 15px; }
-.ad-map-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-.ad-map-room-plan { cursor: crosshair; }
-.ad-map-room-marker {
-  position: absolute;
-  z-index: 2;
-  left: clamp(22px, calc(var(--map-x) * 1%), calc(100% - 22px));
-  top: clamp(22px, calc(var(--map-y) * 1%), calc(100% - 22px));
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background-color: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--ink-2);
-  box-shadow: var(--shadow-sm);
-  transform: translate(-50%, -50%);
-}
-.ad-map-room-marker-selected {
-  z-index: 3;
-  cursor: grab;
-  border: 1px solid var(--accent);
-}
-.ad-map-room-marker-selected:active { cursor: grabbing; }
-.ad-map-room-marker-hero { box-shadow: 0 0 0 3px var(--wash); }
-.ad-map-room-marker svg {
-  width: 24px;
-  height: 24px;
-}
-.ad-map-room-marker:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-.ad-map-room-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin-top: var(--sp-3);
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--line-soft);
-}
-.ad-map-room-controls > p {
-  margin: 0;
-  color: var(--ink-2);
-  font-family: var(--hand);
-}
-.ad-map-unsorted-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-.ad-map-rename {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px;
-  padding: 10px;
-  background-color: var(--surface-2);
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-sm);
-}
-
 @media (min-width: 900px) {
   .ad-areas {
     grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  }
-}
-
-@media (max-width: 820px) {
-  .ad-map-drawer-row {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-  }
-  .ad-map-placed-row {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-  }
-  /* The Map protects its compact parchment pin workspace. */
-  .ad-map-unsorted-actions .ad-button,
-  .ad-map-row-actions .ad-button {
-    flex: 1 1 120px;
-  }
-}
-
-@media (max-width: 520px) {
-  .ad-map-board-head {
-    display: grid;
-  }
-  .ad-map-board-note {
-    max-width: none;
-    justify-items: start;
-  }
-  .ad-map-board-note > p {
-    text-align: left;
-  }
-  /* The Map protects its compact parchment pin workspace. */
-  .ad-map-board {
-    padding: 10px;
-  }
-  .ad-map-marker {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .ad-map-rename {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .ad-map-room-controls {
-    align-items: stretch;
-    flex-direction: column;
   }
 }
 
@@ -3372,14 +2951,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   .ad-page .ad-map-spells-grid { grid-template-columns: minmax(0, 1fr); }
   .ad-page .ad-map-spell-row { grid-template-columns: 70px repeat(3, minmax(0, 1fr)); }
   .ad-page .ad-map-spell-actions { grid-column: 1 / -1; }
-  /* E-03/E-04/E-13: a placed mark is its name (room for the whole entity id)
-     beside a room select wide enough for its room, its actions on one line
-     under both. */
-  .ad-page .ad-map-placed-row { grid-template-columns: minmax(0, 1fr) 16rem; align-items: center; }
-  .ad-page .ad-map-placed-row > :not(.ad-map-device-name, .ad-map-room) { grid-column: 1 / -1; }
-  /* E-14: the board card takes the house card padding. */
-  .ad-page .ad-map-board { padding: var(--card-padding); }
-
   /* E-20: the Tasks area fills the desk's column like every other area. */
   .ad-page .ad-work .tasks-page { max-width: none; }
 }
@@ -3517,9 +3088,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
      first starts. */
 
   .ad-page .ad-card > :last-child { margin-bottom: 0; }
-  /* G07: the Map area's room selects are 16 px, the iPhone's no-zoom floor,
-     like every other field. */
-  .ad-page .ad-map-room select { font-size: 16px; }
   /* E-09: a spell's parts align by their tops (the labels on one line), the
      glyph field is the name field's 44 px, and the spellbook's rows sit on the
      card's own edge, not in a box inside the card. map-batch.css loads after
@@ -3559,22 +3127,22 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
    smaller box makes its row snap again and slide; a plain inline link, where scale
    draws nothing; and a stretched control that paints nothing of its own (below). Each
    dims instead. Tick boxes and radio buttons take the press like any button. */
-:where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch, .ad-map-marker, .ad-map-room-marker, .ad-map-place-target)) {
+:where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch)) {
   transition-property: var(--press-property);
   transition-duration: var(--motion-base);
   transition-timing-function: var(--ease-out);
 }
-:where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch, .ad-map-marker, .ad-map-room-marker, .ad-map-place-target, [data-press-still], .map-device, .ad-map-marker-hero-toggle, .ad-map-marker-name, .ad-area, .fc-card-link, a[href]:not([class]))):active {
+:where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch, [data-press-still], .map-device, .ad-area, .fc-card-link, a[href]:not([class]))):active {
   scale: var(--press-scale);
   opacity: var(--press-opacity);
   transition-property: var(--press-in-property);
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-out);
 }
-:where([data-press-still], .map-device, .ad-map-marker-hero-toggle, .ad-map-marker-name, .ad-area, .fc-card-link, a[href]:not([class])):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch, .ad-map-marker, .ad-map-room-marker, .ad-map-place-target)) {
+:where([data-press-still], .map-device, .ad-area, .fc-card-link, a[href]:not([class])):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch)) {
   transition-property: opacity;
 }
-:where([data-press-still], .map-device, .ad-map-marker-hero-toggle, .ad-map-marker-name, .ad-area, .fc-card-link, a[href]:not([class])):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch, .ad-map-marker, .ad-map-room-marker, .ad-map-place-target)):active {
+:where([data-press-still], .map-device, .ad-area, .fc-card-link, a[href]:not([class])):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch)):active {
   scale: none;
   opacity: var(--press-still);
   transition-property: none;
@@ -3601,10 +3169,10 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch, .ad-map-marker, .ad-map-room-marker, .ad-map-place-target)) {
+  :where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch)) {
     transition-property: opacity;
   }
-  :where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch, .ad-map-marker, .ad-map-room-marker, .ad-map-place-target)):active {
+  :where(button, a[href], [role="button"], summary, input[type="checkbox"], input[type="radio"]):where(:not(:disabled, [aria-disabled="true"], [data-no-press], [class*="backdrop"], .family-more-handle, .ow-object-drag-handle, .ow-ink-drag-handle, .ow-stamp-drag-handle, .ow-inkwrap, .ow-parch)):active {
     scale: none;
     opacity: var(--press-still);
     transition-property: none;

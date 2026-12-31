@@ -358,12 +358,12 @@ test.each(['ready', 'unset', 'invalid', 'no house'])(
       const state = await response.json() as MapState;
       const markup = renderToStaticMarkup(createElement(MapView, { state, problem: '' }));
       if (name === 'Alex' || name === 'Sam') {
-        expect(Object.keys(state).sort()).toEqual(['devices', 'dinner', 'dogs', 'floors', 'roomArt', 'spellZones', 'spells']);
+        expect(Object.keys(state).sort()).toEqual(['devices', 'dinner', 'dogs', 'floors', 'spellZones', 'spells']);
         expect(state.dinner).toEqual({ ready: config === 'ready' });
         expect(markup).toContain('Call dinner</button>');
         if (config !== 'ready') expect(markup).toContain('Not set up');
       } else {
-        expect(Object.keys(state).sort()).toEqual(['devices', 'dogs', 'floors', 'roomArt', 'spellZones', 'spells']);
+        expect(Object.keys(state).sort()).toEqual(['devices', 'dogs', 'floors', 'spellZones', 'spells']);
         expect(state).not.toHaveProperty('dinner');
         expect(JSON.stringify(state)).not.toContain('dinner');
         expect(markup).not.toContain('Call dinner');

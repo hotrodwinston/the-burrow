@@ -16,13 +16,15 @@ import { afterSave, edited, editedField, readSince, saveLanded, shown, shownFiel
 import { kept } from '../kept.ts';
 import { Masthead, plural } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
-import { KeeperMapArea } from './KeeperMap.tsx';
+import { MapRoomsArea } from './MapRooms.tsx';
+import { MapDevicesArea } from './MapDevices.tsx';
+import { MapAutomationsArea } from './MapAutomations.tsx';
 import { TasksKeeperArea } from './TasksKeeper.tsx';
 import { HouseDoctorArea } from './HouseDoctor.tsx';
 import { HouseModelArea } from './HouseModel.tsx';
 import { IntegrationsArea } from './Integrations.tsx';
 
-type AdminView = 'people' | 'map' | 'house' | 'integrations' | 'tasks' | 'stats' | 'history' | 'keys';
+type AdminView = 'people' | 'map' | 'devices' | 'automations' | 'house' | 'integrations' | 'tasks' | 'stats' | 'history' | 'keys';
 type PersonForm = {
   name: string;
   username: string;
@@ -45,7 +47,9 @@ export type GuestModuleOption = { id: string; label: string };
 
 const AREAS: { id: AdminView; label: string; note: string }[] = [
   { id: 'people', label: 'People & secrets', note: 'who lives here' },
-  { id: 'map', label: 'House map', note: 'rooms & live marks' },
+  { id: 'map', label: 'Rooms & floors', note: 'edit rooms & floors' },
+  { id: 'devices', label: 'Device settings', note: 'names, visibility & remotes' },
+  { id: 'automations', label: 'Automations', note: 'family quick actions' },
   { id: 'house', label: 'The house', note: 'openHAB wiring' },
   { id: 'integrations', label: 'Integrations', note: 'endpoints & tokens' },
   { id: 'tasks', label: 'Tasks', note: 'family lists and habits' },
@@ -223,7 +227,9 @@ export function Admin() {
 
       <div className="ad-work">
         <div hidden={view !== 'people'}><PeopleArea /></div>
-        <div hidden={view !== 'map'}><KeeperMapArea /></div>
+        <div hidden={view !== 'map'}><MapRoomsArea /></div>
+        <div hidden={view !== 'devices'}><MapDevicesArea /></div>
+        <div hidden={view !== 'automations'}><MapAutomationsArea /></div>
         <div hidden={view !== 'house'}><HouseDoctorArea /><HouseModelArea /></div>
         <div hidden={view !== 'integrations'}><IntegrationsArea /></div>
         <div hidden={view !== 'tasks'}><TasksKeeperArea /></div>

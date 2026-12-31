@@ -29,19 +29,6 @@ import {
   isMapDemo,
   sharedMapHomeAssistant as homeAssistant,
 } from '../../demo/index.ts';
-import { ROOM_ART } from './roomart.ts';
-import {
-  MAP_LAYOUT_VERSION,
-  MAP_LAYOUT_VERSION_V1,
-  MAP_LAYOUT_VERSION_V2,
-  migrateMapPlacements,
-  migrateRoomierMapPlacements,
-  migrateSameWallsMapPlacements,
-  migrateWallExpansionPlacements,
-  reprojectMapEntity,
-  reprojectV1MapEntity,
-  reprojectV2MapEntity,
-} from './placement-migration.ts';
 import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
 import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
@@ -53,19 +40,31 @@ import {
   type DeviceControlIdentity,
 } from './ownership.ts';
 import { roomsWithSomeone } from './presence.ts';
-import { AREAS, ROOMS } from './rooms.ts';
+import {
+  AREAS,
+  findFloor,
+  findRoom,
+  findRoomRow,
+  listFloorRows,
+  listFloors,
+  listRoomRows,
+  listRooms,
+  spellZones,
+  type MapFloorRow,
+  type MapRoomRow,
+} from './rooms.ts';
 import {
   houseDisplayName,
   mapSeedAreas,
   seedMapEntities,
 } from './seed.ts';
 
-const FLOORS = ([1, 2] as const).map((floor) => ({
-  floor,
-  rooms: ROOMS.filter((room) => room.floor === floor).map(
-    ({ floor: _floor, ...room }) => room,
-  ),
-}));
+const MAP_EXPORT_VERSION = 'rooms-v1';
+const LEGACY_MAP_LAYOUT_VERSIONS = [
+  'house-plan-1067-v1',
+  'house-plan-1067-v2',
+  'house-plan-1067-v3',
+] as const;
 
 const MOTION_RECENT_MS = 30_000;
 const DOG_RESTING_MS = 20 * 60 * 1_000;
@@ -109,7 +108,10 @@ type MapEntityRow = {
   named_by: string | null;
   drive_by: 'adults' | 'all';
 };
-type MapMappingEntity = Omit<MapEntityRow, 'hidden'> & { hidden: boolean };
+type MapMappingEntity = Omit<MapEntityRow, 'hidden'> & {
+  hidden: boolean;
+  remote_capable: boolean;
+};
 type MapDevice = ReturnType<typeof mapDevice>;
 type MapCommandResult =
   | { ok: true; entity?: MapDevice }
@@ -182,16 +184,29 @@ function mapEntities(db: DB, visibleOnly = false): MapEntityRow[] {
               drive_by
          FROM map_entities
         ${visibleOnly
-          ? 'WHERE hidden = 0 AND room IS NOT NULL AND floor IS NOT NULL AND x IS NOT NULL AND y IS NOT NULL'
+          ? 'WHERE hidden = 0 AND room IS NOT NULL AND floor IS NOT NULL'
           : ''}
         ORDER BY floor, room, display_name, entity_id`,
     )
     .all();
-  if (rows.length === 0 && isMapDemo()) {
-    const anyRow = db.query<{ one: number }, []>('SELECT 1 AS one FROM map_entities LIMIT 1').get();
-    if (!anyRow) return demoMapEntities(visibleOnly) as MapEntityRow[];
+  if (rows.length === 0 && demoRowsOpen(db, 'entities')) {
+    return demoMapEntities(visibleOnly) as MapEntityRow[];
   }
   return rows;
+}
+
+type DemoKind = 'entities' | 'spells';
+
+/** A demo fallback is only used until a Keeper (or restore) owns the table. */
+function demoRowsOpen(db: DB, kind: DemoKind): boolean {
+  if (!isMapDemo()) return false;
+  return !db.query<{ one: number }, [string]>(
+    'SELECT 1 AS one FROM map_meta WHERE key = ?',
+  ).get(`demo.${kind}`);
+}
+
+function claimDemo(db: DB, kind: DemoKind): void {
+  db.query('INSERT OR IGNORE INTO map_meta (key) VALUES (?)').run(`demo.${kind}`);
 }
 
 const SPELL_ENTITY_ID = /^(scene|script|automation)\.[a-z0-9_]+$/;
@@ -199,18 +214,10 @@ const SPELL_ENTITY_ID = /^(scene|script|automation)\.[a-z0-9_]+$/;
 // The closed registry of zones a spell may claim, in the order the strip
 // groups them: areas first, then rooms by floor then label. The whole house
 // is not a zone — it is the absence of one (zone NULL), pinned above these.
-export const SPELL_ZONES: readonly { id: string; label: string; kind: 'area' | 'room' }[] = [
-  ...AREAS.map((area) => ({ id: area.id, label: area.label, kind: 'area' as const })),
-  ...[...ROOMS]
-    .sort((a, b) => a.floor - b.floor || a.label.localeCompare(b.label))
-    .map((room) => ({ id: room.id, label: room.label, kind: 'room' as const })),
-];
-
-const SPELL_ZONE_IDS = new Set(SPELL_ZONES.map((zone) => zone.id));
-
-function spellZone(value: unknown): string | null {
+function spellZone(db: DB, value: unknown): string | null {
   if (value === null) return null;
-  if (typeof value === 'string' && SPELL_ZONE_IDS.has(value)) return value;
+  const ids = new Set(spellZones(db).map((zone) => zone.id));
+  if (typeof value === 'string' && ids.has(value)) return value;
   throw badRequest('that is not a room or area of this house');
 }
 
@@ -222,10 +229,64 @@ function mapSpells(db: DB): MapSpellRow[] {
         ORDER BY sort, id`,
     )
     .all();
-  if (rows.length === 0 && isMapDemo()) {
+  if (rows.length === 0 && demoRowsOpen(db, 'spells')) {
     return demoMapSpells();
   }
   return rows;
+}
+
+/** Demo rows become real rows inside the caller's transaction. */
+function materializeDemoSpells(db: DB): void {
+  if (!isMapDemo()) return;
+  if (db.query<{ one: number }, []>('SELECT 1 AS one FROM map_spells LIMIT 1').get()) {
+    claimDemo(db, 'spells');
+    return;
+  }
+  if (!demoRowsOpen(db, 'spells')) return;
+  const insert = db.query(
+    `INSERT INTO map_spells
+       (id, entity_id, display_name, glyph, sort, cast_by, zone)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  demoMapSpells().forEach((spell, sort) => {
+    insert.run(spell.id, spell.entity_id, spell.display_name, spell.glyph, sort, spell.cast_by, spell.zone);
+  });
+  claimDemo(db, 'spells');
+}
+
+function materializeDemoEntities(db: DB): void {
+  if (!isMapDemo()) return;
+  if (db.query<{ one: number }, []>('SELECT 1 AS one FROM map_entities LIMIT 1').get()) {
+    claimDemo(db, 'entities');
+    return;
+  }
+  if (!demoRowsOpen(db, 'entities')) return;
+  const insert = db.query(
+    `INSERT INTO map_entities
+       (entity_id, room, floor, x, y, kind, display_name, hidden,
+        placed_by, updated_at, hero, room_x, room_y, named_by, drive_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const row of demoMapEntities(false)) {
+    insert.run(
+      row.entity_id,
+      row.room,
+      row.floor,
+      row.x,
+      row.y,
+      row.kind,
+      row.display_name,
+      row.hidden,
+      row.placed_by,
+      row.updated_at,
+      row.hero,
+      row.room_x,
+      row.room_y,
+      row.named_by,
+      row.drive_by,
+    );
+  }
+  claimDemo(db, 'entities');
 }
 
 function visibleMapSpells(db: DB, includeAdults: boolean): MapSpellRow[] {
@@ -261,6 +322,8 @@ function exportMap(db: DB): ExportFile[] {
         ORDER BY entity_id`,
     )
     .all();
+  const floors = listFloorRows(db);
+  const rooms = listRoomRows(db);
   const spells = db
     .query<MapSpellRow, []>(
       `SELECT id, entity_id, display_name, glyph, sort, cast_by, zone
@@ -278,7 +341,7 @@ function exportMap(db: DB): ExportFile[] {
   return [
     {
       path: 'map/entities.json',
-      content: JSON.stringify({ coordinate_system: MAP_LAYOUT_VERSION, entities }, null, 2) + '\n',
+      content: JSON.stringify({ coordinate_system: MAP_EXPORT_VERSION, entities }, null, 2) + '\n',
     },
     {
       path: 'map/spells.json',
@@ -287,6 +350,14 @@ function exportMap(db: DB): ExportFile[] {
     {
       path: 'map/dog-sightings.json',
       content: JSON.stringify(dogSightings, null, 2) + '\n',
+    },
+    {
+      path: 'map/floors.json',
+      content: JSON.stringify(floors, null, 2) + '\n',
+    },
+    {
+      path: 'map/rooms.json',
+      content: JSON.stringify(rooms, null, 2) + '\n',
     },
   ];
 }
@@ -299,14 +370,17 @@ function exportMap(db: DB): ExportFile[] {
  * version chain, so every row lands in today's coordinates.
  */
 function restoreMap(db: DB, files: readonly ExportFile[]): void {
-  const KNOWN = new Set<string>([MAP_LAYOUT_VERSION_V1, MAP_LAYOUT_VERSION_V2, MAP_LAYOUT_VERSION]);
-  // The envelope format arrived with v2, so only v2 exports (main's writer
-  // before the same-walls layout) and today's v3 exports can carry one.
-  const ENVELOPED = new Set<string>([MAP_LAYOUT_VERSION_V2, MAP_LAYOUT_VERSION]);
+  const KNOWN = new Set<string>([...LEGACY_MAP_LAYOUT_VERSIONS, MAP_EXPORT_VERSION]);
+  // The envelope format arrived with v2, so v2, v3, and current exports carry one.
+  const ENVELOPED = new Set<string>([
+    'house-plan-1067-v2', 'house-plan-1067-v3', MAP_EXPORT_VERSION,
+  ]);
   const layoutPath = 'map/layout.json';
   const entitiesPath = 'map/entities.json';
   const spellsPath = 'map/spells.json';
   const dogSightingsPath = 'map/dog-sightings.json';
+  const floorsPath = 'map/floors.json';
+  const roomsPath = 'map/rooms.json';
   const has = (path: string) => files.some((file) => file.path === path);
   const read = (path: string): string => {
     const content = fileText(files, path);
@@ -317,13 +391,17 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   const hasLayout = has(layoutPath);
   const hasSpells = has(spellsPath);
   const hasDogSightings = has(dogSightingsPath);
+  const hasFloors = has(floorsPath);
+  const hasRooms = has(roomsPath);
   if (
     (hasLayout && !hasEntities)
     || (hasSpells && !hasEntities)
     || (hasDogSightings && (!hasEntities || !hasSpells))
+    || hasFloors !== hasRooms
+    || ((hasFloors || hasRooms) && !hasEntities)
   ) {
     throw new Error(
-      'map export is incomplete: entities.json is the base; spells.json is required before dog-sightings.json',
+      'map export is incomplete: entities.json is the base; spells.json is required before dog-sightings.json, and floors.json and rooms.json travel together with entities.json',
     );
   }
   if (!hasEntities) return;
@@ -365,6 +443,66 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   const dogSightings = hasDogSightings
     ? jsonArray(read(dogSightingsPath), 'map/dog-sightings.json')
     : [];
+  const floorsInput = hasFloors ? jsonArray(read(floorsPath), 'map/floors.json') : [];
+  const roomsInput = hasRooms ? jsonArray(read(roomsPath), 'map/rooms.json') : [];
+  const parsedFloors: MapFloorRow[] = [];
+  const parsedRooms: MapRoomRow[] = [];
+  const floorIds = new Set<number>();
+  for (const [i, value] of floorsInput.entries()) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`map/floors.json row ${i} is malformed`);
+    }
+    const row = value as Record<string, unknown>;
+    const name = typeof row.name === 'string' ? row.name.trim() : '';
+    const floorOk = typeof row.floor === 'number' && Number.isSafeInteger(row.floor) && row.floor >= 1;
+    const sortOk = typeof row.sort === 'number' && Number.isSafeInteger(row.sort) && row.sort >= 0;
+    if (
+      !exactKeys(row, ['floor', 'name', 'sort'])
+      || !floorOk
+      || !('floor' in row) || typeof row.floor !== 'number'
+      || floorIds.has(row.floor)
+      || !name
+      || name.length > 60
+      || !sortOk
+    ) {
+      throw new Error(`map/floors.json row ${i} is malformed`);
+    }
+    floorIds.add(row.floor as number);
+    parsedFloors.push({ floor: row.floor as number, name, sort: row.sort as number });
+  }
+  const roomIds = new Set<string>();
+  const reservedRoomIds = new Set<string>(AREAS.map((area) => area.id));
+  for (const [i, value] of roomsInput.entries()) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`map/rooms.json row ${i} is malformed`);
+    }
+    const row = value as Record<string, unknown>;
+    const label = typeof row.label === 'string' ? row.label.trim() : '';
+    const idOk = typeof row.id === 'string' && row.id.length <= 64
+      && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.id);
+    const floorOk = typeof row.floor === 'number' && Number.isSafeInteger(row.floor);
+    const sortOk = typeof row.sort === 'number' && Number.isSafeInteger(row.sort) && row.sort >= 0;
+    if (
+      !exactKeys(row, ['id', 'label', 'floor', 'sort'])
+      || !idOk
+      || reservedRoomIds.has(row.id as string)
+      || roomIds.has(row.id as string)
+      || !label
+      || label.length > 60
+      || !floorOk
+      || !floorIds.has(row.floor as number)
+      || !sortOk
+    ) {
+      throw new Error(`map/rooms.json row ${i} is malformed`);
+    }
+    roomIds.add(row.id as string);
+    parsedRooms.push({
+      id: row.id as string,
+      label,
+      floor: row.floor as number,
+      sort: row.sort as number,
+    });
+  }
   const kinds = new Set([
     'light',
     'switch',
@@ -374,8 +512,10 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
     'motion',
     'temp',
   ]);
-  const roomFloors = new Map<string, 1 | 2>(
-    ROOMS.map(({ id, floor }) => [id, floor] as const),
+  const roomFloors = new Map<string, number>(
+    hasRooms
+      ? parsedRooms.map((room) => [room.id, room.floor] as const)
+      : listRooms(db).map((room) => [room.id, room.floor] as const),
   );
   const nullableString = (value: unknown) =>
     value === null || (typeof value === 'string' && value.length > 0);
@@ -388,6 +528,26 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
       && value <= 100
     );
   db.transaction(() => {
+    if (isMapDemo()) {
+      claimDemo(db, 'entities');
+      claimDemo(db, 'spells');
+    }
+    if (hasFloors) {
+      db.query('DELETE FROM map_rooms').run();
+      db.query('DELETE FROM map_floors').run();
+      const insertFloor = db.query(
+        'INSERT INTO map_floors (floor, name, sort) VALUES (?, ?, ?)',
+      );
+      for (const floor of parsedFloors) {
+        insertFloor.run(floor.floor, floor.name, floor.sort);
+      }
+      const insertRoom = db.query(
+        'INSERT INTO map_rooms (id, label, floor, sort) VALUES (?, ?, ?, ?)',
+      );
+      for (const room of parsedRooms) {
+        insertRoom.run(room.id, room.label, room.floor, room.sort);
+      }
+    }
     for (const [i, value] of entities.entries()) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
         throw new Error(`map/entities.json row ${i} is malformed`);
@@ -421,7 +581,10 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
         || typeof row.entity_id !== 'string'
         || !row.entity_id
         || !nullableString(row.room)
-        || (row.floor !== null && row.floor !== 1 && row.floor !== 2)
+        || (row.floor !== null
+          && (typeof row.floor !== 'number'
+            || !Number.isSafeInteger(row.floor)
+            || row.floor < 1))
         || !roomFloorMatches
         || !nullableCoordinate(row.x)
         || !nullableCoordinate(row.y)
@@ -443,7 +606,7 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
       const entity = { ...row, drive_by: driveBy } as {
         entity_id: string;
         room: string | null;
-        floor: 1 | 2 | null;
+        floor: number | null;
         x: number | null;
         y: number | null;
         kind: string;
@@ -457,9 +620,6 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
         drive_by: 'adults' | 'all';
         updated_at: string;
       };
-      const placed = layoutVersion===MAP_LAYOUT_VERSION ? entity
-        : reprojectV2MapEntity(layoutVersion===MAP_LAYOUT_VERSION_V2 ? entity
-          : reprojectV1MapEntity(layoutVersion===MAP_LAYOUT_VERSION_V1 ? entity : reprojectMapEntity(entity)));
       db.query(
         `INSERT INTO map_entities
            (entity_id, room, floor, x, y, kind, display_name, hidden,
@@ -469,8 +629,8 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
         entity.entity_id,
         entity.room,
         entity.floor,
-        placed.x,
-        placed.y,
+        entity.x,
+        entity.y,
         entity.kind,
         entity.display_name,
         entity.hidden,
@@ -488,7 +648,7 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
     const spellEntities = new Set<string>();
     const spellZoneIds = new Set<string>([
       ...AREAS.map((area) => area.id),
-      ...ROOMS.map((room) => room.id),
+      ...roomFloors.keys(),
     ]);
     for (const [i, value] of spells.entries()) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -638,6 +798,11 @@ function remoteEntityId(entity: MapEntityRow): string | undefined {
   return `remote.${entity.entity_id.slice('media_player.'.length)}`;
 }
 
+function remoteCapable(entity: MapEntityRow, client: HomeAssistantClient | undefined): boolean {
+  const remoteId = remoteEntityId(entity);
+  return Boolean(remoteId && client?.getState(remoteId));
+}
+
 function mediaExtra(
   entity: MapEntityRow,
   state: HAState | undefined,
@@ -733,8 +898,9 @@ function state(
     byRoom.set(entity.room!, roomEntities);
   }
 
-  const floors = FLOORS.map(({ floor, rooms }) => ({
+  const floors = listFloors(db).map(({ floor, name, rooms }) => ({
     floor,
+    name,
     rooms: rooms.map((room) => {
       const roomEntities = byRoom.get(room.id) ?? [];
       const temperature = roomEntities
@@ -754,7 +920,6 @@ function state(
 
   return {
     floors,
-    roomArt: ROOM_ART,
     devices: entities.map((entity) => mapDevice(
       entity,
       client?.getState(entity.entity_id),
@@ -762,7 +927,7 @@ function state(
       includeAdultSpells,
     )),
     spells: visibleMapSpells(db, includeAdultSpells),
-    spellZones: SPELL_ZONES,
+    spellZones: spellZones(db),
     dogs: dogPresence(db, client, at),
   };
 }
@@ -794,14 +959,14 @@ function anonymousPanelState(
 
 function mapping(db: DB, client: HomeAssistantClient | undefined) {
   return {
-    floors: FLOORS,
-    roomArt: ROOM_ART,
+    floors: listFloors(db),
     devices: mapEntities(db).map((entity) => ({
       ...entity,
       hidden: entity.hidden === 1,
+      remote_capable: remoteCapable(entity, client),
     })),
     spells: mapSpells(db).filter(spell => !isDinnerScript(spell.entity_id)),
-    spellZones: SPELL_ZONES,
+    spellZones: spellZones(db),
     spellEntities: spellCandidates(client),
   };
 }
@@ -823,7 +988,7 @@ function mapSpell(db: DB, id: number): MapSpellRow {
     )
     .get(id);
   if (row) return row;
-  if (isMapDemo() && !db.query<{ one: number }, []>('SELECT 1 AS one FROM map_spells LIMIT 1').get()) {
+  if (demoRowsOpen(db, 'spells')) {
     const demo = demoMapSpells().find((s) => s.id === id);
     if (demo) return demo;
   }
@@ -839,7 +1004,7 @@ function mapSpellByEntity(db: DB, entityId: string): MapSpellRow {
     )
     .get(entityId);
   if (row) return row;
-  if (isMapDemo() && !db.query<{ one: number }, []>('SELECT 1 AS one FROM map_spells LIMIT 1').get()) {
+  if (demoRowsOpen(db, 'spells')) {
     const demo = demoMapSpells().find((s) => s.entity_id === entityId);
     if (demo) return demo;
   }
@@ -953,15 +1118,11 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
   if (typeof body.entity_id !== 'string' || !SPELL_ENTITY_ID.test(body.entity_id)) {
     throw badRequest('entity_id must be a scene, script, or automation');
   }
-  if (isDinnerScript(body.entity_id)) throw badRequest('dinner call uses its own parent control');
+  const entityId = body.entity_id;
+  if (isDinnerScript(entityId)) throw badRequest('dinner call uses its own parent control');
   const client = await requiredHomeAssistant();
-  const candidate = client.getState(body.entity_id);
+  const candidate = client.getState(entityId);
   if (!candidate) throw badRequest('that quick action is not in the house');
-  if (db.query<{ id: number }, [string]>(
-    'SELECT id FROM map_spells WHERE entity_id = ?',
-  ).get(body.entity_id)) {
-    throw badRequest('that quick action is already pinned');
-  }
   const displayName = body.display_name === undefined
     ? houseDisplayName(candidate)
     : spellText(body.display_name, 'display_name', 80);
@@ -971,17 +1132,27 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
   const castBy = body.cast_by === undefined
     ? 'adults'
     : spellAudience(body.cast_by);
-  const zone = body.zone === undefined ? null : spellZone(body.zone);
-  const sort = db
-    .query<{ sort: number }, []>(
-      'SELECT COALESCE(MAX(sort), -1) + 1 AS sort FROM map_spells',
-    )
-    .get()!.sort;
-  const result = db.query(
-    `INSERT INTO map_spells (entity_id, display_name, glyph, sort, cast_by, zone)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(body.entity_id, displayName, glyph, sort, castBy, zone);
-  return mapSpell(db, Number(result.lastInsertRowid));
+  const zone = body.zone === undefined ? null : spellZone(db, body.zone);
+  let created: MapSpellRow | undefined;
+  db.transaction(() => {
+    materializeDemoSpells(db);
+    if (db.query<{ id: number }, [string]>(
+      'SELECT id FROM map_spells WHERE entity_id = ?',
+    ).get(entityId)) {
+      throw badRequest('that quick action is already pinned');
+    }
+    const sort = db
+      .query<{ sort: number }, []>(
+        'SELECT COALESCE(MAX(sort), -1) + 1 AS sort FROM map_spells',
+      )
+      .get()!.sort;
+    const result = db.query(
+      `INSERT INTO map_spells (entity_id, display_name, glyph, sort, cast_by, zone)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(entityId, displayName, glyph, sort, castBy, zone);
+    created = mapSpell(db, Number(result.lastInsertRowid));
+  }).immediate();
+  return created!;
 }
 
 function editSpell(
@@ -1012,7 +1183,7 @@ function editSpell(
     if (next.cast_by !== current.cast_by) changed.cast_by = next.cast_by;
   }
   if ('zone' in body) {
-    next.zone = spellZone(body.zone);
+    next.zone = spellZone(db, body.zone);
     if (next.zone !== current.zone) changed.zone = next.zone;
   }
   let requestedSort: number | undefined;
@@ -1026,32 +1197,40 @@ function editSpell(
   }
   if (!Object.keys(body).length) throw badRequest('say what should change');
 
+  let updated: MapSpellRow | undefined;
   db.transaction(() => {
+    materializeDemoSpells(db);
+    const persisted = mapSpell(db, id);
     db.query(
       `UPDATE map_spells
           SET display_name = ?, glyph = ?, cast_by = ?, zone = ?
         WHERE id = ?`,
     ).run(next.display_name, next.glyph, next.cast_by, next.zone, id);
-    if (requestedSort === undefined) return;
-    const ordered = mapSpells(db).filter((spell) => spell.id !== id);
-    const position = Math.min(requestedSort, ordered.length);
-    ordered.splice(position, 0, { ...current, ...next });
-    const updateSort = db.query('UPDATE map_spells SET sort = ? WHERE id = ?');
-    ordered.forEach((spell, index) => updateSort.run(index, spell.id));
-    if (position !== current.sort) changed.sort = position;
+    if (requestedSort !== undefined) {
+      const ordered = mapSpells(db).filter((spell) => spell.id !== id);
+      const position = Math.min(requestedSort, ordered.length);
+      ordered.splice(position, 0, { ...persisted, ...next });
+      const updateSort = db.query('UPDATE map_spells SET sort = ? WHERE id = ?');
+      ordered.forEach((spell, index) => updateSort.run(index, spell.id));
+      if (position !== persisted.sort) changed.sort = position;
+    }
+    updated = mapSpell(db, id);
   }).immediate();
 
-  return { spell: mapSpell(db, id), changed };
+  return { spell: updated!, changed };
 }
 
 function removeSpell(db: DB, id: number): MapSpellRow {
-  const current = mapSpell(db, id);
+  mapSpell(db, id);
+  let removed: MapSpellRow | undefined;
   db.transaction(() => {
+    materializeDemoSpells(db);
+    removed = mapSpell(db, id);
     db.query('DELETE FROM map_spells WHERE id = ?').run(id);
     const updateSort = db.query('UPDATE map_spells SET sort = ? WHERE id = ?');
     mapSpells(db).forEach((spell, index) => updateSort.run(index, spell.id));
   }).immediate();
-  return current;
+  return removed!;
 }
 
 function entity(db: DB, entityId: unknown): MapEntityRow {
@@ -1066,7 +1245,7 @@ function entity(db: DB, entityId: unknown): MapEntityRow {
     )
     .get(entityId);
   if (row) return row;
-  if (isMapDemo() && !db.query<{ one: number }, []>('SELECT 1 AS one FROM map_entities LIMIT 1').get()) {
+  if (demoRowsOpen(db, 'entities')) {
     const demo = demoMapEntities(false).find((e) => e.entity_id === entityId);
     if (demo) return demo as MapEntityRow;
   }
@@ -1266,6 +1445,7 @@ function mappingValue(
   db: DB,
   actor: Actor,
   input: Record<string, unknown>,
+  client: HomeAssistantClient | undefined,
 ): { entity: MapMappingEntity; changed: MapMappingChange } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw badRequest('say what should change');
@@ -1275,13 +1455,9 @@ function mappingValue(
     'entity_id',
     'room',
     'floor',
-    'x',
-    'y',
     'hidden',
     'display_name',
     'hero',
-    'room_x',
-    'room_y',
     'drive_by',
   ]);
   const unknown = Object.keys(input).find((key) => !allowed.has(key));
@@ -1291,7 +1467,7 @@ function mappingValue(
   const nextRoom = 'room' in input ? input.room : current.room;
   const nextFloor = 'floor' in input ? input.floor : current.floor;
   const roomDefinition = typeof nextRoom === 'string'
-    ? ROOMS.find((room) => room.id === nextRoom)
+    ? findRoom(db, nextRoom)
     : undefined;
 
   if ('room' in input) {
@@ -1305,8 +1481,13 @@ function mappingValue(
   }
 
   if ('floor' in input) {
-    if (input.floor !== null && input.floor !== 1 && input.floor !== 2) {
-      throw badRequest('floor must be 1, 2, or null');
+    if (
+      input.floor !== null
+      && (typeof input.floor !== 'number'
+        || !Number.isSafeInteger(input.floor)
+        || !findFloor(db, input.floor))
+    ) {
+      throw badRequest('floor must be a known floor or null');
     }
     if (roomDefinition && input.floor !== roomDefinition.floor) {
       throw badRequest(`${roomDefinition.label} belongs on floor ${roomDefinition.floor}`);
@@ -1314,23 +1495,6 @@ function mappingValue(
     next.floor = input.floor;
   } else if (roomDefinition && nextFloor !== roomDefinition.floor) {
     next.floor = roomDefinition.floor;
-  }
-
-  for (const coordinate of ['x', 'y', 'room_x', 'room_y'] as const) {
-    if (!(coordinate in input)) continue;
-    const value = input[coordinate];
-    if (
-      value !== null
-      && (
-        typeof value !== 'number'
-        || !Number.isFinite(value)
-        || value < 0
-        || value > 100
-      )
-    ) {
-      throw badRequest(`${coordinate} must be between 0 and 100, or null`);
-    }
-    next[coordinate] = value;
   }
 
   if ('hidden' in input) {
@@ -1369,6 +1533,7 @@ function mappingValue(
   const currentMapping: MapMappingEntity = {
     ...current,
     hidden: current.hidden === 1,
+    remote_capable: remoteCapable(current, client),
   };
   const changed: MapMappingChange = {};
   for (const key of supplied) {
@@ -1383,12 +1548,8 @@ function mappingValue(
     const values = changedKeys.map((key) =>
       key === 'hidden' ? (changed.hidden ? 1 : 0) : changed[key] ?? null
     ) as Array<string | number | null>;
-    if (
-      changedKeys.some((key) =>
-        ['room', 'floor', 'x', 'y', 'room_x', 'room_y'].includes(key)
-      )
-    ) {
-      assignments.push('placed_by = ?');
+    if (changedKeys.includes('room') || changedKeys.includes('floor')) {
+      assignments.push('x = NULL', 'y = NULL','room_x = NULL', 'room_y = NULL', 'placed_by = ?');
       values.push(placedBy(actor));
     }
     if (changedKeys.includes('display_name')) {
@@ -1398,9 +1559,12 @@ function mappingValue(
     }
     assignments.push('updated_at = ?');
     values.push(now());
-    db.query(
-      `UPDATE map_entities SET ${assignments.join(', ')} WHERE entity_id = ?`,
-    ).run(...values, current.entity_id);
+    db.transaction(() => {
+      materializeDemoEntities(db);
+      db.query(
+        `UPDATE map_entities SET ${assignments.join(', ')} WHERE entity_id = ?`,
+      ).run(...values, current.entity_id);
+    }).immediate();
   }
 
   const updated = entity(db, current.entity_id);
@@ -1408,6 +1572,7 @@ function mappingValue(
     entity: {
       ...updated,
       hidden: updated.hidden === 1,
+      remote_capable: remoteCapable(updated, client),
     },
     changed,
   };
@@ -1493,6 +1658,205 @@ function panelDevice(db: DB, entityId: unknown): void {
   if (!mapEntities(db, true).some(shown => shown.entity_id === row.entity_id)) {
     throw notFound('no such map device');
   }
+}
+
+function floorIdParam(value: unknown): number {
+  const parsed = typeof value === 'string' && /^\d+$/.test(value)
+    ? Number(value)
+    : Number.NaN;
+  if (!Number.isSafeInteger(parsed) || parsed < 1) throw badRequest('invalid floor id');
+  return parsed;
+}
+
+function nameField(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw badRequest(`${label} is required`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > 60) throw badRequest(`${label} is too long`);
+  return trimmed;
+}
+
+function roomBody(value: unknown, message: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || Object.getPrototypeOf(value) !== Object.prototype) {
+    throw badRequest(message);
+  }
+  return value as Record<string, unknown>;
+}
+
+function rejectKeys(body: Record<string, unknown>, allowed: readonly string[]): void {
+  const unknown = Object.keys(body).find((key) => !allowed.includes(key));
+  if (unknown) throw badRequest(`${unknown} cannot be changed here`);
+}
+
+function directionField(value: unknown): 'up' | 'down' {
+  if (value !== 'up' && value !== 'down') throw badRequest('direction must be up or down');
+  return value;
+}
+
+function newRoomId(db: DB, label: string): string {
+  const base = label
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 56)
+    .replace(/-+$/g, '') || 'room';
+  const taken = new Set([
+    ...listRoomRows(db).map((room) => room.id),
+    ...AREAS.map((area) => area.id),
+  ]);
+  let candidate = base;
+  let suffix = 2;
+  while (taken.has(candidate)) {
+    const tail = `-${suffix}`;
+    candidate = `${base.slice(0, 64 - tail.length).replace(/-+$/g, '')}${tail}`;
+    suffix += 1;
+  }
+  return candidate;
+}
+
+function createFloor(db: DB, input: unknown): MapFloorRow {
+  const body = roomBody(input, 'expected a floor object');
+  rejectKeys(body, ['name']);
+  const name = nameField(body.name, 'floor name');
+  const floor = db.query<{ next: number }, []>(
+    'SELECT COALESCE(MAX(floor), 0) + 1 AS next FROM map_floors',
+  ).get()!.next;
+  const sort = db.query<{ next: number }, []>(
+    'SELECT COALESCE(MAX(sort), -1) + 1 AS next FROM map_floors',
+  ).get()!.next;
+  db.query('INSERT INTO map_floors (floor, name, sort) VALUES (?, ?, ?)')
+    .run(floor, name, sort);
+  return findFloor(db, floor)!;
+}
+
+function editFloor(db: DB, floor: number, input: unknown): MapFloorRow {
+  const current = findFloor(db, floor);
+  if (!current) throw notFound('no such floor');
+  const body = roomBody(input, 'expected a floor change');
+  rejectKeys(body, ['name', 'direction']);
+  if (!Object.keys(body).length) throw badRequest('say what should change');
+  const name = 'name' in body ? nameField(body.name, 'floor name') : current.name;
+  let swap: { other: number; sort: number; otherSort: number } | null = null;
+  if ('direction' in body) {
+    const direction = directionField(body.direction);
+    const ordered = listFloorRows(db);
+    const index = ordered.findIndex((row) => row.floor === floor);
+    const other = ordered[index + (direction === 'up' ? -1 : 1)];
+    if (other) swap = { other: other.floor, sort: other.sort, otherSort: current.sort };
+  }
+  db.transaction(() => {
+    db.query('UPDATE map_floors SET name = ? WHERE floor = ?').run(name, floor);
+    if (swap) {
+      const update = db.query('UPDATE map_floors SET sort = ? WHERE floor = ?');
+      update.run(swap.sort, floor);
+      update.run(swap.otherSort, swap.other);
+    }
+  }).immediate();
+  return findFloor(db, floor)!;
+}
+
+function removeFloor(db: DB, floor: number): MapFloorRow {
+  const current = findFloor(db, floor);
+  if (!current) throw notFound('no such floor');
+  const rooms = listRoomRows(db).filter((room) => room.floor === floor);
+  if (rooms.length > 0) throw badRequest('move or remove the rooms on this floor first');
+  const total = listFloorRows(db).length;
+  if (total <= 1) throw badRequest('keep at least one floor');
+  const used = db.query<{ n: number }, [number]>(
+    'SELECT COUNT(*) AS n FROM map_entities WHERE floor = ?',
+  ).get(floor)!.n;
+  if (used > 0) throw badRequest('move or remove the devices on this floor first');
+  db.query('DELETE FROM map_floors WHERE floor = ?').run(floor);
+  return current;
+}
+
+function createRoom(db: DB, input: unknown): MapRoomRow {
+  const body = roomBody(input, 'expected a room object');
+  rejectKeys(body, ['label', 'floor']);
+  const label = nameField(body.label, 'room name');
+  if (typeof body.floor !== 'number' || !Number.isSafeInteger(body.floor)
+    || !findFloor(db, body.floor)) {
+    throw badRequest('floor must be a known floor');
+  }
+  const floor = body.floor;
+  const id = newRoomId(db, label);
+  const sort = db.query<{ next: number }, [number]>(
+    'SELECT COALESCE(MAX(sort), -1) + 1 AS next FROM map_rooms WHERE floor = ?',
+  ).get(floor)!.next;
+  db.query('INSERT INTO map_rooms (id, label, floor, sort) VALUES (?, ?, ?, ?)')
+    .run(id, label, floor, sort);
+  return findRoomRow(db, id)!;
+}
+
+function editRoom(db: DB, id: string, input: unknown): MapRoomRow {
+  const current = findRoomRow(db, id);
+  if (!current) throw notFound('no such room');
+  const body = roomBody(input, 'expected a room change');
+  rejectKeys(body, ['label', 'floor', 'direction']);
+  if (!Object.keys(body).length) throw badRequest('say what should change');
+  const label = 'label' in body ? nameField(body.label, 'room name') : current.label;
+  let floor = current.floor;
+  let sort = current.sort;
+  let moved = false;
+  if ('floor' in body) {
+    if (typeof body.floor !== 'number' || !Number.isSafeInteger(body.floor)
+      || !findFloor(db, body.floor)) {
+      throw badRequest('floor must be a known floor');
+    }
+    if (body.floor !== current.floor) {
+      floor = body.floor;
+      moved = true;
+      sort = db.query<{ next: number }, [number]>(
+        'SELECT COALESCE(MAX(sort), -1) + 1 AS next FROM map_rooms WHERE floor = ?',
+      ).get(floor)!.next;
+    }
+  }
+  let swap: { other: string; sort: number; otherSort: number } | null = null;
+  if ('direction' in body) {
+    if (moved) throw badRequest('move a room or change its order, not both');
+    const direction = directionField(body.direction);
+    const ordered = listRoomRows(db)
+      .filter((room) => room.floor === floor)
+      .toSorted((left, right) => left.sort - right.sort || left.id.localeCompare(right.id));
+    const index = ordered.findIndex((room) => room.id === id);
+    const other = ordered[index + (direction === 'up' ? -1 : 1)];
+    if (other) swap = { other: other.id, sort: other.sort, otherSort: current.sort };
+  }
+  db.transaction(() => {
+    db.query('UPDATE map_rooms SET label = ?, floor = ?, sort = ? WHERE id = ?')
+      .run(label, floor, sort, id);
+    if (swap) {
+      const update = db.query('UPDATE map_rooms SET sort = ? WHERE id = ?');
+      update.run(swap.sort, id);
+      update.run(swap.otherSort, swap.other);
+    }
+    if (moved) {
+      db.query('UPDATE map_entities SET floor = ? WHERE room = ?').run(floor, id);
+    }
+  }).immediate();
+  return findRoomRow(db, id)!;
+}
+
+function removeRoom(db: DB, id: string): MapRoomRow {
+  const current = findRoomRow(db, id);
+  if (!current) throw notFound('no such room');
+  const at = now();
+  db.transaction(() => {
+    db.query(
+      `UPDATE map_entities
+          SET room = NULL, floor = NULL, x = NULL, y = NULL,
+              room_x = NULL, room_y = NULL, placed_by = NULL, updated_at = ?
+        WHERE room = ?`,
+    ).run(at, id);
+    db.query('UPDATE map_spells SET zone = NULL WHERE zone = ?').run(id);
+    db.query('DELETE FROM map_dog_sightings WHERE room = ?').run(id);
+    db.query('DELETE FROM map_rooms WHERE id = ?').run(id);
+  }).immediate();
+  return current;
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
@@ -1639,23 +2003,27 @@ export const map: BurrowModule = {
     },
     {
       name: 'map/009_house_plan',
-      sql: 'SELECT 1;', // Projection runs in the same ledger transaction below.
-      run: migrateMapPlacements,
+      sql: 'SELECT 1;', // Retired placement projection, kept for ledger history.
     },
     {
       name: 'map/010_roomier_plan',
-      sql: 'SELECT 1;', // V1 to V2 placement runs in this ledger transaction.
-      run: migrateRoomierMapPlacements,
+      sql: 'SELECT 1;', // Retired placement projection, kept for ledger history.
     },
     {
       name: 'map/011_same_walls',
-      sql: 'SELECT 1;', // V2 to V3 placement runs in this ledger transaction.
-      run: migrateSameWallsMapPlacements,
+      sql: 'SELECT 1;', // Retired placement projection, kept for ledger history.
     },
     {
       name: 'map/012_wall_expansion',
-      sql: 'SELECT 1;', // Wall expansion placement runs in this ledger transaction.
-      run: migrateWallExpansionPlacements,
+      sql: 'SELECT 1;', // Retired placement projection, kept for ledger history.
+    },
+    {
+      name: 'map/013_rooms.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '013_rooms.sql'), 'utf8'),
+    },
+    {
+      name: 'map/014_map_meta.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '014_map_meta.sql'), 'utf8'),
     },
   ],
 
@@ -1757,7 +2125,7 @@ export const map: BurrowModule = {
       admin: true,
       handler: async (ctx) => {
         const body = await ctx.body<Record<string, unknown>>();
-        const updated = mappingValue(ctx.db, ctx.actor, body);
+        const updated = mappingValue(ctx.db, ctx.actor, body, await homeAssistant());
         audit(
           ctx.db,
           ctx.actor,
@@ -1847,6 +2215,93 @@ export const map: BurrowModule = {
         const removed = removeSpell(ctx.db, spellId(ctx.params.id));
         audit(ctx.db, ctx.actor, 'map.spell.remove', removed.entity_id, {
           id: removed.id,
+        });
+        return { ok: true };
+      },
+    },
+    {
+      method: 'POST',
+      path: '/floors',
+      scope: 'map:write',
+      admin: true,
+      handler: async (ctx) => {
+        const floor = createFloor(ctx.db, await ctx.body<unknown>());
+        audit(ctx.db, ctx.actor, 'map.floor.add', String(floor.floor), {
+          name: floor.name,
+        });
+        return { ok: true, floor };
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/floors/:floor',
+      scope: 'map:write',
+      admin: true,
+      handler: async (ctx) => {
+        const floor = editFloor(
+          ctx.db,
+          floorIdParam(ctx.params.floor),
+          await ctx.body<unknown>(),
+        );
+        audit(ctx.db, ctx.actor, 'map.floor.edit', String(floor.floor), {
+          name: floor.name,
+          sort: floor.sort,
+        });
+        return { ok: true, floor };
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/floors/:floor',
+      scope: 'map:write',
+      admin: true,
+      handler: (ctx) => {
+        const floor = removeFloor(ctx.db, floorIdParam(ctx.params.floor));
+        audit(ctx.db, ctx.actor, 'map.floor.remove', String(floor.floor), {
+          name: floor.name,
+        });
+        return { ok: true };
+      },
+    },
+    {
+      method: 'POST',
+      path: '/rooms',
+      scope: 'map:write',
+      admin: true,
+      handler: async (ctx) => {
+        const room = createRoom(ctx.db, await ctx.body<unknown>());
+        audit(ctx.db, ctx.actor, 'map.room.add', room.id, {
+          label: room.label,
+          floor: room.floor,
+        });
+        return { ok: true, room };
+      },
+    },
+    {
+      method: 'PATCH',
+      path: '/rooms/:id',
+      scope: 'map:write',
+      admin: true,
+      handler: async (ctx) => {
+        const room = editRoom(ctx.db, ctx.params.id, await ctx.body<unknown>());
+        audit(ctx.db, ctx.actor, 'map.room.edit', room.id, {
+          label: room.label,
+          floor: room.floor,
+          sort: room.sort,
+        });
+        return { ok: true, room };
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/rooms/:id',
+      scope: 'map:write',
+      admin: true,
+      handler: (ctx) => {
+        const room = removeRoom(ctx.db, ctx.params.id);
+        audit(ctx.db, ctx.actor, 'map.room.remove', room.id, {
+          label: room.label,
+          floor: room.floor,
         });
         return { ok: true };
       },

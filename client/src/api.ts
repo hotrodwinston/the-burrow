@@ -424,16 +424,28 @@ export type MapWidget = { candles: number; quiet: boolean };
 export type MapRoom = {
   id: string;
   label: string;
-  cx: number;
-  cy: number;
+  floor?: number;
+  cx?: number;
+  cy?: number;
   temp?: number;
   motionRecent?: boolean;
   someone?: boolean;
 };
-export type MapRoomCrop = { x: number; y: number; w: number; h: number };
-export type MapRoomArt = {
-  crop: MapRoomCrop;
-  art: string;
+export type MapFloor = {
+  floor: number;
+  name: string;
+  rooms: MapRoom[];
+};
+export type MapFloorRow = {
+  floor: number;
+  name: string;
+  sort: number;
+};
+export type MapRoomRow = {
+  id: string;
+  label: string;
+  floor: number;
+  sort: number;
 };
 export type MapMediaAction = 'play' | 'pause' | 'next' | 'volume_up' | 'volume_down';
 export type MapRemoteCommand =
@@ -460,7 +472,7 @@ export type MapDevice = {
   entity_id: string;
   kind: 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
   room: string | null;
-  floor: 1 | 2 | null;
+  floor: number | null;
   x: number | null;
   y: number | null;
   hero: 0 | 1;
@@ -490,6 +502,7 @@ export type MapCommandResult =
     };
 export type MapMappingDevice = Omit<MapDevice, 'state' | 'extra'> & {
   hidden: boolean;
+  remote_capable: boolean;
   drive_by?: MapRemoteDriveBy;
   placed_by: string | null;
   named_by: string | null;
@@ -533,12 +546,8 @@ export type MapSpellPatch = {
   zone?: string | null;
 };
 export type MapMapping = {
-  floors: {
-    floor: 1 | 2;
-    rooms: MapRoom[];
-  }[];
+  floors: MapFloor[];
   devices: MapMappingDevice[];
-  roomArt: Record<string, MapRoomArt>;
   spells: MapSpell[];
   spellZones: MapSpellZone[];
   spellEntities: MapSpellCandidate[];
@@ -546,18 +555,14 @@ export type MapMapping = {
 export type MapMappingPatch = {
   entity_id: string;
   room?: string | null;
-  floor?: 1 | 2 | null;
-  x?: number | null;
-  y?: number | null;
+  floor?: number | null;
   hero?: 0 | 1;
-  room_x?: number | null;
-  room_y?: number | null;
   hidden?: boolean;
   display_name?: string;
   drive_by?: MapRemoteDriveBy;
 };
 export type HouseModelKind = 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
-export type HouseModelRoom = { id: string; label: string; floor: 1 | 2 };
+export type HouseModelRoom = { id: string; label: string; floor: number };
 export type HouseModelItem = {
   item: string;
   label: string;
@@ -592,20 +597,16 @@ export type HouseModelSaved = {
   entity_id: string;
   display_name: string;
   room: string | null;
-  floor: 1 | 2 | null;
+  floor: number | null;
 };
 export type MapLiveState = {
-  floors: {
-    floor: 1 | 2;
-    rooms: MapRoom[];
-  }[];
+  floors: MapFloor[];
   devices: MapDevice[];
   dogs: {
     room: string;
     at: string | null;
     mode: 'awake' | 'resting' | 'den';
   };
-  roomArt: Record<string, MapRoomArt>;
   spells: MapSpell[];
   spellZones: MapSpellZone[];
 };
@@ -2579,6 +2580,33 @@ export const api = {
     }),
   removeMapSpell: (id: number) =>
     call<{ ok: true }>(`/api/m/map/spells/${id}`, { method: 'DELETE' }),
+  addMapFloor: (name: string) =>
+    call<{ ok: true; floor: MapFloorRow }>('/api/m/map/floors', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  updateMapFloor: (floor: number, patch: { name?: string; direction?: 'up' | 'down' }) =>
+    call<{ ok: true; floor: MapFloorRow }>(`/api/m/map/floors/${floor}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  removeMapFloor: (floor: number) =>
+    call<{ ok: true }>(`/api/m/map/floors/${floor}`, { method: 'DELETE' }),
+  addMapRoom: (label: string, floor: number) =>
+    call<{ ok: true; room: MapRoomRow }>('/api/m/map/rooms', {
+      method: 'POST',
+      body: JSON.stringify({ label, floor }),
+    }),
+  updateMapRoom: (
+    id: string,
+    patch: { label?: string; floor?: number; direction?: 'up' | 'down' },
+  ) =>
+    call<{ ok: true; room: MapRoomRow }>(`/api/m/map/rooms/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  removeMapRoom: (id: string) =>
+    call<{ ok: true }>(`/api/m/map/rooms/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   castMapSpell: (entity_id: string, verb: MapSpellVerb) =>
     call<Record<string, unknown>>('/api/m/map/spells/cast', {
       method: 'POST',

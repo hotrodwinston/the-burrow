@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { MapDevice, MapRemoteCommand } from '../client/src/api.ts';
-import { MAP_PLAN } from '../server/modules/map/plan.ts';
 import {
   MapDeviceControl,
   MapRemoteCard,
@@ -196,7 +195,7 @@ describe("Marauder's Map pin fan model", () => {
       expect(gap.x).toBeGreaterThan(0);
       expect(gap.y).toBeGreaterThan(0);
     }
-    expect(MAP_FLOOR_PIN_GAP.y).toBeCloseTo(44 / (610 * MAP_PLAN.canvas.height / MAP_PLAN.canvas.width) * 100);
+    expect(MAP_FLOOR_PIN_GAP.y).toBeCloseTo(44 / 830 * 100);
     expect(roomPinGap({ w: 100, h: 200 }).y).toBeCloseTo(44 / (830 * 2) * 100);
     expect(roomPinGap({ w: 200, h: 100 }).y).toBeCloseTo(44 / (830 / 2) * 100);
   });

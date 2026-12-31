@@ -52,17 +52,17 @@ const state: MapPanelBlock = {
   floors: [
     {
       floor: 1,
+      name: 'Ground floor',
       rooms: [
         { id: 'kitchen', label: 'Kitchen', cx: 0, cy: 0, temp: 21.4 },
         { id: 'study', label: 'Study', cx: 0, cy: 0 },
         { id: 'porch', label: 'Porch', cx: 0, cy: 0 },
       ],
     },
-    { floor: 2, rooms: [{ id: 'landing', label: 'Landing', cx: 0, cy: 0 }] },
+    { floor: 2, name: 'Upstairs', rooms: [{ id: 'landing', label: 'Landing', cx: 0, cy: 0 }] },
   ],
   devices,
   dogs: { room: 'kitchen', at: null, mode: 'den' },
-  roomArt: {},
   spells: [],
   spellZones: [],
 };
@@ -261,6 +261,30 @@ describe('the wall shell', () => {
     expect(markup).toContain('Ground floor');
     expect(markup).toContain('Upstairs');
     expect(markup).toContain('Quick actions');
+    const custom = renderToStaticMarkup(
+      <WallMap
+        state={{
+          ...state,
+          floors: [{ ...state.floors[0]!, name: 'Attic' }],
+        }}
+        busy={new Set()}
+        ink="rest"
+        round={0}
+        onReplay={() => {}}
+        spellBusy={null}
+        onCast={() => {}}
+        onLamp={() => {}}
+        onSwitch={() => {}}
+        onCamera={() => {}}
+        onMedia={() => {}}
+        card={null}
+        cardPlace={null}
+        lostLine=""
+        refusalLine=""
+      />,
+    );
+    expect(custom).toContain('Attic');
+    expect(custom).not.toContain('Upstairs');
     expect(markup).not.toContain('Marauder');
     expect(markup).not.toContain('Spells');
     expect(markup).not.toContain('parchment');

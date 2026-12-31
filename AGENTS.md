@@ -18,7 +18,7 @@ The one load-bearing idea across the entire database is: **shared household cont
 - **Groceries & Tonight's Dinner (`grocery`)**: shared shopping list items (`grocery_items`) plus one shared dinner line per house day (`grocery_dinners`).
 - **The Calendar (`calendar`)**: shared household schedule (`calendar_events`) and durable countdowns (`calendar_countdowns`, `calendar_countdown_hidden`), with automatic 60-day birthday and holiday countdowns.
 - **Memories & The Daily Burrow (`pensieve`)**: On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo front page (`The Daily Burrow`).
-- **Rooms (`map`)**: a light Material room dashboard — one card per room, grouped by floor, with a control tile per device (`server/modules/map/rooms.ts`, `server/modules/map/plan-v2.ts`), quick actions (`map_spells`), timers, and header weather. The client no longer draws the floorplan SVGs; the Keeper's placement editor and `verify-custom`'s room/SVG parity check still use `client/public/map/plan/rooms/<id>.svg`.
+- **Rooms (`map`)**: a light Material room dashboard — one card per room, grouped by floor, with a control tile per device. Floors and rooms live in SQLite (`map_floors`, `map_rooms`), seeded by `server/modules/map/migrations/013_rooms.sql` and edited in the Keeper's Desk under **Rooms & floors** (`server/modules/map/rooms.ts`). Items live in `map_entities` and keep their room and floor when a room is moved; **Device settings** edits item names, hidden state, hero marks, and remote drive access. **Automations** edits the family quick actions stored in `map_spells`, with timers and header weather. There is no floor-plan geometry, room art, or placement editor.
 
 ### Configurable Family Profile & Zero-Key Demo Mode
 
@@ -118,7 +118,7 @@ Read these carefully before writing a single line of CSS or React in `client/src
 Never claim a customization or feature is complete without running these verification commands and reading their output:
 
 ```bash
-# 1. Validate family.json / family.local.json, Map ROOMS/MAP_PLAN/SVG parity, CSS token rules, AGENTS.md, and TypeScript types:
+# 1. Validate family.json / family.local.json, CSS token rules, AGENTS.md, and TypeScript types:
 bun run verify-custom
 
 # 2. Run the TypeScript compiler check directly (must exit 0 with zero output):

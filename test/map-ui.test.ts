@@ -45,19 +45,10 @@ const state: MapState = {
   dogs: { room: 'living', at: null, mode: 'den' },
   spells: [],
   spellZones: [],
-  roomArt: {
-    kitchen: {
-      crop: { x: 40, y: 40, w: 340, h: 390 },
-      art: '/map/rooms/kitchen.webp',
-    },
-    study: {
-      crop: { x: 30, y: 460, w: 550, h: 160 },
-      art: '/map/rooms/study.webp',
-    },
-  },
   floors: [
     {
       floor: 1,
+      name: 'Ground floor',
       rooms: [
         {
           id: 'kitchen',
@@ -71,6 +62,7 @@ const state: MapState = {
     },
     {
       floor: 2,
+      name: 'Upstairs',
       rooms: [{ id: 'study', label: 'Study', cx: 17, cy: 84 }],
     },
   ],
@@ -557,10 +549,6 @@ describe("Marauder's Map Phase 7 live layer", () => {
     const events: string[] = [];
     const floor = FloorPlan({
       floor: { ...state.floors[1]!, devices: state.devices.slice(1, 3) },
-      dogs: state.dogs,
-      floors: state.floors,
-      roomArt: state.roomArt,
-      renderLabelsAsHtml: false,
       busyDevices: new Set(),
       activeMediaId: null,
       snapshotEntityId: null,
@@ -609,8 +597,9 @@ describe("Marauder's Map Phase 7 live layer", () => {
     expect(html).not.toContain('data-entity-id="binary_sensor.starter_kitchen_motion"');
     expect(html).not.toContain('map-legend');
 
-    const keeper = source('client/src/screens/KeeperMap.tsx');
-    expect(keeper).toContain("import { MapDeviceGlyph } from './Map.tsx'");
+    const rooms = source('client/src/screens/MapRooms.tsx');
+    expect(rooms).toContain('MapRoomsView');
+    expect(rooms).toContain('Rooms & floors');
   });
 
   test('house art and devices are immediately visible with no reveal animation', () => {
