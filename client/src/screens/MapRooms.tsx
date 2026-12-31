@@ -7,7 +7,13 @@ import {
   type MapRoom,
 } from '../api.ts';
 import { kept } from '../kept.ts';
-import { MapAreaLoading, mapAreaMessage } from './MapArea.tsx';
+import {
+  MAP_DEMO_RESET_EVENT,
+  MapAreaLoading,
+  MapDemoBanner,
+  announceMapDemoReset,
+  mapAreaMessage,
+} from './MapArea.tsx';
 
 /**
  * THE ROOM DESK — edit the house's floors and rooms.
@@ -275,7 +281,11 @@ export function MapRoomsArea() {
       .finally(() => setLoaded(true));
   }
 
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+    window.addEventListener(MAP_DEMO_RESET_EVENT, load);
+    return () => window.removeEventListener(MAP_DEMO_RESET_EVENT, load);
+  }, []);
 
   async function run(action: () => Promise<unknown>, done: string): Promise<void> {
     if (busy) return;
@@ -290,6 +300,18 @@ export function MapRoomsArea() {
       setNotice(mapAreaMessage(error, 'The room desk did not answer.'));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resetDemo(): Promise<void> {
+    setNotice(null);
+    try {
+      await api.resetMapDemo();
+      setMapping(await api.mapMapping());
+      setNotice('Sample devices and actions are back.');
+      announceMapDemoReset();
+    } catch (error) {
+      setNotice(mapAreaMessage(error, 'The room desk did not answer.'));
     }
   }
 
@@ -359,11 +381,14 @@ export function MapRoomsArea() {
   };
 
   return (
-    <MapRoomsView
-      mapping={mapping}
-      busy={busy}
-      notice={notice}
-      actions={actions}
-    />
+    <>
+      {mapping.demo ? <MapDemoBanner onReset={resetDemo} /> : null}
+      <MapRoomsView
+        mapping={mapping}
+        busy={busy}
+        notice={notice}
+        actions={actions}
+      />
+    </>
   );
 }

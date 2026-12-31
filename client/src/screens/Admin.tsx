@@ -192,6 +192,12 @@ export function Admin() {
   const areasRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    const followHash = () => setView(adminViewFromHash(window.location.hash));
+    window.addEventListener('hashchange', followHash);
+    return () => window.removeEventListener('hashchange', followHash);
+  }, []);
+
+  useEffect(() => {
     const strip = areasRef.current;
     const tile = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!strip || !tile || strip.scrollWidth <= strip.clientWidth) return;

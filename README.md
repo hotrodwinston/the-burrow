@@ -89,6 +89,16 @@ The wall no longer presents sample data as if it were the house. When an integra
 
 Up to four of the household's scenes, scripts and automations (called quick actions in Rooms) now sit on the front page as a pinned quick-action row, one tap from Goodnight or All lights off, cast through the same wall route Rooms uses. The Keeper's Desk gains **The house** tab: every entity the wall asks for, the openHAB item each one resolved to, what is missing, and a ready-to-paste `BURROW_OPENHAB_ITEMS` block for the gaps.
 
+#### openHAB Actions and Remotes
+
+openHAB has no native scene or script list in The Burrow. An openHAB **item** becomes an Automations candidate when its name ends with `_Scene`, `_Script`, or `_Automation` (for example `Movie_Time_Scene` → `scene.movie_time`). Its label becomes the display name. You can also map a Switch, Dimmer, or Color item to a scene, script, or automation id in `BURROW_OPENHAB_ITEMS`; the item keeps its own device mark and is offered as an action too.
+
+When a family member runs the action, The Burrow sends `ON` to that item. Your openHAB rule must react to `ON`. **Automations** also lists openHAB rules from `/rest/rules` as candidates: add one directly as a new Automation and The Burrow maps it to `rule:<uid>` automatically. A uid with only lowercase letters, digits, and underscores keeps its name, such as `bedtime_rule` → `automation.rule_bedtime_rule`. Other uids get a short stable suffix, so different spellings do not share one Automation id. In **The Keeper's Desk → Automations**, a Keeper can also bind an existing action to an openHAB Switch, Dimmer, or Color item, or to an openHAB rule with `rule:<uid>`. A rule binding runs the rule directly. You can also put `rule:<uid>` in `BURROW_OPENHAB_ITEMS` for a scene, script, or automation id. The house model and doctor list openHAB rules as actions too. The dinner script is always excluded.
+
+Remote control (“Who may drive”) needs a Home Assistant style remote entity beside the media player. openHAB media items do not have that entity, so **Device settings** explains the limit on the row instead of showing a broken control. Use the screen’s own remote or app with openHAB.
+
+The **The house** tab lists every openHAB action item it finds and helps you bind missing actions.
+
 Announcements speak through the integration the house already has: name one text entity with `BURROW_ANNOUNCE_ENTITY`, and whatever rule already drives your speakers says what the Burrow writes to it (`bun server/announce-cli.ts "Dinner is ready"`, or `POST /api/panel/announce` from the wall's networks). No Google API, no model, no microphone.
 
 ---
@@ -146,7 +156,7 @@ bun run dev                      # Start with hot reload
 bun run build                    # Build the React client (client/dist)
 bun run seed                     # Seed initial database from data/family.local.json or data/family.json
 bun run reset-family --yes       # Checkpoint WAL, archive var/burrow.sqlite, and reseed cleanly
-bun run verify-custom            # Validate family config, Map rooms/SVGs, CSS tokens, AGENTS.md, and TypeScript
+bun run verify-custom            # Validate family config, Map rooms, CSS tokens, AGENTS.md, and TypeScript
 bunx tsc --noEmit                # Typecheck server, client, shared, and tools
 bun test                         # Run the test suite
 bun run export                   # Export all durable tables to human-readable Markdown/JSON

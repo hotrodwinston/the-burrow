@@ -24,10 +24,13 @@ import { badRequest } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import {
   deriveItemEntities,
+  isOpenHabTarget,
   openHabConfig,
   openHabItemMap,
+  readOpenHabRules,
   stateFromItem,
   type OpenHabItem,
+  type OpenHabRuleTarget,
 } from './openhab.ts';
 import { deriveMapKind } from './modules/map/seed.ts';
 import { findRoom, listRooms } from './modules/map/rooms.ts';
@@ -35,6 +38,7 @@ import { saveIntegrationSettings } from './integrations.ts';
 
 /** The kinds the map can draw. A kind with no mark is an item the wall ignores. */
 export type HouseModelKind = 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
+export type HouseActionDomain = 'scene' | 'script' | 'automation';
 
 export type HouseModelRoom = { id: string; label: string; floor: number };
 
@@ -53,6 +57,8 @@ export type HouseModelItem = {
   /** The mark the wall gives this item, or null when the wall does not draw it. */
   entity_id: string | null;
   kind: HouseModelKind | null;
+  /** An Automation action this item can run, or null when it is not one. */
+  action: HouseActionDomain | null;
   /** The mark's room on the map, or null while it is unsorted. */
   room: string | null;
   /** The mark's name on the map, or null when no row exists yet. */
@@ -68,9 +74,25 @@ export type HouseModel = {
   problem: string | null;
   rooms: HouseModelRoom[];
   items: HouseModelItem[];
-  counts: { items: number; drawable: number; placed: number };
+  /** openHAB rules, which can be added directly as Automations. */
+  rules: OpenHabRuleTarget[];
+  counts: { items: number; drawable: number; placed: number; actions: number };
   checked_at: string;
 };
+
+export type OpenHabActionTargetItem = { name: string; label: string; type: string };
+export type OpenHabActionTargetRule = OpenHabRuleTarget;
+export type OpenHabActionTargets = {
+  transport: 'openhab' | 'home-assistant' | 'demo';
+  reachable: boolean | null;
+  problem: string | null;
+  items: OpenHabActionTargetItem[];
+  rules: OpenHabActionTargetRule[];
+};
+
+/** openHAB target types that accept an ON command. */
+const ACTION_ITEM_TYPES = new Set(['Switch', 'Dimmer', 'Color']);
+const ACTION_ENTITY = /^(scene|script|automation)\.[a-z0-9_]+$/;
 
 type ModelItem = OpenHabItem & {
   /** openHAB's semantic class, e.g. `Location_Indoor_Room_Kitchen`. */
@@ -285,6 +307,18 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
     problem = problem ?? 'BURROW_OPENHAB_ITEMS is not valid JSON of entity ids to item names';
   }
 
+  let rules: OpenHabRuleTarget[] = [];
+  if (config && !model.problem) {
+    const readRules = await readOpenHabRules(
+      config.baseUrl,
+      config.token,
+      options.fetchImpl ?? fetch,
+      options.timeoutMs ?? ITEMS_TIMEOUT_MS,
+    );
+    rules = readRules.rules;
+    if (readRules.problem) problem = problem ?? readRules.problem;
+  }
+
   const byName = new Map(model.items.map((item) => [item.name, item]));
   const derived = deriveItemEntities(
     model.items.map((item) => ({ name: item.name, type: item.type, label: item.label })),
@@ -297,7 +331,9 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
     .map((item) => {
       const location = locationOf(item, byName);
       const entityId = derived.get(item.name) ?? null;
-      const kind = kindFor(item, entityId, at);
+      const actionMatch = entityId ? ACTION_ENTITY.exec(entityId) : null;
+      const action = actionMatch ? actionMatch[1] as HouseActionDomain : null;
+      const kind = action ? null : kindFor(item, entityId, at);
       const row = entityId ? rows.get(entityId) : undefined;
       return {
         item: item.name,
@@ -308,9 +344,10 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
         semantics_class: semanticClass(item) as HouseModelItem['semantics_class'],
         entity_id: entityId,
         kind,
+        action,
         room: row?.room ?? null,
         display_name: row?.display_name ?? null,
-        mapped: entityId ? explicitEntities.has(entityId) : false,
+        mapped: entityId ? explicitEntities.has(entityId) && overrides[entityId] === item.name : false,
       };
     })
     .sort((a, b) => {
@@ -325,10 +362,12 @@ export async function houseModel(db: DB, options: ModelOptions = {}): Promise<Ho
     problem,
     rooms: listRooms(db).map((room) => ({ id: room.id, label: room.label, floor: room.floor })),
     items,
+    rules,
     counts: {
       items: items.length,
-      drawable: items.filter((item) => item.entity_id !== null).length,
+      drawable: items.filter((item) => item.kind !== null).length,
       placed: items.filter((item) => item.room !== null).length,
+      actions: items.filter((item) => item.action !== null).length,
     },
     checked_at: at,
   };
@@ -463,5 +502,101 @@ function itemMapSafely(env: Record<string, string | undefined>): Record<string, 
   } catch {
     return {};
   }
+}
+
+/**
+ * What a Keeper can bind an Automation action to: Switch/Dimmer/Color items
+ * (which take ON) and openHAB rules (which run directly).
+ */
+export async function openHabActionTargets(options: ModelOptions = {}): Promise<OpenHabActionTargets> {
+  const env = options.env ?? process.env;
+  const { model, config } = await readModel(options);
+  const transport = transportOf(env);
+  if (!config) {
+    return {
+      transport,
+      reachable: transport === 'openhab' ? false : null,
+      problem: null,
+      items: [],
+      rules: [],
+    };
+  }
+  const byName = new Map(model.items.map((item) => [item.name, item]));
+  const items = model.items
+    .filter((item) => ACTION_ITEM_TYPES.has(item.type) && semanticClass(item) !== 'Location')
+    .map((item) => ({
+      name: item.name,
+      label: item.label?.trim() || byName.get(item.name)?.name || item.name,
+      type: item.type,
+    }))
+    .toSorted((left, right) => left.label.localeCompare(right.label) || left.name.localeCompare(right.name));
+
+  let rules: OpenHabActionTargetRule[] = [];
+  let problem = model.problem;
+  if (!model.problem) {
+    const read = await readOpenHabRules(
+      config.baseUrl,
+      config.token,
+      options.fetchImpl ?? fetch,
+      options.timeoutMs ?? ITEMS_TIMEOUT_MS,
+    );
+    rules = read.rules;
+    if (read.problem) problem = problem ?? read.problem;
+  }
+  return {
+    transport,
+    reachable: model.problem === null,
+    problem,
+    items,
+    rules,
+  };
+}
+
+export type HouseActionBinding = {
+  entity_id: string;
+  target: string | null;
+};
+
+/** Bind one Automation action to an openHAB item or rule in BURROW_OPENHAB_ITEMS. */
+export async function bindHouseAction(
+  db: DB,
+  input: unknown,
+  options: ModelOptions = {},
+): Promise<HouseActionBinding> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw badRequest('say which action to bind');
+  }
+  const { entity_id: rawEntity, target: rawTarget } = input as Record<string, unknown>;
+  if (typeof rawEntity !== 'string' || !ACTION_ENTITY.test(rawEntity)) {
+    throw badRequest('entity_id must be a scene, script, or automation');
+  }
+  if (rawTarget !== null && (typeof rawTarget !== 'string' || !isOpenHabTarget(rawTarget))) {
+    throw badRequest('target must be an openHAB item, rule:<uid>, or null');
+  }
+  const target = rawTarget as string | null;
+  if (target !== null) {
+    const available = await openHabActionTargets(options);
+    if (available.reachable !== true) {
+      throw badRequest(
+        available.problem
+          ? `openHAB could not be read, so nothing was changed: ${available.problem}`
+          : 'openHAB could not be reached, so nothing was changed',
+      );
+    }
+    if (target.startsWith('rule:')) {
+      const uid = target.slice('rule:'.length);
+      if (!available.rules.some((rule) => rule.uid === uid)) {
+        throw badRequest('openHAB does not have that rule');
+      }
+    } else if (!available.items.some((item) => item.name === target)) {
+      throw badRequest('choose an openHAB Switch, Dimmer, or Color item, or a rule');
+    }
+  }
+  const env = options.env ?? process.env;
+  const map = { ...itemMapSafely(env) };
+  if (target === null) delete map[rawEntity];
+  else map[rawEntity] = target;
+  saveIntegrationSettings(db, { set: { BURROW_OPENHAB_ITEMS: JSON.stringify(map) }, clear: [] }, env);
+  return { entity_id: rawEntity, target };
 }
 

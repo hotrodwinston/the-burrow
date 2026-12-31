@@ -82,6 +82,29 @@
 .hm-id { min-width: 260px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hm-room { min-width: 160px; }
 .hm-save { white-space: nowrap; }
+.hm-rules { margin-top: var(--sp-6); }
+.hm-rules h3 { margin: 0 0 var(--sp-2); }
+.hm-rule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.hm-rule-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+.hm-rule-row:first-child { border-top: 0; }
+.hm-rule-main { display: grid; gap: 2px; min-width: 0; }
+.hm-rule-main code { color: var(--ink-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.hm-rule-row a { white-space: nowrap; }
 .hm-sr {
   position: absolute;
   width: 1px;

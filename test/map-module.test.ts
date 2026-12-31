@@ -169,6 +169,7 @@ describe("Marauder's Map registry contract", () => {
       'map/dog-sightings.json',
       'map/floors.json',
       'map/rooms.json',
+      'map/meta.json',
     ]);
     expect(JSON.parse(exported[0]?.content ?? '')).toEqual({
       coordinate_system: 'rooms-v1',
@@ -255,6 +256,12 @@ describe("Marauder's Map registry contract", () => {
       {
         method: 'POST',
         path: '/mapping/refresh',
+        scope: 'map:write',
+        admin: true,
+      },
+      {
+        method: 'POST',
+        path: '/demo/reset',
         scope: 'map:write',
         admin: true,
       },

@@ -537,6 +537,8 @@ export type MapSpellCandidate = {
   entity_id: string;
   display_name: string;
   domain: 'scene' | 'script' | 'automation';
+  /** Set when this candidate is an openHAB rule rather than a state entity. */
+  rule_uid?: string;
 };
 export type MapSpellPatch = {
   display_name?: string;
@@ -551,6 +553,8 @@ export type MapMapping = {
   spells: MapSpell[];
   spellZones: MapSpellZone[];
   spellEntities: MapSpellCandidate[];
+  demo?: boolean;
+  openhab?: { bound: Record<string, string> } | null;
 };
 export type MapMappingPatch = {
   entity_id: string;
@@ -562,6 +566,7 @@ export type MapMappingPatch = {
   drive_by?: MapRemoteDriveBy;
 };
 export type HouseModelKind = 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
+export type HouseActionDomain = 'scene' | 'script' | 'automation';
 export type HouseModelRoom = { id: string; label: string; floor: number };
 export type HouseModelItem = {
   item: string;
@@ -572,10 +577,12 @@ export type HouseModelItem = {
   semantics_class: 'Location' | 'Equipment' | 'Point' | null;
   entity_id: string | null;
   kind: HouseModelKind | null;
+  action: HouseActionDomain | null;
   room: string | null;
   display_name: string | null;
   mapped: boolean;
 };
+export type HouseModelRule = { uid: string; name: string; tags: string[]; entity_id: string };
 export type HouseModel = {
   transport: 'openhab' | 'home-assistant' | 'demo';
   base_url: string | null;
@@ -583,9 +590,20 @@ export type HouseModel = {
   problem: string | null;
   rooms: HouseModelRoom[];
   items: HouseModelItem[];
-  counts: { items: number; drawable: number; placed: number };
+  rules: HouseModelRule[];
+  counts: { items: number; drawable: number; placed: number; actions: number };
   checked_at: string;
 };
+export type OpenHabActionTargetItem = { name: string; label: string; type: string };
+export type OpenHabActionTargetRule = { uid: string; name: string; tags: string[]; entity_id: string };
+export type OpenHabActionTargets = {
+  transport: 'openhab' | 'home-assistant' | 'demo';
+  reachable: boolean | null;
+  problem: string | null;
+  items: OpenHabActionTargetItem[];
+  rules: OpenHabActionTargetRule[];
+};
+export type HouseActionBinding = { entity_id: string; target: string | null };
 export type HouseModelSave = {
   item: string;
   entity_id: string;
@@ -2580,6 +2598,8 @@ export const api = {
     }),
   removeMapSpell: (id: number) =>
     call<{ ok: true }>(`/api/m/map/spells/${id}`, { method: 'DELETE' }),
+  resetMapDemo: () =>
+    call<{ ok: true }>('/api/m/map/demo/reset', { method: 'POST' }),
   addMapFloor: (name: string) =>
     call<{ ok: true; floor: MapFloorRow }>('/api/m/map/floors', {
       method: 'POST',
@@ -3324,6 +3344,12 @@ export const api = {
   adminKeeperLogin: () => call<KeeperLoginState>('/api/admin/keeper-login'),
   adminIntegrations: () => call<IntegrationsStatus>('/api/admin/integrations'),
   adminHouseModel: () => call<HouseModel>('/api/admin/house/model'),
+  adminOpenHabActions: () => call<OpenHabActionTargets>('/api/admin/house/actions'),
+  adminBindHouseAction: (entityId: string, target: string | null) =>
+    call<HouseActionBinding>('/api/admin/house/action', {
+      method: 'PUT',
+      body: JSON.stringify({ entity_id: entityId, target }),
+    }),
   adminPlaceHouseModel: (input: HouseModelSave) =>
     call<HouseModelSaved>('/api/admin/house/model', {
       method: 'PUT',

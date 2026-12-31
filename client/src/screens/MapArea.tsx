@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { MapMappingDevice } from '../api.ts';
 import { Masthead } from '../ui.tsx';
 import '../map-admin.css';
@@ -14,6 +15,38 @@ export const MAP_KIND_WORDS: Record<MapMappingDevice['kind'], string> = {
 
 export function mapAreaMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
+}
+
+export const MAP_DEMO_RESET_EVENT = 'burrow:map-demo-reset';
+
+/** Tell every mounted map admin pane to read the restored sample copy again. */
+export function announceMapDemoReset(): void {
+  window.dispatchEvent(new Event(MAP_DEMO_RESET_EVENT));
+}
+
+export function MapDemoBanner({ onReset }: { onReset: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <aside className="card ad-card map-demo-banner" role="note">
+      <p>
+        <strong>Sample house is active.</strong> Edits stay in this copy. Sample actions
+        do not control real devices.
+      </p>
+      <button
+        type="button"
+        className="ad-button btn btn-quiet"
+        disabled={busy}
+        onClick={() => {
+          if (busy) return;
+          if (!window.confirm('Restore the sample devices and actions? This removes changes made in this demo copy.')) return;
+          setBusy(true);
+          void onReset().finally(() => setBusy(false));
+        }}
+      >
+        {busy ? 'Restoring…' : 'Restore sample data'}
+      </button>
+    </aside>
+  );
 }
 
 export function MapAreaLoading({

@@ -56,6 +56,10 @@
 .hd-row[data-found='false'] .hd-chip { color: var(--kit-note-red); border-color: var(--kit-note-red); }
 .hd-meta { color: var(--ink-2); font-size: 13px; }
 
+.hd-actions { margin: 0 0 var(--sp-4); }
+.hd-actions h3 { margin: 0 0 var(--sp-2); }
+.hd-actions .hd-list { margin-bottom: 0; }
+
 .hd-fix { padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .hd-fix h3 { margin: 0 0 var(--sp-2); }
 .hd-fix p { margin: 0 0 var(--sp-3); color: var(--ink-2); max-width: 72ch; }

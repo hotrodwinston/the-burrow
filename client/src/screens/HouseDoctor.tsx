@@ -21,6 +21,13 @@ type DoctorEntity = {
   type: string | null;
 };
 
+type DoctorAction = {
+  item: string;
+  label: string;
+  entity_id: string;
+  domain: 'scene' | 'script' | 'automation';
+};
+
 type Doctor = {
   transport: 'openhab' | 'home-assistant' | 'demo';
   base_url: string | null;
@@ -29,6 +36,7 @@ type Doctor = {
   problem: string | null;
   counts: { requested: number; found: number; missing: number };
   entities: DoctorEntity[];
+  actions: DoctorAction[];
   checked_at: string;
 };
 
@@ -105,6 +113,7 @@ export function HouseDoctorArea() {
       <p className="hd-intro">
         Every light, scene, speaker and weather reading the wall asks this house for, the openHAB item it
         looks for, and whether openHAB has it. A wrong name here is a control that does nothing.
+        Scene, script, and automation items and openHAB rules openHAB has are listed below so you can add them in Automations.
       </p>
 
       <div className="hd-bar">
@@ -160,11 +169,45 @@ export function HouseDoctorArea() {
                     {entity.exists === true ? (
                       <span className="hd-meta">{entity.type || 'item'}{entity.state ? ` · ${entity.state}` : ''}</span>
                     ) : null}
+                    {entity.source === 'spell' && entity.exists === false ? (
+                      <span className="hd-meta">
+                        {entity.item.startsWith('rule:')
+                          ? 'Check this openHAB rule exists, or bind a different target in Automations.'
+                          : 'Create this item and let a rule react to ON, or bind a rule in Automations.'}
+                      </span>
+                    ) : null}
                   </div>
                 </li>
               ))}
             </ul>
           )}
+
+          <section className="hd-actions" aria-labelledby="hd-actions-heading">
+            <h3 id="hd-actions-heading">OpenHAB actions and rules found</h3>
+            {data.actions.length > 0 ? (
+              <ul className="hd-list">
+                {data.actions.map((action) => (
+                  <li key={`${action.item}:${action.entity_id}`} className="hd-row">
+                    <div className="hd-row-main">
+                      <b>{action.label}</b>
+                      <code>{action.item}</code>
+                      <span className="hd-entity">{action.entity_id}</span>
+                    </div>
+                    <div className="hd-row-side">
+                      <span className="hd-chip">{action.domain}</span>
+                      <a href="/admin#automations">Add in Automations</a>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="hd-note">
+                {data.transport === 'openhab'
+                  ? 'No scene, script, or automation items found. Name an item MovieTime_Scene, Bedtime_Script, or Porch_Automation, or bind an openHAB rule directly in Automations.'
+                  : 'Connect openHAB to see its action items here.'}
+              </p>
+            )}
+          </section>
 
           {data.counts.missing > 0 ? (
             <div className="hd-fix">

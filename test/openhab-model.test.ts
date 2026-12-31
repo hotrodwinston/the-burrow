@@ -9,8 +9,14 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { openDb, type DB } from '../server/db.ts';
 import { allMigrations } from '../server/modules/index.ts';
-import { houseModel, placeHouseModelItem } from '../server/openhab-model.ts';
+import {
+  bindHouseAction,
+  houseModel,
+  openHabActionTargets,
+  placeHouseModelItem,
+} from '../server/openhab-model.ts';
 import type { Actor } from '../server/auth.ts';
+import { openHabRuleEntityId } from '../server/openhab.ts';
 
 const ENV = {
   BURROW_OPENHAB_URL: 'http://openhab.local:8080',
@@ -51,11 +57,20 @@ const ITEMS: Fixture[] = [
   { name: 'EntryDoor', type: 'Group', label: 'Front Door', groupNames: ['Entry'], semantics: 'Equipment_Door' },
   { name: 'FrontDoorContact', type: 'Contact', label: 'Front Door Contact', groupNames: ['EntryDoor'], semantics: 'Point_Status' },
   { name: 'SystemMessage', type: 'String', label: 'System Message' },
+  { name: 'MovieTime_Scene', type: 'Switch', label: 'Movie Time' },
 ];
 
-function openhab(items: Fixture[] = ITEMS): typeof fetch {
+const RULES = [{
+  uid: 'bedtime_rule',
+  name: 'Bedtime Rule',
+  tags: ['Automation'],
+  entity_id: 'automation.rule_bedtime_rule',
+}];
+
+function openhab(items: Fixture[] = ITEMS, rules = RULES): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url.includes('/rest/rules')) return Response.json(rules);
     if (!url.includes('/rest/items')) throw new Error(`unexpected call ${url}`);
     return new Response(JSON.stringify(items.map((item) => ({
       name: item.name,
@@ -121,6 +136,18 @@ describe('the model page names every item and the room openHAB puts it in', () =
     expect(text.location).toBeNull();
     expect(model.counts.items).toBe(ITEMS.length);
     expect(model.rooms.some((room) => room.id === 'kitchen')).toBe(true);
+  });
+
+  test('a scene item is an Automations candidate, not a map device', async () => {
+    const db = house();
+    const model = await houseModel(db, { env: ENV, fetchImpl: openhab() });
+
+    const action = model.items.find((item) => item.item === 'MovieTime_Scene')!;
+    expect(action.entity_id).toBe('scene.movie_time');
+    expect(action.action).toBe('scene');
+    expect(action.kind).toBeNull();
+    expect(model.counts.actions).toBe(1);
+    expect(model.counts.drawable).toBe(4);
   });
 
   test('a placed mark shows the room and name already saved for it', async () => {
@@ -244,6 +271,8 @@ describe('a save writes the mark and the item together', () => {
       .rejects.toThrow('openHAB does not have that item');
     await expect(placeHouseModelItem(db, KEEPER, { ...base, item: 'SystemMessage' }, { env: ENV, fetchImpl: openhab() }))
       .rejects.toThrow('the wall does not draw this kind of item');
+    await expect(placeHouseModelItem(db, KEEPER, { ...base, item: 'MovieTime_Scene' }, { env: ENV, fetchImpl: openhab() }))
+      .rejects.toThrow('the wall does not draw this kind of item');
     await expect(placeHouseModelItem(db, KEEPER, { ...base, display_name: '  ' }, { env: ENV, fetchImpl: openhab() }))
       .rejects.toThrow('the name is required');
 
@@ -312,6 +341,124 @@ describe('a save writes the mark and the item together', () => {
     }, { env, fetchImpl: down })).rejects.toThrow('openHAB could not be reached');
 
     expect(db.query<{ one: number }, []>('SELECT 1 AS one FROM map_entities').get()).toBeNull();
+    expect(env.BURROW_OPENHAB_ITEMS).toBeUndefined();
+  });
+});
+
+describe('Automations bind to openHAB items and rules', () => {
+  test('the picker list has ON-capable items and openHAB rules', async () => {
+    const targets = await openHabActionTargets({ env: ENV, fetchImpl: openhab() });
+    expect(targets.reachable).toBe(true);
+    expect(targets.items.map((item) => item.name)).toEqual([
+      'KitchenCeilingLight',
+      'LivingLamp',
+      'MovieTime_Scene',
+    ]);
+    expect(targets.rules).toEqual(RULES);
+  });
+
+  test('the house model lists openHAB rules with a stable automation id', async () => {
+    const db = house();
+    const model = await houseModel(db, { env: ENV, fetchImpl: openhab() });
+    expect(model.rules).toEqual(RULES);
+    expect(model.rules[0]).toMatchObject({
+      uid: 'bedtime_rule',
+      entity_id: 'automation.rule_bedtime_rule',
+    });
+  });
+
+  test('different openHAB rule uids never share one Automation id', () => {
+    const uids = [
+      'bedtime_rule',
+      'bedtime-rule',
+      'bedtime.rule',
+      'Bedtime_Rule',
+      'bedtime__rule',
+      'movie_night',
+      'movie-night',
+      'movie.night',
+      'Movie_Night',
+    ];
+    const ids = uids.map(openHabRuleEntityId);
+    expect(new Set(ids).size).toBe(uids.length);
+    expect(openHabRuleEntityId('bedtime_rule')).toBe('automation.rule_bedtime_rule');
+    expect(openHabRuleEntityId('movie-night')).toMatch(/^automation\.rule_movie_night_[0-9a-f]{8}$/);
+    expect(openHabRuleEntityId('movie.night')).toMatch(/^automation\.rule_movie_night_[0-9a-f]{8}$/);
+    for (const id of ids) expect(id).toMatch(/^automation\.rule_[a-z0-9_]+$/);
+  });
+
+  test('binding stores item and rule targets and can be cleared', async () => {
+    const db = house();
+    const env: Record<string, string | undefined> = { ...ENV, BURROW_OPENHAB_ITEMS: '{"light.study":"Study_Light"}' };
+    expect(await bindHouseAction(db, {
+      entity_id: 'scene.movie_time',
+      target: 'MovieTime_Scene',
+    }, { env, fetchImpl: openhab() })).toEqual({
+      entity_id: 'scene.movie_time',
+      target: 'MovieTime_Scene',
+    });
+    expect(await bindHouseAction(db, {
+      entity_id: 'script.bedtime',
+      target: 'rule:bedtime_rule',
+    }, { env, fetchImpl: openhab() })).toEqual({
+      entity_id: 'script.bedtime',
+      target: 'rule:bedtime_rule',
+    });
+    expect(JSON.parse(env.BURROW_OPENHAB_ITEMS!)).toEqual({
+      'light.study': 'Study_Light',
+      'scene.movie_time': 'MovieTime_Scene',
+      'script.bedtime': 'rule:bedtime_rule',
+    });
+
+    expect(await bindHouseAction(db, {
+      entity_id: 'scene.movie_time',
+      target: null,
+    }, { env, fetchImpl: openhab() })).toEqual({
+      entity_id: 'scene.movie_time',
+      target: null,
+    });
+    expect(JSON.parse(env.BURROW_OPENHAB_ITEMS!)).toEqual({
+      'light.study': 'Study_Light',
+      'script.bedtime': 'rule:bedtime_rule',
+    });
+  });
+
+  test('binding an action to a device item does not turn that item into an action', async () => {
+    const db = house();
+    const env: Record<string, string | undefined> = {
+      ...ENV,
+      BURROW_OPENHAB_ITEMS: '{"scene.movie_time":"LivingLamp","script.bedtime":"rule:bedtime_rule"}',
+    };
+    const model = await houseModel(db, { env, fetchImpl: openhab() });
+    const lamp = model.items.find((item) => item.item === 'LivingLamp')!;
+    expect(lamp.entity_id).toBe('light.living_room_lamp');
+    expect(lamp.kind).toBe('light');
+    expect(lamp.action).toBeNull();
+    expect(lamp.mapped).toBe(false);
+    expect(model.items.find((item) => item.item === 'MovieTime_Scene')!.mapped).toBe(false);
+    expect(model.counts.actions).toBe(1);
+  });
+
+  test('binding refuses unknown targets and leaves the map unchanged', async () => {
+    const db = house();
+    const env: Record<string, string | undefined> = { ...ENV };
+    await expect(bindHouseAction(db, {
+      entity_id: 'scene.movie_time',
+      target: 'Missing_Item',
+    }, { env, fetchImpl: openhab() })).rejects.toThrow('choose an openHAB Switch, Dimmer, or Color item, or a rule');
+    await expect(bindHouseAction(db, {
+      entity_id: 'scene.movie_time',
+      target: 'rule:missing_rule',
+    }, { env, fetchImpl: openhab() })).rejects.toThrow('openHAB does not have that rule');
+    await expect(bindHouseAction(db, {
+      entity_id: 'light.kitchen',
+      target: 'MovieTime_Scene',
+    }, { env, fetchImpl: openhab() })).rejects.toThrow('entity_id must be a scene, script, or automation');
+    const down = (async () => new Response('no', { status: 503 })) as unknown as typeof fetch;
+    await expect(bindHouseAction(db, {
+      entity_id: 'scene.movie_time',
+      target: 'MovieTime_Scene',
+    }, { env, fetchImpl: down })).rejects.toThrow('openHAB could not be read, so nothing was changed');
     expect(env.BURROW_OPENHAB_ITEMS).toBeUndefined();
   });
 });

@@ -9,7 +9,14 @@ import {
 } from '../api.ts';
 import { kept } from '../kept.ts';
 import { MapDeviceGlyph } from './Map.tsx';
-import { MAP_KIND_WORDS, MapAreaLoading, mapAreaMessage } from './MapArea.tsx';
+import {
+  MAP_DEMO_RESET_EVENT,
+  MAP_KIND_WORDS,
+  MapAreaLoading,
+  MapDemoBanner,
+  announceMapDemoReset,
+  mapAreaMessage,
+} from './MapArea.tsx';
 
 /**
  * THE DEVICE DESK — edit how each smart home item appears on the family map.
@@ -30,11 +37,13 @@ function DeviceRow({
   device,
   roomLabel,
   busy,
+  openhab,
   actions,
 }: {
   device: MapMappingDevice;
   roomLabel: string;
   busy: boolean;
+  openhab: boolean;
   actions: MapDeviceActions;
 }) {
   const [name, setName] = useState(device.display_name);
@@ -129,6 +138,22 @@ function DeviceRow({
             </select>
           </label>
         ) : null}
+        {device.room === null ? (
+          <a
+            className="ad-button btn btn-quiet"
+            href="/map/keeper"
+            aria-label={`Assign a room for ${device.display_name}`}
+          >
+            Assign a room
+          </a>
+        ) : null}
+        {device.kind === 'media' && !device.remote_capable ? (
+          <p className="map-device-note">
+            {openhab
+              ? 'Remote control is not available with openHAB. Use the screen’s own remote or app.'
+              : 'This screen has no remote.'}
+          </p>
+        ) : null}
       </div>
     </li>
   );
@@ -145,6 +170,8 @@ export function MapDevicesView({
   notice?: string | null;
   actions: MapDeviceActions;
 }) {
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState<'all' | MapMappingDevice['kind']>('all');
   const roomLabels = new Map<string, string>();
   for (const floor of mapping.floors) {
     for (const room of floor.rooms) roomLabels.set(room.id, room.label);
@@ -153,6 +180,16 @@ export function MapDevicesView({
     left.display_name.localeCompare(right.display_name)
     || left.entity_id.localeCompare(right.entity_id)
   ));
+  const needle = query.trim().toLowerCase();
+  const shown = devices.filter((device) => {
+    if (kind !== 'all' && device.kind !== kind) return false;
+    if (!needle) return true;
+    const room = device.room === null ? 'No room yet' : roomLabels.get(device.room) ?? device.room;
+    return device.display_name.toLowerCase().includes(needle)
+      || device.entity_id.toLowerCase().includes(needle)
+      || room.toLowerCase().includes(needle);
+  });
+  const openhab = mapping.openhab !== null && mapping.openhab !== undefined;
   return (
     <section className="ad-section ad-map-rooms map-devices" aria-labelledby="ad-map-devices-heading">
       <header className="ad-section-head">
@@ -169,18 +206,47 @@ export function MapDevicesView({
         </p>
       </header>
       {notice ? <p className="map-rooms-notice" role="status">{notice}</p> : null}
+      {devices.length > 0 ? (
+        <section className="card ad-card map-device-filters" aria-label="Filter devices">
+          <label className="ad-field">
+            <span>Find an item</span>
+            <input
+              type="search"
+              value={query}
+              placeholder="name, id, or room…"
+              onChange={(event) => setQuery(event.currentTarget.value)}
+            />
+          </label>
+          <label className="ad-field">
+            <span>Kind</span>
+            <select
+              value={kind}
+              onChange={(event) => setKind(event.currentTarget.value as 'all' | MapMappingDevice['kind'])}
+            >
+              <option value="all">All kinds</option>
+              {(Object.keys(MAP_KIND_WORDS) as MapMappingDevice['kind'][]).map((entry) => (
+                <option key={entry} value={entry}>{MAP_KIND_WORDS[entry]}</option>
+              ))}
+            </select>
+          </label>
+          <span className="meta">{shown.length} of {devices.length} {devices.length === 1 ? 'item' : 'items'}</span>
+        </section>
+      ) : null}
       {devices.length === 0 ? (
         <p className="card ad-card map-devices-empty">
           No smart home items yet. Ask the house to bring its items in.
         </p>
+      ) : shown.length === 0 ? (
+        <p className="card ad-card map-devices-empty">No items match this search.</p>
       ) : (
         <ul className="map-device-list">
-          {devices.map((device) => (
+          {shown.map((device) => (
             <DeviceRow
               key={device.entity_id}
               device={device}
               roomLabel={device.room === null ? 'No room yet' : roomLabels.get(device.room) ?? device.room}
               busy={busyEntity !== null}
+              openhab={openhab}
               actions={actions}
             />
           ))}
@@ -207,7 +273,23 @@ export function MapDevicesArea() {
       .finally(() => setLoaded(true));
   }
 
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+    window.addEventListener(MAP_DEMO_RESET_EVENT, load);
+    return () => window.removeEventListener(MAP_DEMO_RESET_EVENT, load);
+  }, []);
+
+  async function resetDemo(): Promise<void> {
+    setNotice(null);
+    try {
+      await api.resetMapDemo();
+      setMapping(await api.mapMapping());
+      setNotice('Sample devices and actions are back.');
+      announceMapDemoReset();
+    } catch (error) {
+      setNotice(mapAreaMessage(error, 'The device desk did not answer.'));
+    }
+  }
 
   async function update(
     device: MapMappingDevice,
@@ -289,11 +371,14 @@ export function MapDevicesArea() {
   };
 
   return (
-    <MapDevicesView
-      mapping={mapping}
-      busyEntity={busyEntity}
-      notice={notice}
-      actions={actions}
-    />
+    <>
+      {mapping.demo ? <MapDemoBanner onReset={resetDemo} /> : null}
+      <MapDevicesView
+        mapping={mapping}
+        busyEntity={busyEntity}
+        notice={notice}
+        actions={actions}
+      />
+    </>
   );
 }

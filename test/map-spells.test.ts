@@ -4,7 +4,7 @@ import {
   expect,
   test,
 } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createElement } from 'react';
@@ -18,6 +18,7 @@ import {
   type HAState,
 } from '../server/modules/map/ha.ts';
 import { configureMapHomeAssistant } from '../server/modules/map/index.ts';
+import { OpenHabClient } from '../server/openhab.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import type {
@@ -343,6 +344,74 @@ describe("Marauder's Map spells registry", () => {
     }
   });
 
+  test('a Keeper can add an openHAB rule directly as an Automation and run it', async () => {
+    const originalFetch = globalThis.fetch;
+    const ruleCalls: string[] = [];
+    const rules = [{ uid: 'bedtime_rule', name: 'Bedtime Rule', tags: ['Automation'] }];
+    const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/rest/items') return Response.json([]);
+      if (url.pathname === '/rest/rules') return Response.json(rules);
+      if (url.pathname === '/rest/rules/bedtime_rule/runnow' && init?.method === 'POST') {
+        ruleCalls.push(`${init.method} ${url.pathname}`);
+        return Response.json({ ok: true });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+    const previous = {
+      url: process.env.BURROW_OPENHAB_URL,
+      token: process.env.BURROW_OPENHAB_TOKEN,
+      items: process.env.BURROW_OPENHAB_ITEMS,
+    };
+    process.env.BURROW_OPENHAB_URL = 'http://openhab.fixture:8080';
+    process.env.BURROW_OPENHAB_TOKEN = 'oh.fixture-token';
+    delete process.env.BURROW_OPENHAB_ITEMS;
+    globalThis.fetch = mockFetch;
+    const app = appWithPeople();
+    const alex = cookieFor(app, 'Alex');
+    try {
+      configureMapHomeAssistant(new OpenHabClient('http://openhab.fixture:8080', 'oh.fixture-token', {
+        fetch: mockFetch,
+        items: {},
+      }) as unknown as HomeAssistantClient);
+      const added = await mapRequest(app, alex, '/spells', {
+        method: 'POST',
+        body: { entity_id: 'automation.rule_bedtime_rule' },
+      });
+      expect(added.status).toBe(200);
+      expect(await added.json()).toMatchObject({
+        entity_id: 'automation.rule_bedtime_rule',
+        display_name: 'Bedtime Rule',
+      });
+      expect(JSON.parse(process.env.BURROW_OPENHAB_ITEMS!)).toEqual({
+        'automation.rule_bedtime_rule': 'rule:bedtime_rule',
+      });
+      configureMapHomeAssistant(new OpenHabClient('http://openhab.fixture:8080', 'oh.fixture-token', {
+        fetch: mockFetch,
+        items: JSON.parse(process.env.BURROW_OPENHAB_ITEMS!) as Record<string, string>,
+      }) as unknown as HomeAssistantClient);
+      const mapping = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(mapping.openhab.bound['automation.rule_bedtime_rule']).toBe('rule:bedtime_rule');
+      const cast = await mapRequest(app, alex, '/spells/cast', {
+        method: 'POST',
+        body: { entity_id: 'automation.rule_bedtime_rule', verb: 'automation.trigger' },
+      });
+      expect(cast.status).toBe(200);
+      expect(await cast.json()).toEqual({ ok: true });
+      expect(ruleCalls).toEqual(['POST /rest/rules/bedtime_rule/runnow']);
+    } finally {
+      configureMapHomeAssistant(null);
+      globalThis.fetch = originalFetch;
+      if (previous.url === undefined) delete process.env.BURROW_OPENHAB_URL;
+      else process.env.BURROW_OPENHAB_URL = previous.url;
+      if (previous.token === undefined) delete process.env.BURROW_OPENHAB_TOKEN;
+      else process.env.BURROW_OPENHAB_TOKEN = previous.token;
+      if (previous.items === undefined) delete process.env.BURROW_OPENHAB_ITEMS;
+      else process.env.BURROW_OPENHAB_ITEMS = previous.items;
+      app.db.close();
+    }
+  });
+
   test('demo automations and device settings persist edits by materializing demo rows', async () => {
     const previousDemo = process.env.BURROW_DEMO_MODE;
     process.env.BURROW_DEMO_MODE = 'on';
@@ -351,6 +420,7 @@ describe("Marauder's Map spells registry", () => {
     const alex = cookieFor(app, 'Alex');
     try {
       const initial = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(initial.demo).toBe(true);
       expect(initial.spells.map((spell: MapSpell) => spell.entity_id)).toEqual([
         'scene.movie_time',
         'script.goodnight_house',
@@ -446,6 +516,17 @@ describe("Marauder's Map spells registry", () => {
       }
       const emptied = await (await mapRequest(app, alex, '/mapping')).json();
       expect(emptied.spells).toEqual([]);
+
+      const reset = await mapRequest(app, alex, '/demo/reset', { method: 'POST' });
+      expect(reset.status).toBe(200);
+      expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM map_meta').get())
+        .toEqual({ n: 0 });
+      const back = await (await mapRequest(app, alex, '/mapping')).json();
+      expect(back.spells.map((spell: MapSpell) => spell.entity_id)).toEqual([
+        'scene.movie_time',
+        'script.goodnight_house',
+        'scene.morning_sunshine',
+      ]);
     } finally {
       configureMapHomeAssistant(null);
       if (previousDemo === undefined) delete process.env.BURROW_DEMO_MODE;
@@ -486,6 +567,12 @@ describe("Marauder's Map spells registry", () => {
         display_name: 'Porch at Sunset',
         domain: 'automation',
       },
+      {
+        entity_id: 'automation.rule_bedtime_rule',
+        display_name: 'Bedtime Rule',
+        domain: 'automation',
+        rule_uid: 'bedtime_rule',
+      },
     ];
     const html = renderToStaticMarkup(createElement(MapAutomationsView, {
       spells,
@@ -497,10 +584,24 @@ describe("Marauder's Map spells registry", () => {
       query: '',
       busySpell: null,
       notice: 'Kitchen Bright has been updated.',
+      openhab: {
+        bound: {
+          'scene.kitchen_bright': 'MovieTime',
+          'script.bedtime': 'rule:bedtime_rule',
+        },
+      },
+      targets: {
+        transport: 'openhab',
+        reachable: true,
+        problem: null,
+        items: [{ name: 'MovieTime', label: 'Movie Time', type: 'Switch' }],
+        rules: [{ uid: 'bedtime_rule', name: 'Bedtime Rule', tags: [], entity_id: 'automation.rule_bedtime_rule' }],
+      },
       onQueryChange: () => undefined,
       onAdd: () => undefined,
       onEdit: () => undefined,
       onRemove: () => undefined,
+      onBind: () => undefined,
     }));
 
     expect(html).toContain('Automations');
@@ -514,6 +615,9 @@ describe("Marauder's Map spells registry", () => {
     expect(html).toContain('<option value="kitchen" selected="">Kitchen</option>');
     expect(html).toContain('Porch at Sunset');
     expect(html).toContain('Add Porch at Sunset');
+    expect(html).toContain('Bedtime Rule');
+    expect(html).toContain('Add Bedtime Rule');
+    expect(html).toContain('openHAB rule · bedtime_rule');
     expect(html).toContain('value="Kitchen Bright"');
     expect(html).toContain('value="✦"');
     expect(html).toContain('<option value="adults" selected="">Adults only</option>');
@@ -521,8 +625,18 @@ describe("Marauder's Map spells registry", () => {
     expect(html).toContain('Move Kitchen Bright down');
     expect(html).toContain('Move Bedtime up');
     expect(html).toContain('Remove Bedtime');
-    expect(html).not.toContain('Add Kitchen Bright');
-    expect(html).not.toContain('Add Bedtime');
+    expect(html).toContain('aria-label="openHAB target for Kitchen Bright"');
+    expect(html).toContain('aria-label="openHAB target for Bedtime"');
+    expect(html).toContain('value="rule:bedtime_rule"');
+    expect(html).toContain('Runs rule bedtime_rule.');
+    expect(html).toContain('Movie Time (Switch)');
+    expect(html).not.toContain('aria-label="Add Kitchen Bright"');
+    expect(html).not.toContain('aria-label="Add Bedtime"');
+  });
+
+  test('the Automations area confirms a removal before it calls the delete route', () => {
+    const source = readFileSync(join(import.meta.dir, '..', 'client', 'src', 'screens', 'MapAutomations.tsx'), 'utf8');
+    expect(source).toContain('window.confirm(`Remove ${spell.display_name} from the family automations?`)');
   });
 
   test('the Automations area calls the exact add, edit/reorder, and remove routes', async () => {

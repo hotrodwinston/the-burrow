@@ -61,7 +61,7 @@ function ModelRow({ row, rooms, onSaved, onProblem }: RowProps) {
   const [room, setRoom] = useState(row.room ?? '');
   const [busy, setBusy] = useState(false);
 
-  const editable = row.entity_id !== null;
+  const editable = row.entity_id !== null && row.kind !== null && row.action === null;
 
   const save = async () => {
     if (busy || !editable) return;
@@ -88,7 +88,7 @@ function ModelRow({ row, rooms, onSaved, onProblem }: RowProps) {
         <b>{row.label}</b>
         <code>{row.item}</code>
         <span className="hm-type">
-          {row.kind ? KIND[row.kind] : row.type}
+          {row.action ? `openHAB ${row.action}` : row.kind ? KIND[row.kind] : row.type}
           {row.location_from === 'group' ? ' · room from its groups' : ''}
         </span>
         {row.mapped ? <span className="hm-chip">mapped</span> : null}
@@ -104,9 +104,11 @@ function ModelRow({ row, rooms, onSaved, onProblem }: RowProps) {
           />
         ) : (
           <span className="hm-hint">
-            {row.semantics_class === 'Location'
-              ? 'An openHAB room, not a device.'
-              : 'The wall does not draw this type.'}
+            {row.action
+              ? <>An openHAB {row.action}. Add it in <a href="/admin#automations">Automations</a>.</>
+              : row.semantics_class === 'Location'
+                ? 'An openHAB room, not a device.'
+                : 'The wall does not draw this type.'}
           </span>
         )}
       </td>
@@ -195,9 +197,10 @@ export function HouseModelArea() {
     <section className="hm">
       <h2>The house · every openHAB item</h2>
       <p className="hm-intro">
-        Every item your openHAB has, with the room its own model puts it in. Give an item a Burrow id, a
+        Every item your openHAB has, with the room its own model puts it in. Give a device a Burrow id, a
         name and a room, and the wall draws it there and commands that item. A save also records the
-        mapping, so you never edit the JSON by hand.
+        mapping, so you never edit the JSON by hand. Scene, script, and automation items and openHAB
+        rules show as actions: add them in Automations and bind any rule or item they need.
       </p>
 
       <div className="hm-bar">
@@ -214,7 +217,10 @@ export function HouseModelArea() {
         </label>
         {data ? (
           <span className="hm-count">
-            {data.counts.items} items · {data.counts.drawable} the wall can draw · {data.counts.placed} placed
+            {data.counts.items} items · {data.counts.drawable} the wall can draw ·{' '}
+            {data.counts.actions} {data.counts.actions === 1 ? 'action' : 'actions'}
+            {data.transport === 'openhab' ? <> · {data.rules.length} {data.rules.length === 1 ? 'rule' : 'rules'}</> : null}
+            {' '}· {data.counts.placed} placed
           </span>
         ) : null}
       </div>
@@ -236,6 +242,14 @@ export function HouseModelArea() {
 
           {data.items.length === 0 && data.reachable !== false ? (
             <p className="hm-note">openHAB answered, but it has no items.</p>
+          ) : null}
+
+          {data.counts.actions === 0 && data.transport === 'openhab' && data.reachable !== false ? (
+            <p className="hm-note">
+              No openHAB action items yet. Name an item like <code>MovieTime_Scene</code>,{' '}
+              <code>Bedtime_Script</code>, or <code>Porch_Automation</code>, or add an openHAB rule
+              directly as an Automation or bind one in Automations.
+            </p>
           ) : null}
 
           {shown.length > 0 ? (
@@ -270,6 +284,31 @@ export function HouseModelArea() {
             </div>
           ) : data.items.length > 0 ? (
             <p className="hm-note">Every item is placed.</p>
+          ) : null}
+
+          {data.rules.length > 0 ? (
+            <section className="hm-rules" aria-labelledby="hm-rules-heading">
+              <h3 id="hm-rules-heading">openHAB rules</h3>
+              <p className="hm-note">
+                Add any openHAB rule directly as an Automation. The wall runs it with openHAB&apos;s Run Now action.
+              </p>
+              <ul className="hm-rule-list">
+                {data.rules.map((rule) => (
+                  <li className="hm-rule-row" key={rule.uid}>
+                    <div className="hm-rule-main">
+                      <b>{rule.name}</b>
+                      <code>{rule.entity_id}</code>
+                      <span className="hm-hint">
+                        rule {rule.uid}{rule.tags.length > 0 ? ` · ${rule.tags.join(', ')}` : ''}
+                      </span>
+                    </div>
+                    <a href="/admin#automations">Add in Automations</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : data.transport === 'openhab' && data.reachable !== false ? (
+            <p className="hm-note">openHAB has no rules yet.</p>
           ) : null}
         </>
       ) : null}

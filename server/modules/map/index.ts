@@ -17,6 +17,7 @@ import type {
 } from '../../module.ts';
 import {
   configureHomeAssistant,
+  resetSharedHomeAssistant,
   type HomeAssistantClient,
   type HACommandRefusal,
   type HACommandResult,
@@ -30,6 +31,9 @@ import {
   sharedMapHomeAssistant as homeAssistant,
 } from '../../demo/index.ts';
 import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
+import { saveIntegrationSettings } from '../../integrations.ts';
+import { openHabItemMap } from '../../openhab.ts';
+import { openHabActionTargets } from '../../openhab-model.ts';
 import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { houseControlRoutes } from './controls.ts';
@@ -338,6 +342,9 @@ function exportMap(db: DB): ExportFile[] {
         ORDER BY room`,
     )
     .all();
+  const meta = db
+    .query<{ key: string }, []>('SELECT key FROM map_meta ORDER BY key')
+    .all();
   return [
     {
       path: 'map/entities.json',
@@ -358,6 +365,10 @@ function exportMap(db: DB): ExportFile[] {
     {
       path: 'map/rooms.json',
       content: JSON.stringify(rooms, null, 2) + '\n',
+    },
+    {
+      path: 'map/meta.json',
+      content: JSON.stringify({ keys: meta.map((row) => row.key) }, null, 2) + '\n',
     },
   ];
 }
@@ -381,6 +392,7 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   const dogSightingsPath = 'map/dog-sightings.json';
   const floorsPath = 'map/floors.json';
   const roomsPath = 'map/rooms.json';
+  const metaPath = 'map/meta.json';
   const has = (path: string) => files.some((file) => file.path === path);
   const read = (path: string): string => {
     const content = fileText(files, path);
@@ -393,18 +405,42 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
   const hasDogSightings = has(dogSightingsPath);
   const hasFloors = has(floorsPath);
   const hasRooms = has(roomsPath);
+  const hasMeta = has(metaPath);
   if (
     (hasLayout && !hasEntities)
     || (hasSpells && !hasEntities)
     || (hasDogSightings && (!hasEntities || !hasSpells))
     || hasFloors !== hasRooms
-    || ((hasFloors || hasRooms) && !hasEntities)
+    || ((hasFloors || hasRooms || hasMeta) && !hasEntities)
   ) {
     throw new Error(
-      'map export is incomplete: entities.json is the base; spells.json is required before dog-sightings.json, and floors.json and rooms.json travel together with entities.json',
+      'map export is incomplete: entities.json is the base; spells.json is required before dog-sightings.json, and floors.json, rooms.json and meta.json travel with entities.json',
     );
   }
   if (!hasEntities) return;
+  let metaKeys: string[] = [];
+  if (hasMeta) {
+    const parsedMeta: unknown = JSON.parse(read(metaPath));
+    if (
+      !parsedMeta || typeof parsedMeta !== 'object' || Array.isArray(parsedMeta)
+      || !exactKeys(parsedMeta as Record<string, unknown>, ['keys'])
+      || !Array.isArray((parsedMeta as { keys?: unknown }).keys)
+    ) {
+      throw new Error('map/meta.json must contain a keys array');
+    }
+    const seenMeta = new Set<string>();
+    for (const key of (parsedMeta as { keys: unknown[] }).keys) {
+      if (
+        typeof key !== 'string'
+        || (key !== 'demo.entities' && key !== 'demo.spells')
+        || seenMeta.has(key)
+      ) {
+        throw new Error('map/meta.json has a malformed key');
+      }
+      seenMeta.add(key);
+      metaKeys.push(key);
+    }
+  }
   let layoutVersion: string | null = null;
   const parsedEntities: unknown = JSON.parse(read(entitiesPath));
   let entities: unknown[];
@@ -528,7 +564,13 @@ function restoreMap(db: DB, files: readonly ExportFile[]): void {
       && value <= 100
     );
   db.transaction(() => {
-    if (isMapDemo()) {
+    if (hasMeta) {
+      for (const key of metaKeys) {
+        db.query('INSERT INTO map_meta (key) VALUES (?)').run(key);
+      }
+    } else if (isMapDemo()) {
+      // Older exports have no marker file. The restored tables are owned after restore,
+      // so removing every row later must not bring the sample rows back.
       claimDemo(db, 'entities');
       claimDemo(db, 'spells');
     }
@@ -958,6 +1000,14 @@ function anonymousPanelState(
 }
 
 function mapping(db: DB, client: HomeAssistantClient | undefined) {
+  const spells = mapSpells(db).filter(spell => !isDinnerScript(spell.entity_id));
+  const openhabClient = client as (HomeAssistantClient & {
+    transport?: string;
+    actionTarget?: (entityId: string) => string;
+  }) | undefined;
+  const actionTarget = openhabClient?.transport === 'openhab' && typeof openhabClient.actionTarget === 'function'
+    ? openhabClient.actionTarget.bind(openhabClient)
+    : undefined;
   return {
     floors: listFloors(db),
     devices: mapEntities(db).map((entity) => ({
@@ -965,10 +1015,26 @@ function mapping(db: DB, client: HomeAssistantClient | undefined) {
       hidden: entity.hidden === 1,
       remote_capable: remoteCapable(entity, client),
     })),
-    spells: mapSpells(db).filter(spell => !isDinnerScript(spell.entity_id)),
+    spells,
     spellZones: spellZones(db),
     spellEntities: spellCandidates(client),
+    demo: isMapDemo(),
+    openhab: actionTarget
+      ? {
+          bound: Object.fromEntries(spells.map((spell) => [spell.entity_id, actionTarget(spell.entity_id)])),
+        }
+      : null,
   };
+}
+
+/** Put a demo copy back to its sample devices and actions. */
+function resetDemo(db: DB): void {
+  if (!isMapDemo()) throw badRequest('sample data is only available while demo mode is on');
+  db.transaction(() => {
+    db.query('DELETE FROM map_entities').run();
+    db.query('DELETE FROM map_spells').run();
+    db.query('DELETE FROM map_meta').run();
+  }).immediate();
 }
 
 function spellId(value: unknown): number {
@@ -1122,9 +1188,29 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
   if (isDinnerScript(entityId)) throw badRequest('dinner call uses its own parent control');
   const client = await requiredHomeAssistant();
   const candidate = client.getState(entityId);
-  if (!candidate) throw badRequest('that quick action is not in the house');
+  let ruleBinding: Record<string, string> | null = null;
+  let defaultName: string;
+  if (candidate) {
+    defaultName = houseDisplayName(candidate);
+  } else {
+    if (!entityId.startsWith('automation.rule_')) {
+      throw badRequest('that quick action is not in the house');
+    }
+    const targets = await openHabActionTargets();
+    if (targets.problem) throw badRequest(`openHAB could not be read: ${targets.problem}`);
+    const rule = targets.rules.find((entry) => entry.entity_id === entityId);
+    if (!rule) throw badRequest('that quick action is not in the house');
+    defaultName = rule.name;
+    let map: Record<string, string>;
+    try {
+      map = openHabItemMap(process.env);
+    } catch {
+      throw badRequest('BURROW_OPENHAB_ITEMS is not valid JSON of entity ids to item names');
+    }
+    ruleBinding = { ...map, [entityId]: `rule:${rule.uid}` };
+  }
   const displayName = body.display_name === undefined
-    ? houseDisplayName(candidate)
+    ? defaultName
     : spellText(body.display_name, 'display_name', 80);
   const glyph = body.glyph === undefined
     ? '✦'
@@ -1152,6 +1238,18 @@ async function addSpell(db: DB, input: unknown): Promise<MapSpellRow> {
     ).run(entityId, displayName, glyph, sort, castBy, zone);
     created = mapSpell(db, Number(result.lastInsertRowid));
   }).immediate();
+  if (ruleBinding) {
+    try {
+      saveIntegrationSettings(db, {
+        set: { BURROW_OPENHAB_ITEMS: JSON.stringify(ruleBinding) },
+        clear: [],
+      });
+    } catch (error) {
+      db.query('DELETE FROM map_spells WHERE id = ?').run(created!.id);
+      throw error;
+    }
+    resetSharedHomeAssistant();
+  }
   return created!;
 }
 
@@ -2149,6 +2247,17 @@ export const map: BurrowModule = {
           missing: report.missing.length,
         });
         return report;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/demo/reset',
+      scope: 'map:write',
+      admin: true,
+      handler: (ctx) => {
+        resetDemo(ctx.db);
+        audit(ctx.db, ctx.actor, 'map.demo.reset', null, {});
+        return { ok: true };
       },
     },
     {

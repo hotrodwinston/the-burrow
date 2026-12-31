@@ -7,9 +7,16 @@ import {
   type MapSpellCandidate,
   type MapSpellPatch,
   type MapSpellZone,
+  type OpenHabActionTargets,
 } from '../api.ts';
 import { kept } from '../kept.ts';
-import { MapAreaLoading, mapAreaMessage } from './MapArea.tsx';
+import {
+  MAP_DEMO_RESET_EVENT,
+  MapAreaLoading,
+  MapDemoBanner,
+  announceMapDemoReset,
+  mapAreaMessage,
+} from './MapArea.tsx';
 
 /**
  * THE AUTOMATIONS DESK — curate the quick actions the family can run.
@@ -26,10 +33,13 @@ export function MapAutomationsView({
   query,
   busySpell,
   notice,
+  openhab = null,
+  targets = null,
   onQueryChange,
   onAdd,
   onEdit,
   onRemove,
+  onBind = () => undefined,
 }: {
   spells: readonly MapSpell[];
   zones: readonly MapSpellZone[];
@@ -37,10 +47,13 @@ export function MapAutomationsView({
   query: string;
   busySpell: number | string | null;
   notice?: string | null;
+  openhab?: { bound: Record<string, string> } | null;
+  targets?: OpenHabActionTargets | null;
   onQueryChange: (value: string) => void;
   onAdd: (candidate: MapSpellCandidate) => void;
   onEdit: (spell: MapSpell, patch: MapSpellPatch) => void;
   onRemove: (spell: MapSpell) => void;
+  onBind?: (spell: MapSpell, target: string | null) => void;
 }) {
   const registered = new Set(spells.map((spell) => spell.entity_id));
   const needle = query.trim().toLowerCase();
@@ -50,6 +63,7 @@ export function MapAutomationsView({
       !needle
       || candidate.display_name.toLowerCase().includes(needle)
       || candidate.entity_id.toLowerCase().includes(needle)
+      || (candidate.rule_uid ?? '').toLowerCase().includes(needle)
     )
   ));
   const busy = busySpell !== null;
@@ -79,8 +93,8 @@ export function MapAutomationsView({
         </span>
       </div>
       <p className="ad-map-spells-help">
-        Choose from the house&apos;s scenes, scripts, and automations. The family
-        will only see the automations kept here.
+        Choose from the house&apos;s scenes, scripts, automations, and openHAB rules.
+        The family will only see the automations kept here.
       </p>
       {notice ? <p className="ad-notice" role="status">{notice}</p> : null}
 
@@ -90,7 +104,7 @@ export function MapAutomationsView({
           {spells.map((spell, index) => (
             <form
               className="ad-map-spell-row"
-              key={`${spell.id}:${spell.display_name}:${spell.glyph}:${spell.cast_by}:${spell.zone ?? ''}`}
+              key={`${spell.id}:${spell.display_name}:${spell.glyph}:${spell.cast_by}:${spell.zone ?? ''}:${openhab?.bound[spell.entity_id] ?? ''}`}
               onSubmit={(event) => submitEdit(event, spell)}
             >
               <label className="ad-field ad-map-spell-glyph">
@@ -137,6 +151,15 @@ export function MapAutomationsView({
                   </optgroup>
                 </select>
               </label>
+              {openhab ? (
+                <BindSelect
+                  spell={spell}
+                  bound={openhab.bound[spell.entity_id] ?? ''}
+                  targets={targets}
+                  disabled={busy}
+                  onChange={(target) => onBind(spell, target)}
+                />
+              ) : null}
               <div className="ad-map-spell-actions">
                 <button
                   className="ad-button btn btn-quiet"
@@ -179,7 +202,7 @@ export function MapAutomationsView({
         <div className="ad-map-spell-browser">
           <h3>Browse the house</h3>
           <label className="ad-field">
-            <span>Find a scene, script, or automation</span>
+            <span>Find a scene, script, automation, or openHAB rule</span>
             <input
               type="search"
               value={query}
@@ -192,7 +215,11 @@ export function MapAutomationsView({
               <article className="ad-map-spell-candidate" key={candidate.entity_id}>
                 <span>
                   <strong>{candidate.display_name}</strong>
-                  <small>{candidate.domain} · {candidate.entity_id}</small>
+                  <small>
+                    {candidate.rule_uid
+                      ? `openHAB rule · ${candidate.rule_uid}`
+                      : `${candidate.domain} · ${candidate.entity_id}`}
+                  </small>
                 </span>
                 <button
                   className="ad-button ad-button-primary btn"
@@ -219,17 +246,95 @@ export function MapAutomationsView({
   );
 }
 
+function BindSelect({
+  spell,
+  bound,
+  targets,
+  disabled,
+  onChange,
+}: {
+  spell: MapSpell;
+  bound: string;
+  targets: OpenHabActionTargets | null;
+  disabled: boolean;
+  onChange: (target: string | null) => void;
+}) {
+  const rules = targets?.rules ?? [];
+  const items = targets?.items ?? [];
+  const known = bound === ''
+    || rules.some((rule) => `rule:${rule.uid}` === bound)
+    || items.some((item) => item.name === bound);
+  return (
+    <label className="ad-field ad-map-spell-item">
+      <span>openHAB target</span>
+      <select
+        aria-label={`openHAB target for ${spell.display_name}`}
+        value={bound}
+        disabled={disabled}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          onChange(value === '' ? null : value);
+        }}
+      >
+        <option value="">
+          {targets ? 'Choose an item or rule' : 'Reading openHAB…'}
+        </option>
+        {bound !== '' && !known ? (
+          <option value={bound}>Current: {bound}</option>
+        ) : null}
+        {rules.length > 0 ? (
+          <optgroup label="Rules">
+            {rules.map((rule) => (
+              <option key={rule.uid} value={`rule:${rule.uid}`}>{rule.name}</option>
+            ))}
+          </optgroup>
+        ) : null}
+        {items.length > 0 ? (
+          <optgroup label="Items">
+            {items.map((item) => (
+              <option key={item.name} value={item.name}>{item.label} ({item.type})</option>
+            ))}
+          </optgroup>
+        ) : null}
+      </select>
+      <small>
+        {targets?.problem
+          ? targets.problem
+          : bound === ''
+            ? 'Choose an openHAB rule or item to run. Leave this blank to use its own name.'
+            : `Runs ${bound.startsWith('rule:') ? 'rule' : 'item'} ${bound.replace(/^rule:/, '')}.`}
+      </small>
+    </label>
+  );
+}
+
 export function MapAutomationsArea() {
   const [mapping, setMapping] = useState<MapMapping | null>(() => kept(() => api.mapMapping()) ?? null);
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState('');
   const [busySpell, setBusySpell] = useState<number | string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [targets, setTargets] = useState<OpenHabActionTargets | null>(null);
   const busyRef = useRef(false);
 
   function load(): void {
     api.mapMapping()
-      .then((next) => setMapping(next))
+      .then((next) => {
+        setMapping(next);
+        if (next.openhab) {
+          void api.adminOpenHabActions()
+            .then(setTargets)
+            .catch((error: unknown) => setTargets({
+              transport: 'openhab',
+              reachable: false,
+              problem: mapAreaMessage(error, 'The openHAB target list did not answer.'),
+              items: [],
+              rules: [],
+            }));
+        } else {
+          setTargets(null);
+        }
+      })
       .catch((error: unknown) => {
         setMapping((current) => (isRefusal(error) ? null : current));
         setNotice(mapAreaMessage(error, 'The automations desk did not answer.'));
@@ -237,7 +342,11 @@ export function MapAutomationsArea() {
       .finally(() => setLoaded(true));
   }
 
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+    window.addEventListener(MAP_DEMO_RESET_EVENT, load);
+    return () => window.removeEventListener(MAP_DEMO_RESET_EVENT, load);
+  }, []);
 
   function replaceSpell(updated: MapSpell): void {
     setMapping((current) => current ? {
@@ -255,11 +364,7 @@ export function MapAutomationsArea() {
     setNotice(null);
     try {
       const spell = await api.addMapSpell({ entity_id: candidate.entity_id });
-      setMapping((current) => current ? {
-        ...current,
-        spells: [...current.spells, spell]
-          .toSorted((left, right) => left.sort - right.sort || left.id - right.id),
-      } : current);
+      setMapping(await api.mapMapping());
       setNotice(`${spell.display_name} is now an automation.`);
     } catch (error) {
       setNotice(mapAreaMessage(error, 'The automations desk did not answer.'));
@@ -291,8 +396,43 @@ export function MapAutomationsArea() {
     }
   }
 
+  async function bindAction(spell: MapSpell, target: string | null): Promise<void> {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusySpell(spell.id);
+    setNotice(null);
+    try {
+      await api.adminBindHouseAction(spell.entity_id, target);
+      setMapping(await api.mapMapping());
+      setNotice(
+        target === null
+          ? `${spell.display_name} uses its own openHAB item again.`
+          : `${spell.display_name} now runs ${target.replace(/^rule:/, '')}.`,
+      );
+    } catch (error) {
+      setNotice(mapAreaMessage(error, 'The automations desk did not answer.'));
+    } finally {
+      busyRef.current = false;
+      setBusySpell(null);
+    }
+  }
+
+  async function resetDemo(): Promise<void> {
+    setNotice(null);
+    try {
+      await api.resetMapDemo();
+      const next = await api.mapMapping();
+      setMapping(next);
+      setNotice('Sample devices and actions are back.');
+      announceMapDemoReset();
+    } catch (error) {
+      setNotice(mapAreaMessage(error, 'The automations desk did not answer.'));
+    }
+  }
+
   async function removeSpell(spell: MapSpell): Promise<void> {
     if (busyRef.current) return;
+    if (!window.confirm(`Remove ${spell.display_name} from the family automations?`)) return;
     busyRef.current = true;
     setBusySpell(spell.id);
     setNotice(null);
@@ -329,6 +469,18 @@ export function MapAutomationsArea() {
     );
   }
 
+  const candidates: MapSpellCandidate[] = [
+    ...mapping.spellEntities,
+    ...(targets?.rules ?? [])
+      .filter((rule) => !mapping.spellEntities.some((item) => item.entity_id === rule.entity_id))
+      .map((rule) => ({
+        entity_id: rule.entity_id,
+        display_name: rule.name,
+        domain: 'automation' as const,
+        rule_uid: rule.uid,
+      })),
+  ];
+
   return (
     <section className="ad-section ad-map-rooms" aria-labelledby="ad-automations-area-heading">
       <header className="ad-section-head">
@@ -336,21 +488,25 @@ export function MapAutomationsArea() {
           <p className="label">Automations</p>
           <h1 id="ad-automations-area-heading">Quick actions for the family</h1>
           <p className="ad-map-rooms-note">
-            Pick the scenes, scripts, and automations the family sees on the house screens.
+            Pick the scenes, scripts, automations, and openHAB rules the family sees on the house screens.
           </p>
         </div>
       </header>
+      {mapping.demo ? <MapDemoBanner onReset={resetDemo} /> : null}
       <MapAutomationsView
         spells={mapping.spells}
         zones={mapping.spellZones}
-        candidates={mapping.spellEntities}
+        candidates={candidates}
         query={query}
         busySpell={busySpell}
         notice={notice}
+        openhab={mapping.openhab ?? null}
+        targets={targets}
         onQueryChange={setQuery}
         onAdd={(candidate) => void addSpell(candidate)}
         onEdit={(spell, patch) => void editSpell(spell, patch)}
         onRemove={(spell) => void removeSpell(spell)}
+        onBind={(spell, target) => void bindAction(spell, target)}
       />
     </section>
   );

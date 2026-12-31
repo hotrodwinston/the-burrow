@@ -29,7 +29,12 @@ import {
 import { resetSharedHomeAssistant } from './ha.ts';
 import { integrationStatus, readIntegrationChange, saveIntegrationSettings } from './integrations.ts';
 import { openHabDoctor } from './openhab-doctor.ts';
-import { houseModel, placeHouseModelItem } from './openhab-model.ts';
+import {
+  bindHouseAction,
+  houseModel,
+  openHabActionTargets,
+  placeHouseModelItem,
+} from './openhab-model.ts';
 import { keeperLoginState } from './seed.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
@@ -407,9 +412,24 @@ export async function handleAdmin(
     return openHabDoctor(db);
   }
 
+  if (sub === '/house/actions' && req.method === 'GET') {
+    return openHabActionTargets();
+  }
+
   // Every openHAB item, the room openHAB puts it in, and the mark it owns here.
   if (sub === '/house/model' && req.method === 'GET') {
     return houseModel(db);
+  }
+
+  // Bind one Automation action to an openHAB item or rule, or clear the binding.
+  if (sub === '/house/action' && req.method === 'PUT') {
+    const input = await body<Record<string, unknown>>();
+    const saved = await bindHouseAction(db, input);
+    audit(db, actor, 'admin.house.action.bind', saved.entity_id, {
+      target: saved.target,
+    });
+    resetSharedHomeAssistant();
+    return saved;
   }
 
   // One item's mark: its room, its name, and the item that mark commands.

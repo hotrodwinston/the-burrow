@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   OpenHabClient,
   defaultItemFor,
+  deriveItemEntities,
   entityIdForItem,
   hsbToRgb,
   itemFor,
@@ -21,6 +22,20 @@ import { deriveMapKind } from '../server/modules/map/seed.ts';
 const item = (over: Partial<OpenHabItem> & { name: string; type: string; state: string }): OpenHabItem => over;
 
 describe('openHAB item naming', () => {
+  test('an action binding does not take over the item identity or block a script id', () => {
+    const derived = deriveItemEntities([
+      item({ name: 'LivingLamp', type: 'Dimmer', state: '50', label: 'Living Room Lamp' }),
+      item({ name: 'MovieTime_Scene', type: 'Switch', state: 'OFF', label: 'Movie Time' }),
+      item({ name: 'Bedtime_Script', type: 'Switch', state: 'OFF', label: 'Bedtime' }),
+    ], {
+      'scene.movie_time': 'LivingLamp',
+      'script.bedtime': 'rule:bedtime_rule',
+    });
+    expect(derived.get('LivingLamp')).toBe('light.living_room_lamp');
+    expect(derived.get('MovieTime_Scene')).toBe('scene.movie_time');
+    expect(derived.get('Bedtime_Script')).toBe('script.bedtime');
+  });
+
   test('the default convention is the object id then the domain', () => {
     expect(defaultItemFor('light.living_room')).toBe('LivingRoom_Light');
     expect(defaultItemFor('media_player.kitchen')).toBe('Kitchen_MediaPlayer');
@@ -37,6 +52,15 @@ describe('openHAB item naming', () => {
   test('a malformed map is refused rather than silently half-applied', () => {
     expect(() => openHabItemMap({ BURROW_OPENHAB_ITEMS: 'nope' })).toThrow();
     expect(() => openHabItemMap({ BURROW_OPENHAB_ITEMS: '{"light.kitchen":42}' })).toThrow();
+    expect(() => openHabItemMap({ BURROW_OPENHAB_ITEMS: '{"script.bedtime":"rule:bad/name"}' })).toThrow();
+  });
+
+  test('a rule target is accepted beside item targets', () => {
+    const map = { BURROW_OPENHAB_ITEMS: '{"script.bedtime":"rule:bedtime_rule","scene.movie_time":"MovieTime"}' };
+    expect(openHabItemMap(map)).toEqual({
+      'script.bedtime': 'rule:bedtime_rule',
+      'scene.movie_time': 'MovieTime',
+    });
   });
 
   test('an item named the way openHAB names items is read from its type and label', () => {
@@ -116,6 +140,9 @@ describe('the client against a fake openHAB', () => {
           cancel() { eventStream = undefined; },
         }), { headers: { 'content-type': 'text/event-stream' } });
       }
+      if (/^\/rest\/rules\/[^/]+\/runnow$/.test(url.pathname) && method === 'POST') {
+        return new Response(null, { status: 200 });
+      }
       const match = /^\/rest\/items\/([^/]+)(\/state)?$/.exec(url.pathname);
       if (match) {
         const found = inventory.find((entry) => entry.name === decodeURIComponent(match[1]!));
@@ -158,6 +185,56 @@ describe('the client against a fake openHAB', () => {
     const put = fake.calls.find((call) => call.method === 'PUT');
     expect(put?.url).toBe('/rest/items/LivingRoom_MediaPlayer_Volume/state');
     expect(put?.body).toBe('35');
+    client.stop();
+  });
+
+  test('a rule-bound action runs its openHAB rule instead of sending ON to an item', async () => {
+    const fake = fakeOpenHab();
+    const client = new OpenHabClient('http://openhab.test:8080', 'token', {
+      fetch: fake.fetchFn,
+      items: { 'script.bedtime': 'rule:bedtime_rule' },
+    });
+    await client.start();
+    expect(client.actionTarget('script.bedtime')).toBe('rule:bedtime_rule');
+    const result = await client.callService('alex', 'script.bedtime', 'script', 'turn_on');
+    expect(result).toEqual({ ok: true });
+    expect(fake.calls.find((call) => call.url === '/rest/rules/bedtime_rule/runnow')).toEqual({
+      url: '/rest/rules/bedtime_rule/runnow',
+      method: 'POST',
+      body: '{}',
+    });
+    expect(fake.calls.some((call) => call.method === 'PUT')).toBe(false);
+    client.stop();
+  });
+
+  test('an explicit action alias appears in states without hiding its device', async () => {
+    const fake = fakeOpenHab();
+    const client = new OpenHabClient('http://openhab.test:8080', 'token', {
+      fetch: fake.fetchFn,
+      items: { 'scene.movie_time': 'Kitchen_Light' },
+    });
+    await client.start();
+    const states = client.getStates();
+    expect(states.find((state) => state.entity_id === 'scene.movie_time')?.attributes.friendly_name).toBe('Kitchen Light');
+    expect(states.find((state) => state.entity_id === 'light.kitchen')?.state).toBe('on');
+    client.stop();
+  });
+
+  test('runScript sends ON to an item target instead of calling its item name as a rule', async () => {
+    const fake = fakeOpenHab();
+    const client = new OpenHabClient('http://openhab.test:8080', 'token', {
+      fetch: fake.fetchFn,
+      items: { 'script.zone_mode': 'Kitchen_Light' },
+    });
+    await client.start();
+    const result = await client.runScript('script.zone_mode', { cue: 'start' });
+    expect(result).toEqual({ ok: true });
+    expect(fake.calls.some((call) => call.url.includes('/rest/rules/'))).toBe(false);
+    expect(fake.calls.find((call) => call.method === 'PUT')).toEqual({
+      url: '/rest/items/Kitchen_Light/state',
+      method: 'PUT',
+      body: 'ON',
+    });
     client.stop();
   });
 

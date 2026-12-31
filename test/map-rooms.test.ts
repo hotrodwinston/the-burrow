@@ -14,6 +14,7 @@ import { allMigrations } from '../server/modules/index.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { MapRoomsView } from '../client/src/screens/MapRooms.tsx';
 import { MapDevicesView } from '../client/src/screens/MapDevices.tsx';
+import { MapDemoBanner } from '../client/src/screens/MapArea.tsx';
 import { adminViewFromHash } from '../client/src/screens/Admin.tsx';
 import type { MapMapping, MapMappingDevice } from '../client/src/api.ts';
 
@@ -392,16 +393,24 @@ describe('Keeper floors and rooms', () => {
       display_name: 'Drawer lamp',
       remote_capable: false,
     };
+    const porchTv: MapMappingDevice = {
+      ...media,
+      entity_id: 'media_player.porch_tv',
+      kind: 'media',
+      display_name: 'Porch TV',
+      remote_capable: false,
+    };
     const mapping: MapMapping = {
       floors: [{
         floor: 1,
         name: 'Ground floor',
         rooms: [{ id: 'living', label: 'Living Room', floor: 1 }],
       }],
-      devices: [media, hiddenLight, unplaced],
+      devices: [media, hiddenLight, unplaced, porchTv],
       spells: [],
       spellZones: [],
       spellEntities: [],
+      openhab: { bound: {} },
     };
     const actions = {
       onRename: () => undefined,
@@ -434,6 +443,20 @@ describe('Keeper floors and rooms', () => {
     expect(html).toContain('No room yet');
     expect(html).toContain('Living TV has its new map name.');
     expect(html).not.toContain('Who may drive Living lamp');
+    expect(html).toContain('Remote control is not available with openHAB.');
+    expect(html).not.toContain('Who may drive Porch TV');
+    expect(html).toContain('aria-label="Assign a room for Drawer lamp"');
+    expect(html).toContain('href="/map/keeper"');
+    expect(html).toContain('placeholder="name, id, or room…"');
+    expect(html).toContain('All kinds');
+    expect(html).toContain('4 of 4 items');
+  });
+
+  test('demo mode banner explains the sample house and offers a restore', () => {
+    const html = renderToStaticMarkup(createElement(MapDemoBanner, { onReset: async () => undefined }));
+    expect(html).toContain('Sample house is active.');
+    expect(html).toContain('Restore sample data');
+    expect(html).toContain('Sample actions');
   });
 
   test('the Keeper Desk opens Rooms & floors, Device settings, and Automations', () => {
@@ -445,6 +468,7 @@ describe('Keeper floors and rooms', () => {
     expect(admin).toContain("label: 'Automations'");
     expect(admin).toContain('<MapDevicesArea />');
     expect(admin).toContain('<MapAutomationsArea />');
+    expect(admin).toContain("window.addEventListener('hashchange', followHash)");
     const devices = readFileSync(join(import.meta.dir, '..', 'client', 'src', 'screens', 'MapDevices.tsx'), 'utf8');
     expect(devices).toContain('api.updateMapMapping');
     expect(devices).toContain('display_name: name');

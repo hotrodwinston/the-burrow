@@ -78,6 +78,8 @@ describe("Marauder's Map export and restore", () => {
     db.query(
       'INSERT INTO map_dog_sightings (room, at) VALUES (?, ?)',
     ).run('kitchen', '2026-08-03T18:30:00.000Z');
+    db.query('INSERT INTO map_meta (key) VALUES (?)').run('demo.entities');
+    db.query('INSERT INTO map_meta (key) VALUES (?)').run('demo.spells');
 
     const entities = db
       .query<Record<string, unknown>, []>(
@@ -103,6 +105,9 @@ describe("Marauder's Map export and restore", () => {
       .query<Record<string, unknown>, []>(
         'SELECT * FROM map_rooms ORDER BY floor, sort, id',
       )
+      .all();
+    const meta = db
+      .query<Record<string, unknown>, []>('SELECT key FROM map_meta ORDER BY key')
       .all();
     expect(entities.length).toBeGreaterThan(0);
     expect(spells.length).toBeGreaterThan(0);
@@ -132,6 +137,9 @@ describe("Marauder's Map export and restore", () => {
     expect(
       JSON.parse(readFileSync(join(exportDir, 'map', 'rooms.json'), 'utf8')),
     ).toEqual(rooms);
+    expect(
+      JSON.parse(readFileSync(join(exportDir, 'map', 'meta.json'), 'utf8')),
+    ).toEqual({ keys: ['demo.entities', 'demo.spells'] });
 
     const target = join(tmp, `${rid('map-restored')}.sqlite`);
     expect(restore(exportDir, target)).toEqual(countOf(db));
@@ -172,7 +180,27 @@ describe("Marauder's Map export and restore", () => {
         )
         .all(),
     ).toEqual(rooms);
+    expect(
+      restored
+        .query<Record<string, unknown>, []>('SELECT key FROM map_meta ORDER BY key')
+        .all(),
+    ).toEqual(meta);
     restored.close();
+    db.close();
+  });
+
+  test('restore rejects malformed map meta markers instead of silently accepting them', () => {
+    const db = freshDb();
+    seedUsers(db);
+    db.query(
+      `INSERT INTO map_entities (entity_id, kind, display_name, updated_at)
+       VALUES (?, ?, ?, ?)`,
+    ).run('light.meta_probe', 'light', 'Meta Probe', '2026-07-30T15:00:00.000Z');
+    const exportDir = join(tmp, rid('map-meta-malformed'));
+    writeExport(db, exportDir);
+    writeFileSync(join(exportDir, 'map', 'meta.json'), JSON.stringify({ keys: ['demo.other'] }) + '\n');
+    expect(() => restore(exportDir, join(tmp, `${rid('map-meta-restored')}.sqlite`)))
+      .toThrow('map/meta.json has a malformed key');
     db.close();
   });
 
@@ -385,6 +413,38 @@ describe("Marauder's Map export and restore", () => {
       ).toThrow(/map export is incomplete/);
     }
     db.close();
+  });
+
+  test('a legacy map export without meta owns its restored tables in demo mode', () => {
+    const previousDemo = process.env.BURROW_DEMO_MODE;
+    process.env.BURROW_DEMO_MODE = 'on';
+    try {
+      const db = freshDb();
+      seedUsers(db);
+      db.query(
+        `INSERT INTO map_entities (entity_id, kind, display_name, updated_at)
+         VALUES (?, ?, ?, ?)`,
+      ).run('light.legacy_probe', 'light', 'Legacy Probe', '2026-07-30T15:00:00.000Z');
+      db.query(
+        `INSERT INTO map_spells
+           (entity_id, display_name, glyph, sort, cast_by)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).run('scene.legacy_probe', 'Legacy Scene', '✦', 0, 'all');
+      const exportDir = join(tmp, rid('map-legacy-meta'));
+      writeExport(db, exportDir);
+      rmSync(join(exportDir, 'map', 'meta.json'));
+      const target = join(tmp, `${rid('map-legacy-meta-restored')}.sqlite`);
+      restore(exportDir, target);
+      const restored = openDb(target, allMigrations());
+      expect(
+        restored.query<{ key: string }, []>('SELECT key FROM map_meta ORDER BY key').all(),
+      ).toEqual([{ key: 'demo.entities' }, { key: 'demo.spells' }]);
+      restored.close();
+      db.close();
+    } finally {
+      if (previousDemo === undefined) delete process.env.BURROW_DEMO_MODE;
+      else process.env.BURROW_DEMO_MODE = previousDemo;
+    }
   });
 
   test('restore enforces canonical room floors and ignores legacy oath data', () => {

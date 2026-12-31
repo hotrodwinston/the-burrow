@@ -68,7 +68,81 @@ const OPENHAB_MOMENTARY_ACTOR_LIMIT = 40;
 const OPENHAB_ACTOR_WINDOW_MS = 10_000;
 
 const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
-const ITEM_NAME = /^[A-Za-z0-9_]{1,120}$/;
+const ACTION_ENTITY = /^(scene|script|automation)\.[a-z0-9_]+$/;
+export const OPENHAB_ITEM_NAME = /^[A-Za-z0-9_]{1,120}$/;
+export const OPENHAB_RULE_UID = /^(?!\.\.?$)[A-Za-z0-9_.-]{1,120}$/;
+export type OpenHabRuleTarget = { uid: string; name: string; tags: string[]; entity_id: string };
+
+function openHabRuleHash(uid: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < uid.length; index += 1) {
+    hash ^= uid.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/**
+ * The Automations entity id for one openHAB rule; the rule itself is stored as
+ * `rule:<uid>`. A simple lowercase uid keeps its name. Any other uid gets a
+ * slug plus a short stable hash, so different spellings do not share one id.
+ */
+export function openHabRuleEntityId(uid: string): string {
+  if (/^[a-z0-9_]{1,80}$/.test(uid)) return `automation.rule_${uid}`;
+  const slug = uid.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'rule';
+  return `automation.rule_${slug}_${openHabRuleHash(uid)}`;
+}
+
+/** One bounded read of openHAB's rules, shared by the model, doctor, and target picker. */
+export async function readOpenHabRules(
+  baseUrl: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = 8_000,
+): Promise<{ rules: OpenHabRuleTarget[]; problem: string | null }> {
+  try {
+    const response = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/rest/rules`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      return { rules: [], problem: `openHAB answered ${response.status} for /rest/rules` };
+    }
+    const text = await response.text();
+    if (text.length > 1_000_000) {
+      return { rules: [], problem: 'openHAB answered with more rules than this page will read' };
+    }
+    const parsed: unknown = JSON.parse(text);
+    if (!Array.isArray(parsed)) {
+      return { rules: [], problem: 'openHAB did not answer with a list of rules' };
+    }
+    const rules = parsed.flatMap((entry): OpenHabRuleTarget[] => {
+      if (!entry || typeof entry !== 'object') return [];
+      const value = entry as Record<string, unknown>;
+      if (typeof value.uid !== 'string' || !OPENHAB_RULE_UID.test(value.uid)) return [];
+      const uid = value.uid;
+      return [{
+        uid,
+        name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : uid,
+        tags: Array.isArray(value.tags)
+          ? value.tags.filter((tag): tag is string => typeof tag === 'string')
+          : [],
+        entity_id: openHabRuleEntityId(uid),
+      }];
+    }).toSorted((left, right) => left.name.localeCompare(right.name) || left.uid.localeCompare(right.uid));
+    return { rules, problem: null };
+  } catch {
+    return { rules: [], problem: 'openHAB rules could not be read' };
+  }
+}
+const ITEM_NAME = OPENHAB_ITEM_NAME;
+
+/** A BURROW_OPENHAB_ITEMS value: an item name, or `rule:<uid>` to run a rule. */
+export function isOpenHabTarget(value: string): boolean {
+  return value.startsWith('rule:')
+    ? OPENHAB_RULE_UID.test(value.slice('rule:'.length))
+    : OPENHAB_ITEM_NAME.test(value);
+}
 
 /** Domains the rest of the app knows how to draw and command. */
 const KNOWN_DOMAINS = new Set([
@@ -144,7 +218,7 @@ export function openHabItemMap(env: Record<string, string | undefined> = process
   const out: Record<string, string> = {};
   for (const [entity, item] of Object.entries(parsed as Record<string, unknown>)) {
     if (!ENTITY_ID.test(entity)) throw new Error(`BURROW_OPENHAB_ITEMS: ${entity} is not an entity id`);
-    if (typeof item !== 'string' || !ITEM_NAME.test(item)) throw new Error(`BURROW_OPENHAB_ITEMS: ${item} is not an openHAB item name`);
+    if (typeof item !== 'string' || !isOpenHabTarget(item)) throw new Error(`BURROW_OPENHAB_ITEMS: ${item} is not an openHAB item name or rule:uid`);
     out[entity] = item;
   }
   return out;
@@ -244,7 +318,13 @@ export function deriveItemEntities(
     taken.add(id);
     derived.set(name, id);
   };
-  for (const [entity, name] of Object.entries(overrides)) claim(name, entity);
+  for (const [entity, name] of Object.entries(overrides)) {
+    // Action bindings also live in BURROW_OPENHAB_ITEMS, but they point one
+    // action at an item or rule. They must not rename that item or block the id
+    // its own name or type gives it.
+    if (/^(scene|script|automation)\./.test(entity) || name.startsWith('rule:')) continue;
+    claim(name, entity);
+  }
   const byName = new Map<string, Pick<OpenHabItem, 'name' | 'type' | 'label'>>();
   for (const item of items) byName.set(item.name, item);
   const names = [...byName.keys()].sort();
@@ -392,6 +472,7 @@ const ALLOWED: Record<string, ReadonlySet<string>> = {
 type TimerHandle = ReturnType<typeof setTimeout>;
 
 export class OpenHabClient {
+  readonly transport = 'openhab' as const;
   private readonly authority: string;
   private readonly token: string;
   private readonly fetchFn: typeof fetch;
@@ -501,6 +582,11 @@ export class OpenHabClient {
     this.sseReader = undefined;
   }
 
+  /** What one entity maps to in BURROW_OPENHAB_ITEMS: an item name or `rule:<uid>`. */
+  actionTarget(entityId: string): string {
+    return this.items[entityId] ?? defaultItemFor(entityId);
+  }
+
   getState(entityId: string): HAState | undefined {
     const cached = this.cache.get(entityId);
     if (cached) return cached;
@@ -515,9 +601,17 @@ export class OpenHabClient {
 
   getStates(): HAState[] {
     const out = new Map<string, HAState>();
+    const at = new Date(this.now()).toISOString();
     for (const [name, item] of this.inventory) {
       const entityId = this.derived.get(name);
-      if (entityId) out.set(entityId, stateFromItem(item, entityId, new Date(this.now()).toISOString()));
+      if (entityId) out.set(entityId, stateFromItem(item, entityId, at));
+    }
+    // An explicit action mapping (scene.movie_time -> MovieTime) offers that
+    // action without taking the item's own device identity away.
+    for (const [entity, target] of Object.entries(this.items)) {
+      if (!ACTION_ENTITY.test(entity) || target.startsWith('rule:') || out.has(entity)) continue;
+      const item = this.inventory.get(target);
+      if (item) out.set(entity, stateFromItem(item, entity, at));
     }
     for (const [id, state] of this.cache) out.set(id, state);
     const weather = this.weatherState();
@@ -615,6 +709,12 @@ export class OpenHabClient {
     if (refused) return refused;
     const before = this.cache.get(entityId);
 
+    const rule = this.actionRule(entityId, domain);
+    if (rule) {
+      await this.runRule(rule);
+      return before ? { ok: true, state: before } : { ok: true };
+    }
+
     if (service === 'volume_mute') {
       await this.command(this.muteName(entityId), data.is_volume_muted ? 'ON' : 'OFF');
       return { ok: true, state: before };
@@ -671,6 +771,29 @@ export class OpenHabClient {
     await this.command(this.itemNameFor(entityId), text);
   }
 
+  /** A scene, script, or automation bound to `rule:<uid>` runs that rule directly. */
+  private actionRule(entityId: string, domain: string): string | undefined {
+    if (domain !== 'scene' && domain !== 'script' && domain !== 'automation') return undefined;
+    const target = this.items[entityId];
+    return target?.startsWith('rule:') ? target.slice('rule:'.length) : undefined;
+  }
+
+  private async runRule(
+    ruleUid: string,
+    variables: Record<string, string> = {},
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (!OPENHAB_RULE_UID.test(ruleUid)) throw new Error('openHAB rule name is not valid');
+    signal?.throwIfAborted();
+    const response = await this.request(`/rest/rules/${encodeURIComponent(ruleUid)}/runnow`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(variables),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) throw new Error(`openHAB rule call failed (${response.status})`);
+  }
+
   /**
    * Run one house rule (`script.zone_mode` → openHAB rule `zone_mode`), which is
    * how openHAB expresses Home Assistant's `script.turn_on`. The variables are
@@ -684,15 +807,15 @@ export class OpenHabClient {
       || names.some((name) => !/^[a-z_]{1,20}$/.test(name) || typeof variables[name] !== 'string' || variables[name]!.length > 2_000)) {
       return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
     }
-    signal?.throwIfAborted();
-    const rule = this.items[entityId] ?? entityId.slice('script.'.length);
-    const response = await this.request(`/rest/rules/${encodeURIComponent(rule)}/runnow`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(variables),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new Error(`openHAB rule call failed (${response.status})`);
+    const target = this.items[entityId];
+    if (target && !target.startsWith('rule:')) {
+      await this.command(target, 'ON');
+      return { ok: true };
+    }
+    const rule = target?.startsWith('rule:')
+      ? target.slice('rule:'.length)
+      : entityId.slice('script.'.length);
+    await this.runRule(rule, variables, signal);
     return { ok: true };
   }
 

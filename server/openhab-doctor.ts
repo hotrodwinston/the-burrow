@@ -14,11 +14,25 @@
  */
 import type { DB } from './db.ts';
 import { now } from './lib/ids.ts';
-import { defaultItemFor, deriveItemEntities, itemFor, openHabConfig, openHabItemMap } from './openhab.ts';
+import {
+  defaultItemFor,
+  deriveItemEntities,
+  itemFor,
+  openHabConfig,
+  openHabItemMap,
+  readOpenHabRules,
+  type OpenHabRuleTarget,
+} from './openhab.ts';
 import { weatherEntity } from './modules/map/weather.ts';
 
 /** Where the wall's need for an entity comes from. */
 export type DoctorSource = 'device' | 'spell' | 'weather';
+export type DoctorAction = {
+  item: string;
+  label: string;
+  entity_id: string;
+  domain: 'scene' | 'script' | 'automation';
+};
 /** Where the item name came from: the house's own map, the item's name/type/label, or the convention. */
 export type DoctorMapping = 'explicit' | 'derived' | 'convention';
 
@@ -45,6 +59,8 @@ export type OpenHabDoctor = {
   problem: string | null;
   counts: { requested: number; found: number; missing: number };
   entities: DoctorEntity[];
+  /** Scene, script, automation, and rule actions openHAB already has. */
+  actions: DoctorAction[];
   checked_at: string;
 };
 
@@ -104,6 +120,7 @@ function requested(db: DB, env: Record<string, string | undefined>): Omit<Doctor
 }
 
 type OpenHabItems = Map<string, { state: string; type: string; label?: string }>;
+const ACTION_ENTITY = /^(scene|script|automation)\.[a-z0-9_]+$/;
 
 /** One bounded read of openHAB's inventory. Answers the failure, never throws it. */
 async function readItems(
@@ -166,10 +183,18 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
   const wanted = requested(db, env);
 
   let inventory: OpenHabItems | null = null;
+  let ruleUids: Set<string> | null = null;
+  let rules: OpenHabRuleTarget[] = [];
   if (config) {
     const read = await readItems(config.baseUrl, config.token, fetchImpl, timeoutMs);
     inventory = read.items;
     if (read.problem) problem = problem ?? read.problem;
+    if (inventory) {
+      const readRules = await readOpenHabRules(config.baseUrl, config.token, fetchImpl, timeoutMs);
+      rules = readRules.rules;
+      ruleUids = readRules.problem ? null : new Set(rules.map((rule) => rule.uid));
+      if (readRules.problem) problem = problem ?? readRules.problem;
+    }
   }
 
   /*
@@ -180,12 +205,47 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
    * drive is never reported missing here.
    */
   const derivedItems = new Map<string, string>();
+  const actions: DoctorAction[] = [];
   if (inventory) {
     const derived = deriveItemEntities(
       [...inventory].map(([name, entry]) => ({ name, type: entry.type, label: entry.label })),
       overrides,
     );
-    for (const [name, id] of derived) derivedItems.set(id, name);
+    for (const [name, id] of derived) {
+      derivedItems.set(id, name);
+      const match = ACTION_ENTITY.exec(id);
+      if (!match) continue;
+      const entry = inventory.get(name)!;
+      actions.push({
+        item: name,
+        label: entry.label?.trim() || name,
+        entity_id: id,
+        domain: match[1] as DoctorAction['domain'],
+      });
+    }
+    // An explicit action mapping to a plain item also counts as an action item.
+    for (const [entity, target] of Object.entries(overrides)) {
+      const match = ACTION_ENTITY.exec(entity);
+      if (!match || target.startsWith('rule:') || actions.some((action) => action.entity_id === entity)) continue;
+      const entry = inventory.get(target);
+      if (!entry) continue;
+      actions.push({
+        item: target,
+        label: entry.label?.trim() || target,
+        entity_id: entity,
+        domain: match[1] as DoctorAction['domain'],
+      });
+    }
+    // openHAB rules are actions too: Automations can add them directly.
+    for (const rule of rules) {
+      if (actions.some((action) => action.entity_id === rule.entity_id)) continue;
+      actions.push({
+        item: `rule:${rule.uid}`,
+        label: rule.name,
+        entity_id: rule.entity_id,
+        domain: 'automation',
+      });
+    }
   }
 
   const entities: DoctorEntity[] = wanted.map((entry) => {
@@ -196,6 +256,18 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
       item = explicit ?? derived ?? itemFor(entry.entity_id, env);
     } catch {
       item = explicit ?? derived ?? defaultItemFor(entry.entity_id);
+    }
+    if (explicit?.startsWith('rule:')) {
+      const uid = explicit.slice('rule:'.length);
+      const exists = inventory ? (ruleUids ? ruleUids.has(uid) : null) : null;
+      return {
+        ...entry,
+        item,
+        mapping: 'explicit',
+        exists,
+        state: null,
+        type: exists === true ? 'openHAB rule' : null,
+      };
     }
     const found = inventory?.get(item);
     return {
@@ -218,6 +290,9 @@ export async function openHabDoctor(db: DB, options: DoctorOptions = {}): Promis
     problem,
     counts: { requested: entities.length, found, missing },
     entities,
+    actions: actions.toSorted((left, right) => (
+      left.entity_id.localeCompare(right.entity_id) || left.item.localeCompare(right.item)
+    )),
     checked_at: now(),
   };
 }

@@ -4,6 +4,25 @@
   gap: var(--sp-4);
 }
 
+.map-demo-banner.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.map-demo-banner p {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--ink);
+}
+
+.map-demo-banner .ad-button {
+  min-height: 44px;
+}
+
 .ad-map-rooms .ad-section-head {
   display: flex;
   flex-wrap: wrap;
@@ -204,7 +223,10 @@
 }
 
 .map-device-name-form input,
-.map-device-drive select {
+.map-device-drive select,
+.map-device-filters input,
+.map-device-filters select,
+.ad-map-spell-item select {
   min-height: 44px;
   padding: 0 var(--sp-2);
   border: 1px solid var(--line);
@@ -212,6 +234,40 @@
   background-color: var(--surface-2);
   color: var(--ink);
   font: inherit;
+}
+
+.map-device-filters.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.map-device-filters .ad-field {
+  flex: 1 1 180px;
+}
+
+.map-device-note {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.ad-map-spell-item {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.ad-map-spell-item select {
+  width: 100%;
+}
+
+.ad-map-spell-item small {
+  max-width: 70ch;
+  color: var(--ink-2);
+  font-size: 12px;
 }
 
 .map-device-toggles {
@@ -223,6 +279,8 @@
 }
 
 .map-device-toggles .ad-button {
+  display: inline-grid;
+  place-items: center;
   min-height: 44px;
 }
 

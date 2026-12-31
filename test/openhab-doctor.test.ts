@@ -12,7 +12,7 @@ import { OpenHabClient } from '../server/openhab.ts';
 
 type EntityRow = { entity_id: string; display_name: string | null; hidden: number | null };
 
-/** Only the two reads the doctor makes; anything else is a bug in the doctor. */
+/** Only the item/rule/spell reads the doctor makes; anything else is a bug. */
 function stubDb(devices: EntityRow[] = [], spells: EntityRow[] = []): DB {
   return {
     query(sql: string) {
@@ -28,9 +28,13 @@ const ENV = {
   BURROW_OPENHAB_TOKEN: 'oh.secret-token',
 };
 
-function openhabItems(items: { name: string; state?: string; type?: string; label?: string }[]): typeof fetch {
+function openhabItems(
+  items: { name: string; state?: string; type?: string; label?: string }[],
+  rules: { uid: string; name?: string; tags?: string[] }[] = [],
+): typeof fetch {
   return (async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url.includes('/rest/rules')) return Response.json(rules);
     if (!url.includes('/rest/items')) throw new Error(`unexpected call ${url}`);
     return new Response(JSON.stringify(items.map((item) => ({ state: '', type: 'Switch', ...item }))), {
       status: 200,
@@ -183,6 +187,100 @@ describe('the openHAB doctor names what the wall will ask for', () => {
       ['weather', 'weather.home'],
     ]);
     expect(doctor.counts).toEqual({ requested: 3, found: 0, missing: 3 });
+  });
+
+  test('scene, script, and automation items are listed as actions, not device requests', async () => {
+    const doctor = await openHabDoctor(stubDb(), {
+      env: ENV,
+      fetchImpl: openhabItems([
+        { name: 'Movie_Time_Scene', label: 'Movie Time' },
+        { name: 'Porch_Automation', label: 'Porch Sunset' },
+        { name: 'KitchenCeiling', type: 'Dimmer', label: 'Kitchen Ceiling' },
+      ]),
+    });
+
+    expect(doctor.actions).toEqual([
+      { item: 'Porch_Automation', label: 'Porch Sunset', entity_id: 'automation.porch', domain: 'automation' },
+      { item: 'Movie_Time_Scene', label: 'Movie Time', entity_id: 'scene.movie_time', domain: 'scene' },
+    ]);
+    expect(doctor.entities).toEqual([]);
+    expect(doctor.counts).toEqual({ requested: 0, found: 0, missing: 0 });
+  });
+
+  test('an explicitly mapped plain item is listed as an action', async () => {
+    const doctor = await openHabDoctor(stubDb(), {
+      env: { ...ENV, BURROW_OPENHAB_ITEMS: '{"scene.movie_time":"MovieTime"}' },
+      fetchImpl: openhabItems([{ name: 'MovieTime', label: 'Movie Time' }]),
+    });
+
+    expect(doctor.actions).toEqual([
+      { item: 'MovieTime', label: 'Movie Time', entity_id: 'scene.movie_time', domain: 'scene' },
+    ]);
+  });
+
+  test('openHAB rules are listed as actions the Keeper can add', async () => {
+    const doctor = await openHabDoctor(stubDb(), {
+      env: ENV,
+      fetchImpl: openhabItems([], [
+        { uid: 'bedtime_rule', name: 'Bedtime Rule', tags: ['Automation'] },
+      ]),
+    });
+
+    expect(doctor.actions).toEqual([{
+      item: 'rule:bedtime_rule',
+      label: 'Bedtime Rule',
+      entity_id: 'automation.rule_bedtime_rule',
+      domain: 'automation',
+    }]);
+    expect(doctor.problem).toBeNull();
+  });
+
+  test('a spell bound to a rule checks the rule list instead of calling the rule missing', async () => {
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/rest/rules')) return Response.json([{ uid: 'bedtime_rule', name: 'Bedtime Rule' }]);
+      if (url.includes('/rest/items')) return Response.json([]);
+      throw new Error(`unexpected call ${url}`);
+    }) as unknown as typeof fetch;
+    const doctor = await openHabDoctor(stubDb([], [
+      { entity_id: 'script.bedtime', display_name: 'Bedtime', hidden: null },
+    ]), {
+      env: { ...ENV, BURROW_OPENHAB_ITEMS: '{"script.bedtime":"rule:bedtime_rule"}' },
+      fetchImpl,
+    });
+
+    expect(doctor.entities[0]).toMatchObject({
+      item: 'rule:bedtime_rule',
+      mapping: 'explicit',
+      exists: true,
+      type: 'openHAB rule',
+      state: null,
+    });
+    expect(doctor.counts).toEqual({ requested: 1, found: 1, missing: 0 });
+    expect(doctor.problem).toBeNull();
+  });
+
+  test('a missing bound rule is reported missing, not found as an item', async () => {
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/rest/rules')) return Response.json([]);
+      if (url.includes('/rest/items')) return Response.json([]);
+      throw new Error(`unexpected call ${url}`);
+    }) as unknown as typeof fetch;
+    const doctor = await openHabDoctor(stubDb([], [
+      { entity_id: 'script.bedtime', display_name: 'Bedtime', hidden: null },
+    ]), {
+      env: { ...ENV, BURROW_OPENHAB_ITEMS: '{"script.bedtime":"rule:bedtime_rule"}' },
+      fetchImpl,
+    });
+
+    expect(doctor.entities[0]).toMatchObject({
+      item: 'rule:bedtime_rule',
+      mapping: 'explicit',
+      exists: false,
+      type: null,
+    });
+    expect(doctor.counts).toEqual({ requested: 1, found: 0, missing: 1 });
   });
 
   test('the retired music speaker list adds no doctor requests', async () => {
