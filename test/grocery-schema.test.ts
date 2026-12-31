@@ -105,6 +105,18 @@ describe('grocery module skeleton', () => {
         scope: 'grocery:write',
         admin: undefined,
       },
+      {
+        method: 'POST',
+        path: '/items/:id/undone',
+        scope: 'grocery:write',
+        admin: undefined,
+      },
+      {
+        method: 'POST',
+        path: '/items/clear-checked',
+        scope: 'grocery:write',
+        admin: undefined,
+      },
       // Dinner, one line a day (wall beats Skylight F10): the phone's read, a parent's set and clear, and Pat's door.
       { method: 'GET', path: '/dinner', scope: 'grocery:read', admin: undefined },
       { method: 'PUT', path: '/dinner/:day', scope: 'grocery:write', admin: true },
@@ -126,7 +138,7 @@ describe('grocery module skeleton', () => {
     seedUsers(db);
     const alex = userId('Alex');
     const sam = userId('Sam');
-    const empty = { items: [], history_names: [] };
+    const empty = { items: [], checked: [], history_names: [] };
 
     expect(await state(db, actor(alex, 'member'))).toEqual({
       viewer: { user_id: alex },

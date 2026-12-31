@@ -21,6 +21,7 @@ type IntakeItem = {
 type GroceryState = {
   viewer: { user_id: string };
   items: IntakeItem[];
+  checked: (IntakeItem & { resolved_at: string | null })[];
   history_names: string[];
 };
 
@@ -310,6 +311,72 @@ describe('grocery intake lane', () => {
       .toBe(1);
     expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM grocery_item_requests').get()!.n)
       .toBe(1);
+  });
+
+  test('a checked item stays on the list until someone unchecks it or clears all checked', async () => {
+    const app = freshApp();
+    const noraCookie = sessionFor(app, userId('Nora'));
+    const mayaCookie = sessionFor(app, userId('Maya'));
+    const added = await add(app, { cookie: noraCookie }, { name: 'Olive oil', qty_note: 'one bottle' });
+    await call(app, `${M}/items/${added.item.id}/done`, { method: 'POST', cookie: mayaCookie });
+
+    const checked = await json<GroceryState>(await call(app, `${M}/state`, { cookie: noraCookie }));
+    expect(checked.items).toEqual([]);
+    expect(checked.checked).toEqual([
+      expect.objectContaining({
+        id: added.item.id,
+        name: 'Olive oil',
+        qty_note: 'one bottle',
+        added_by_name: 'Nora',
+        resolved_at: expect.any(String),
+      }),
+    ]);
+
+    const undone = await call(app, `${M}/items/${added.item.id}/undone`, {
+      method: 'POST',
+      cookie: noraCookie,
+    });
+    expect(undone.status).toBe(200);
+    expect(await json(undone)).toMatchObject({
+      id: added.item.id,
+      name: 'Olive oil',
+      state: 'active',
+      resolved_at: null,
+    });
+    const back = await json<GroceryState>(await call(app, `${M}/state`, { cookie: noraCookie }));
+    expect(back.items.map(({ id }) => id)).toEqual([added.item.id]);
+    expect(back.checked).toEqual([]);
+
+    const missing = await call(app, `${M}/items/${added.item.id}/undone`, {
+      method: 'POST',
+      cookie: noraCookie,
+    });
+    expect(missing.status).toBe(404);
+
+    await call(app, `${M}/items/${added.item.id}/done`, { method: 'POST', cookie: mayaCookie });
+    const cleared = await call(app, `${M}/items/clear-checked`, { method: 'POST', cookie: noraCookie });
+    expect(cleared.status).toBe(200);
+    expect(await json<{ cleared: number }>(cleared)).toEqual({ cleared: 1 });
+    const after = await json<GroceryState>(await call(app, `${M}/state`, { cookie: noraCookie }));
+    expect(after.items).toEqual([]);
+    expect(after.checked).toEqual([]);
+    expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM grocery_items').get()!.n).toBe(0);
+    expect(app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM grocery_item_requests').get()!.n).toBe(0);
+
+    const again = await call(app, `${M}/items/clear-checked`, { method: 'POST', cookie: noraCookie });
+    expect(again.status).toBe(200);
+    expect(await json<{ cleared: number }>(again)).toEqual({ cleared: 0 });
+    expect(
+      app.db.query<{ action: string }, []>(
+        "SELECT action FROM audit_log WHERE action LIKE 'grocery.item.%' ORDER BY id",
+      ).all().map(({ action }) => action),
+    ).toEqual([
+      'grocery.item.add',
+      'grocery.item.done',
+      'grocery.item.undone',
+      'grocery.item.done',
+      'grocery.item.clear_checked',
+    ]);
   });
 
   test('blank names are rejected and an unbound token cannot write an item', async () => {

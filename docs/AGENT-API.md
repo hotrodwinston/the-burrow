@@ -153,7 +153,9 @@ Scopes `grocery:read` / `grocery:write`. One list for the house. Every call carr
 |-------|------|
 | `GET /state` | — |
 | `POST /items` | `{ name, qty_note? }` — an existing active name BUMPS that row |
-| `POST /items/:id/done` | resolves it for everybody |
+| `POST /items/:id/done` | checks it for everybody; it stays on the list as checked |
+| `POST /items/:id/undone` | unchecks it for everybody; it goes back on the active list |
+| `POST /items/clear-checked` | removes every checked item for good: answers `{ cleared }` |
 | `GET /dinner` | `{ today, days: [{ day, dish \| null, via: phone\|voice\|null }] (today and the next 7), recent }` |
 | `PUT /dinner/:day` [admin] | `{ dish }` — one line, 1–60 letters, no emoji; today to 7 days ahead; needs `grocery:keeper` |
 | `DELETE /dinner/:day` [admin] | clears that day's dinner |

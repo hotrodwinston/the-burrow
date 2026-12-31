@@ -14,7 +14,7 @@ export function pilotAnswers(): Record<string, unknown> {
   const range = (span: { from: string; to: string }) => ({ ...span, tz: 'America/Chicago', events: [event], synced_at: null, stale: false, feeds: [feed] });
   const events = (span: { from: string; to: string }) => `/api/m/calendar/events?from=${encodeURIComponent(span.from)}&to=${encodeURIComponent(span.to)}`;
   return {
-    '/api/m/grocery/state': { viewer: { user_id: PILOT_ME.id }, items: [{ id: 'g1', name: 'Synthetic oats', qty_note: null, added_by_name: 'Synthetic Reader', requesters: [], created_at: '2026-11-12T10:00:00Z' }], history_names: [] },
+    '/api/m/grocery/state': { viewer: { user_id: PILOT_ME.id }, items: [{ id: 'g1', name: 'Synthetic oats', qty_note: null, added_by_name: 'Synthetic Reader', requesters: [], created_at: '2026-11-12T10:00:00Z' }], checked: [], history_names: [] },
     '/api/home': { nav: [], widgets: { grocery: { needs: 1 }, telly: { line: 'never kept' } } },
     [events(month)]: range(month),
     [events(week)]: range(week),

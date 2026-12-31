@@ -50,6 +50,7 @@ const STATE: GroceryState = {
       created_at: '2026-08-23T13:00:00.000Z',
     },
   ],
+  checked: [],
   history_names: ['bananas', 'oat milk'],
 };
 
@@ -63,6 +64,8 @@ function groceryHtml(state: GroceryState, pending: string | null = null): string
       notice: null,
       onAddItem: NOOP,
       onDoneItem: NOOP,
+      onUndoItem: NOOP,
+      onClearChecked: NOOP,
     }),
   );
 }
@@ -112,6 +115,24 @@ describe('Phase 7 Grocery family surface', () => {
     expect(ownCheckbox).toContain('disabled=""');
     expect(otherCheckbox).not.toContain('checked=""');
     expect(otherCheckbox).toContain('disabled=""');
+  });
+
+  test('checked items stay on the list, can be unchecked, and clear together', () => {
+    const html = groceryHtml({
+      ...STATE,
+      items: [STATE.items[0]!],
+      checked: [{ ...STATE.items[1]!, resolved_at: '2026-08-23T14:00:00.000Z' }],
+    });
+
+    expect(html).toContain('id="grocery-checked-heading"');
+    expect(html).toContain('>Clear all checked</button>');
+    expect(html).toContain('data-grocery-undone="item_other"');
+    expect(html).toContain('aria-label="Uncheck Apples"');
+    expect(html).toContain('grocery-checked-item');
+    const box = html.match(/<input[^>]*data-grocery-undone="item_other"[^>]*>/)?.[0] ?? '';
+    expect(box).toContain('checked=""');
+    expect(box).not.toContain('disabled=""');
+    expect(groceryHtml(STATE)).not.toContain('Clear all checked');
   });
 
   test('the flat list has one honest empty state', () => {
@@ -218,6 +239,8 @@ describe('Phase 7 Grocery family surface', () => {
     expect(apiSource).toContain("'/api/m/grocery/state'");
     expect(apiSource).toContain('checkOffGroceryItem:');
     expect(apiSource).toContain('/api/m/grocery/items/${encodeURIComponent(id)}/done');
+    expect(apiSource).toContain('/api/m/grocery/items/${encodeURIComponent(id)}/undone');
+    expect(apiSource).toContain("'/api/m/grocery/items/clear-checked'");
     expect(appSource).toContain("import './grocery.css';");
     expect(appSource).toContain("path === '/grocery'");
     expect(homeSource).toContain('<HomeKeepers items={plan.keepers} go={go} />');

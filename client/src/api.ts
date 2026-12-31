@@ -1657,9 +1657,11 @@ export type GroceryItem = {
   requesters: string[];
   created_at: string;
 };
+export type GroceryCheckedItem = GroceryItem & { resolved_at: string | null };
 export type GroceryState = {
   viewer: { user_id: string };
   items: GroceryItem[];
+  checked: GroceryCheckedItem[];
   history_names: string[];
 };
 export type CopyworkPassage = { reference: string; text: string };
@@ -2886,6 +2888,15 @@ export const api = {
       `/api/m/grocery/items/${encodeURIComponent(id)}/done`,
       { method: 'POST' },
     ),
+  undoGroceryItem: (id: string) =>
+    call<GroceryItem>(
+      `/api/m/grocery/items/${encodeURIComponent(id)}/undone`,
+      { method: 'POST' },
+    ),
+  clearCheckedGroceryItems: () =>
+    call<{ cleared: number }>('/api/m/grocery/items/clear-checked', {
+      method: 'POST',
+    }),
   schoolState: () => call<SchoolState>('/api/m/school/state'),
   schoolKeeper: () => call<SchoolKeeperState>('/api/m/school/keeper'),
   setSchoolStudent: (userId: string, enabled: boolean) =>

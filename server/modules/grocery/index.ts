@@ -98,6 +98,8 @@ type IntakeRow = {
   created_at: string;
 };
 
+type CheckedRow = IntakeRow & { resolved_at: string | null };
+
 function withRequesters(db: DB, item: IntakeRow, viewerId: string) {
   const { added_by, ...shared } = item;
   return {
@@ -143,6 +145,20 @@ function intake(db: DB, viewerId: string) {
     .map((item) => withRequesters(db, item, viewerId));
 }
 
+function checkedIntake(db: DB, viewerId: string) {
+  return db
+    // guests: filtered by helper: guest identities are visible only to their own viewer
+    .query<CheckedRow, []>(
+      `SELECT i.id, i.name, i.qty_note, adder.name AS added_by_name, i.created_at, i.added_by, i.resolved_at
+         FROM grocery_items i
+         LEFT JOIN users adder ON adder.id = i.added_by
+        WHERE i.state = 'done'
+        ORDER BY i.resolved_at DESC, i.id`,
+    )
+    .all()
+    .map((item) => withRequesters(db, item, viewerId));
+}
+
 function historyNames(db: DB): string[] {
   const rows = db
     .query<{ norm_name: string }, []>(
@@ -159,6 +175,7 @@ function state(ctx: Ctx) {
   return {
     viewer: { user_id: userId },
     items: intake(ctx.db, userId),
+    checked: checkedIntake(ctx.db, userId),
     history_names: historyNames(ctx.db),
   };
 }
@@ -458,6 +475,59 @@ export const grocery: BurrowModule = {
           ).run(resolvedAt, id);
           audit(ctx.db, ctx.actor, 'grocery.item.done', id, { user: userId });
           return { ...item, state: 'done', resolved_at: resolvedAt };
+        }).immediate();
+      },
+    },
+    {
+      method: 'POST',
+      path: '/items/:id/undone',
+      scope: 'grocery:write',
+      handler: (ctx) => {
+        refusePatHouseToken(ctx);
+        const userId = personFor(ctx);
+        const id = ctx.params.id!;
+
+        return ctx.db.transaction(() => {
+          const item = ctx.db
+            .query<{ id: string }, [string]>(
+              "SELECT id FROM grocery_items WHERE id = ? AND state = 'done'",
+            )
+            .get(id);
+          if (!item) throw notFound('no such checked grocery item');
+          ctx.db.query(
+            "UPDATE grocery_items SET state = 'active', resolved_at = NULL WHERE id = ?",
+          ).run(id);
+          audit(ctx.db, ctx.actor, 'grocery.item.undone', id, { user: userId });
+          return { ...intakeItem(ctx.db, id, userId)!, state: 'active', resolved_at: null };
+        }).immediate();
+      },
+    },
+    {
+      method: 'POST',
+      path: '/items/clear-checked',
+      scope: 'grocery:write',
+      handler: (ctx) => {
+        refusePatHouseToken(ctx);
+        const userId = personFor(ctx);
+
+        return ctx.db.transaction(() => {
+          const ids = ctx.db
+            .query<{ id: string }, []>(
+              "SELECT id FROM grocery_items WHERE state = 'done'",
+            )
+            .all()
+            .map(({ id }) => id);
+          if (ids.length === 0) return { cleared: 0 };
+          const clearRequests = ctx.db.query(
+            'DELETE FROM grocery_item_requests WHERE item_id = ?',
+          );
+          for (const id of ids) clearRequests.run(id);
+          ctx.db.query("DELETE FROM grocery_items WHERE state = 'done'").run();
+          audit(ctx.db, ctx.actor, 'grocery.item.clear_checked', null, {
+            user: userId,
+            count: ids.length,
+          });
+          return { cleared: ids.length };
         }).immediate();
       },
     },

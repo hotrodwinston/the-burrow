@@ -7,6 +7,7 @@ import {
 import {
   api,
   isRefusal,
+  type GroceryCheckedItem,
   type GroceryItem,
   type GroceryState,
   type Person,
@@ -27,6 +28,8 @@ type GroceryViewProps = {
   notice: string | null;
   onAddItem: (name: string, qtyNote?: string) => MaybeResult;
   onDoneItem: (id: string, at?: TapPoint) => MaybeResult;
+  onUndoItem: (id: string) => MaybeResult;
+  onClearChecked: () => MaybeResult;
   /** Items shown checked before the server has answered: the one tick that runs ahead (ISC-61, ISA Decisions 2026-11-13 07:50). */
   ticked?: ReadonlySet<string>;
   /** True while that item's check-off is saving: its box alone wears the in-flight cue (ISC-59). */
@@ -145,6 +148,77 @@ function IntakeItemRow({
   );
 }
 
+function CheckedItemRow({
+  item,
+  busy,
+  onUndo,
+}: {
+  item: GroceryCheckedItem;
+  busy: boolean;
+  onUndo: (id: string) => MaybeResult;
+}) {
+  return (
+    <li className="grocery-intake-item grocery-checked-item">
+      <div className="grocery-item-copy">
+        <strong>{item.name}</strong>
+        {item.qty_note ? <span className="grocery-qty">{item.qty_note}</span> : null}
+        <small>{requesterLine(item)}</small>
+      </div>
+      <label className="grocery-check">
+        <input
+          type="checkbox"
+          checked
+          disabled={busy}
+          data-grocery-undone={item.id}
+          aria-label={`Uncheck ${item.name}`}
+          onChange={() => void onUndo(item.id)}
+        />
+      </label>
+    </li>
+  );
+}
+
+function CheckedGroup({
+  items,
+  pending,
+  onUndo,
+  onClearChecked,
+}: {
+  items: GroceryCheckedItem[];
+  pending: string | null;
+  onUndo: (id: string) => MaybeResult;
+  onClearChecked: () => MaybeResult;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section className="grocery-region" aria-labelledby="grocery-checked-heading">
+      <div className="grocery-region-head">
+        <h2 className="grocery-region-title" id="grocery-checked-heading">CHECKED</h2>
+        <button
+          className="grocery-quiet-button grocery-clear-checked"
+          type="button"
+          disabled={pending !== null}
+          onClick={() => void onClearChecked()}
+        >
+          {pending === 'clear-checked' ? 'Clearing…' : 'Clear all checked'}
+        </button>
+      </div>
+      <section className="card grocery-card grocery-intake-group grocery-checked-group">
+        <ul className="grocery-intake-list">
+          {items.map((item) => (
+            <CheckedItemRow
+              item={item}
+              busy={pending !== null}
+              onUndo={onUndo}
+              key={item.id}
+            />
+          ))}
+        </ul>
+      </section>
+    </section>
+  );
+}
+
 function IntakeGroup({
   items,
   pending,
@@ -210,6 +284,8 @@ export function GroceryView({
   notice,
   onAddItem,
   onDoneItem,
+  onUndoItem,
+  onClearChecked,
   ticked = NONE,
   saving = NOT_SAVING,
 }: GroceryViewProps) {
@@ -242,6 +318,13 @@ export function GroceryView({
             </section>
           )}
         </section>
+
+        <CheckedGroup
+          items={state.checked ?? []}
+          pending={pending}
+          onUndo={onUndoItem}
+          onClearChecked={onClearChecked}
+        />
       </div>
     </main>
   );
@@ -398,6 +481,8 @@ export function Grocery({ me: _me }: { me: Person }) {
       saving={(id) => guard.saving(`grocery:done:${id}`)}
       onAddItem={(name, qtyNote) => run('add-item', () => api.addGroceryItem(name, qtyNote))}
       onDoneItem={(id, at) => checkOff(id, at)}
+      onUndoItem={(id) => run(`undone:${id}`, () => api.undoGroceryItem(id))}
+      onClearChecked={() => run('clear-checked', () => api.clearCheckedGroceryItems())}
     />
   );
 }

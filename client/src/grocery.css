@@ -40,6 +40,25 @@
   letter-spacing: var(--track);
 }
 
+.grocery-region-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.grocery-region-head .grocery-region-title {
+  margin: 0;
+}
+
+.grocery-clear-checked {
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-4);
+  font-size: 13px;
+}
+
 .grocery-card {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -197,6 +216,16 @@
   font-family: var(--display);
   font-size: 15px;
   font-weight: 600;
+}
+
+.grocery-checked-item .grocery-item-copy strong {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+
+.grocery-checked-item .grocery-qty,
+.grocery-checked-item .grocery-item-copy small {
+  color: var(--ink-2);
 }
 
 .grocery-item-copy small {
