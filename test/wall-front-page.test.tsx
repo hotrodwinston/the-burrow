@@ -87,6 +87,7 @@ function panel(extra: { blocks?: Record<string, unknown>; today?: string; brandi
       owlery: { flights: [], broadcasts: [] },
       tasks: board,
       pensieve: { status: 'ok', asOf: at(-60).toISOString(), slides: SLIDES, people: PEOPLE, front: { rest: { ...REST_DEFAULT }, live: [] } },
+      verse: { day: DAY, reference: 'Psalm 23:1', text: 'The Lord is my shepherd; I shall not want.', version: 'ESV' },
       ...(extra.blocks ?? {}),
     },
   } as unknown as WallPanel;
@@ -553,6 +554,11 @@ describe('what it says', () => {
     expect(words).toContain('Potato soup');
     expect(html).toContain('data-front-countdown="c1"');
     expect(words).toMatch(/4 days until Lake trip/);
+    // The verse of the day card, on the right under the supper and countdown.
+    expect(html).toContain('data-front-item="verse"');
+    expect(words).toContain('Verse of the day');
+    expect(words).toContain('Psalm 23:1');
+    expect(words).toContain('The Lord is my shepherd; I shall not want.');
     expect(html).not.toContain('data-front-item="note"');
     // Six rings, each with a name and a count in words; a finished one says so and wears a tick.
     expect(html.match(/class="wall-front-girl"/g)?.length).toBe(6);
@@ -563,6 +569,12 @@ describe('what it says', () => {
     const bare = text(draw({ panel: panel({ blocks: { grocery: { items: [] }, owlery: { flights: [], broadcasts: [] }, calendar: calendar([]) } }) }));
     expect(bare).toContain('No supper or countdown on the board yet');
     expect(bare).toContain('Nothing More on the Calendar Today');
+    // A verse not read yet says so; a verse block the wall does not hold is not the same thing.
+    const noVerse = text(draw({ panel: panel({ blocks: { grocery: { items: [] }, owlery: { flights: [], broadcasts: [] }, calendar: calendar([]), verse: null } }) }));
+    expect(noVerse).toContain("Today's verse is not on the wall yet");
+    const unheld = text(draw({ panel: panel({ blocks: { grocery: { items: [] }, owlery: { flights: [], broadcasts: [] }, calendar: calendar([]), verse: undefined } }) }));
+    expect(unheld).toContain("Today's verse is not on the wall");
+    expect(unheld).not.toContain('not on the wall yet');
   });
 
   test('caption: the year and how long ago, who is in it when the library knows, and where', () => {
@@ -1176,6 +1188,18 @@ describe('the wall\'s rules on the page', () => {
     for (const file of [...frontFiles(), 'client/src/screens/wall-settings/NightHoursSection.tsx']) {
       expect(source(file), file).not.toMatch(/\bcycle\b|PMS|\.style\.visibility = /);
     }
+  });
+
+  test('the fitting steps keep wide and iPad text at 20 px or more', () => {
+    const view = source(`${FRONT_DIR}/FrontPageView.tsx`);
+    for (const name of ['TITLE_SIZES', 'H2_SIZES', 'WHO_SIZES', 'STOP_SIZES', 'COUNT_NAME_SIZES', 'GIRL_SIZES']) {
+      const m = new RegExp(`const ${name} = \\[([^\\]]+)\\]`).exec(view);
+      expect(m, name).not.toBeNull();
+      for (const value of m![1]!.split(',').map((part) => Number(part.trim()))) expect(value, name).toBeGreaterThanOrEqual(20);
+    }
+    expect(view).toContain("const wrapSizes = lines > 1 ? [floor, ...[22, 20].filter((size) => size < floor)] : [floor, ...[22].filter((size) => size < floor)];");
+    expect(view).not.toContain('[22, 20, 18].filter');
+    expect(view).not.toContain('[22, 18].filter');
   });
 
   test('the photograph is the one memory the front page draws, and the title is plain text', () => {

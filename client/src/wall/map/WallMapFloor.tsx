@@ -180,14 +180,17 @@ export function wallMapColumns<T>(items: readonly T[], columns: number, height: 
 
 /** Four larger room cards fit one row of the floor panel; past four, the floor turns the page. */
 export const WMF_PAGE_SIZE = 4;
+/** On the small wall one floor fills the stage and shows three cards across, each with 60 px controls. */
+export const WMF_PAGE_SIZE_SMALL = 3;
 
 export function WallMapFloor(props: WallMapFloorProps): ReactElement {
   const { floor, state, busy, ink } = props;
   const rest = ink === 'rest';
+  const pageSize = props.pageSize ?? WMF_PAGE_SIZE;
   const rows = roomRows(state, floor);
-  const pageCount = Math.max(1, Math.ceil(rows.length / WMF_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const shown = Math.min(props.page ?? 0, pageCount - 1);
-  const pageRows = rows.slice(shown * WMF_PAGE_SIZE, shown * WMF_PAGE_SIZE + WMF_PAGE_SIZE);
+  const pageRows = rows.slice(shown * pageSize, shown * pageSize + pageSize);
 
   const send = (device: MapDevice) => {
     if (device.kind === 'light') props.onLamp(device);

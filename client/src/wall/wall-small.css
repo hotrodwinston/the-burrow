@@ -52,8 +52,8 @@
 
 .app.panel.wall[data-wall-size="small"] .wall-today { left: 16px; top: 336px; width: 604px; height: 176px; }
 .app.panel.wall[data-wall-size="small"] .wall-tasks { left: 16px; top: 82px; width: 604px; height: 242px; padding: 12px 14px; }
-.app.panel.wall[data-wall-size="small"] .wall-photo { left: 632px; top: 82px; width: 376px; height: 210px; padding: 8px; transform: rotate(0.6deg); }
-.app.panel.wall[data-wall-size="small"] .wall-verse { left: 632px; top: 304px; width: 376px; height: 208px; padding: 12px 16px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo { left: 632px; top: 82px; width: 376px; height: 96px; padding: 8px; transform: rotate(0.6deg); }
+.app.panel.wall[data-wall-size="small"] .wall-verse { left: 632px; top: 186px; width: 376px; height: 326px; padding: 12px 16px; }
 .app.panel.wall[data-wall-size="small"] .wall-dock { left: 16px; right: 16px; top: 524px; height: 64px; gap: 12px; }
 
 /* ---------- Today: the compact rows, down to the same 20 px floor ---------- */
@@ -130,8 +130,8 @@
 .app.panel.wall[data-wall-size="small"] .wall-face-name { font-size: 20px; }
 
 /* ---------- the places on the stage ---------- */
-.app.panel.wall[data-wall-size="small"] .wall-home > .wall-place[data-place="pinned"] { left: 632px; top: 234px; width: 376px; height: 64px; }
-.app.panel.wall[data-wall-size="small"] .wall-home:has(> .wall-place[data-place="pinned"]) .wall-photo { height: 144px; }
+.app.panel.wall[data-wall-size="small"] .wall-home > .wall-place[data-place="pinned"] { left: 632px; top: 186px; width: 376px; height: 64px; }
+.app.panel.wall[data-wall-size="small"] .wall-home:has(> .wall-place[data-place="pinned"]) .wall-verse { top: 258px; height: 254px; }
 .app.panel.wall[data-wall-size="small"] .wall-pinned { gap: 4px; }
 .app.panel.wall[data-wall-size="small"] .wall-pinned-action { gap: 0; padding: 0 4px; border-radius: 10px; font-size: 20px; }
 .app.panel.wall[data-wall-size="small"] .wall-pinned-glyph { display: none; }
@@ -230,7 +230,7 @@
 .app.panel.wall[data-wall-size="small"] .wall-month-none { padding-top: 12px; font-size: 24px; }
 /* THE DAY's house-list pane: the add field fits the narrow pane. */
 .app.panel.wall[data-wall-size="small"] .wall-groceries .row { min-width: 0; }
-.app.panel.wall[data-wall-size="small"] .wall-groceries input[name="grocery-item"] { min-width: 0; width: 100%; box-sizing: border-box; }
+.app.panel.wall[data-wall-size="small"] .wall-groceries input[name="grocery-item"] { min-width: 0; width: 100%; box-sizing: border-box; padding: 0 10px !important; font-size: 20px !important; }
 
 /* ---------- the memories viewer: years on the left, the photo, the label card on the right ---------- */
 .app.panel.wall[data-wall-size="small"] .wall-mem-bar { left: 16px; right: 16px; top: 10px; height: 60px; gap: 12px; }
@@ -263,7 +263,7 @@
 .app.panel.wall[data-wall-size="small"] .wall-mem-more { margin-top: 2px; font-size: 20px; }
 .app.panel.wall[data-wall-size="small"] .wall-mem-more-btn { min-height: 64px; margin-top: 4px; padding: 0 6px; font-size: 20px; }
 .app.panel.wall[data-wall-size="small"] .wall-mem-thumbs { margin-top: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.app.panel.wall[data-wall-size="small"] .wall-mem-thumb { width: 100%; height: 52px; }
+.app.panel.wall[data-wall-size="small"] .wall-mem-thumb { width: 100%; height: 60px; }
 .app.panel.wall[data-wall-size="small"] .wall-mem-thumb-none { font-size: 20px; }
 .app.panel.wall[data-wall-size="small"] .wall-mem-mark { right: -5px; top: -5px; width: 24px; height: 24px; padding: 4px; }
 .app.panel.wall[data-wall-size="small"] .wall-mem-pages { margin-top: 6px; gap: 6px; font-size: 20px; }
@@ -357,9 +357,3 @@
 .app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-board-foot .tasks-key > span:nth-child(3) { display: none; }
 .app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-parents { gap: 8px; }
 .app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-parents .btn { width: 64px; height: 64px; font-size: 24px; }
-
-/* ---------- the Daily Burrow and the Add event page ---------- */
-/* Both are drawn for the 1920 by 1080 stage with fixed boxes; on the small stage each is fitted whole (0.533 of its design)
-   instead of being clipped, inside the body's 976 px. */
-.app.panel.wall[data-wall-size="small"] .wall-add { width: 1832px; height: 880px; zoom: 0.533; }
-.app.panel.wall[data-wall-size="small"] .wall-front-paper { left: 14px; top: 12px; zoom: 0.527; }

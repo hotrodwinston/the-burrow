@@ -32,6 +32,7 @@ import { WALL_IPAD_H, WALL_IPAD_W, WALL_SMALL_H, WALL_SMALL_W, wallSizeFor, Wall
 import './wall.css';
 import './wall-ipad.css';
 import './wall-small.css';
+import './wall-small-pages.css';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
 type WallBaseView = Exclude<WallView, 'memories'>;

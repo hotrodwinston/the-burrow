@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { IntegrationHealth, PensievePanelBlock } from '../../api.ts';
+import { WallSizeShown } from '../size.ts';
 import { WallHealthChip } from './health.tsx';
 import { houseNameOf } from '../../house-name.ts';
 import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting, withFailure, type PhotoFailures, type PhotoView } from './photo.ts';
@@ -40,13 +41,24 @@ export function PhotoCard({ block, index, onOpen, health, houseName }: {
   }, [failures]);
   const view = photoCard(block, index);
   const showing = view.kind === 'photo' && photoShows(view.src, failures, Date.now());
+  const small = useContext(WallSizeShown) === 'small';
   const failed = (src: string) => {
     // Read the address and the time now, never inside the updater (CLAUDE.md, React event lifetime).
     const at = Date.now();
     setFailures((current) => withFailure(current, src, at));
   };
+  // On the small edition the photo is too small to be useful: the card is just a button to the photos page.
+  if (small && view.kind === 'photo' && onOpen) {
+    return (
+      <button type="button" className="wall-card wall-photo wall-photo-button" data-wall-card="photo" data-photo-open="" aria-label={`Open the memories. ${view.caption}, ${view.ago}.`} onClick={() => onOpen(view.src)}>
+        <WallHealthChip health={health} what="photos" />
+        <svg className="wall-photo-door-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="6" y="9" width="36" height="30" rx="4" /><circle cx="17" cy="20" r="3.5" /><path d="M8 34l10-10 7 7 5-5 10 10" /></svg>
+        <b>Memories</b>
+      </button>
+    );
+  }
   return (
-    <section className="wall-card wall-photo" data-wall-card="photo" aria-label="A family photo">
+    <section className={`wall-card wall-photo${showing ? '' : ' wall-photo-fallback'}`} data-wall-card="photo" aria-label="A family photo">
       <WallHealthChip health={health} what="photos" />
       {showing ? (
         // One photo per address: a new address is a new image, which has not loaded yet.

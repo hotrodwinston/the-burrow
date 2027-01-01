@@ -25,13 +25,18 @@ export function breadLayoutKey(bread: DevotionsPanelBlock | null | undefined): s
 export function VerseCard({
   verse,
   bread,
+  pinned = false,
 }: {
   verse: { reference: string; text: string; version?: string | null } | null | undefined;
   bread: DevotionsPanelBlock | null | undefined;
+  /** True while the pinned quick-action row shares the right column and shortens this card. */
+  pinned?: boolean;
 }) {
   const text = useRef<HTMLParagraphElement>(null);
   const size = useContext(WallSizeShown);
-  useFitText(text, size === 'ipad' ? VERSE_SIZES_IPAD : size === 'small' ? VERSE_SIZES_SMALL : VERSE_SIZES, verse?.text ?? '', breadLayoutKey(bread));
+  // The pinned row changes this card's height, so its arrival or exit fits the verse again.
+  const layout = `${breadLayoutKey(bread)}${pinned ? '|pinned' : ''}`;
+  useFitText(text, size === 'ipad' ? VERSE_SIZES_IPAD : size === 'small' ? VERSE_SIZES_SMALL : VERSE_SIZES, verse?.text ?? '', layout);
   return (
     <section className="wall-card wall-verse" data-wall-card="verse" data-bread={bread ? 'true' : 'false'} aria-label="Today's verse">
       <h2 className="wall-label">Today&apos;s verse {verse?.reference ? <em>{verse.reference}</em> : null}</h2>

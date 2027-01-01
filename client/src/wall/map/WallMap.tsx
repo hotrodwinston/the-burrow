@@ -14,6 +14,7 @@
  */
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -22,9 +23,10 @@ import {
 } from 'react';
 import type { IntegrationHealth, MapDevice, MapPanelBlock, MapSpell, MapSpellVerb } from '../../api.ts';
 import { WallHealthChip } from '../home/health.tsx';
+import { WallSizeShown } from '../size.ts';
 import { mapSpellVerb } from '../../screens/Map.tsx';
 import { WALL_MAP_DRAW_MS, WALL_MAP_WIPE_MS, WALL_MAP_WORDS, type WallMapInk } from './contract.ts';
-import { WallMapFloor } from './WallMapFloor.tsx';
+import { WallMapFloor, WMF_PAGE_SIZE, WMF_PAGE_SIZE_SMALL } from './WallMapFloor.tsx';
 import './wall-map.css';
 
 /** The sheet, in stage px: THE HOUSE's body under its slim bar. */
@@ -215,23 +217,29 @@ export function wallMapRoster(state: WallMapProps['state']): string {
 
 export function WallMap(props: WallMapProps) {
   const { state, busy, ink, round, onReplay, spellBusy, onCast, card, cardPlace, lostLine, refusalLine, health } = props;
+  const small = useContext(WallSizeShown) === 'small';
   const fit = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  // On the small wall one floor fills the body, chosen by the floor tabs; the wide sheet shows both at once.
+  const [activeFloor, setActiveFloor] = useState<number | null>(null);
+  const floorAt = activeFloor !== null && state.floors.some((entry) => entry.floor === activeFloor) ? activeFloor : state.floors[0]?.floor ?? 1;
+  const shownFloors = small ? state.floors.filter((entry) => entry.floor === floorAt) : state.floors;
   // Each floor keeps its own room page while the sheet is open.
   const [pages, setPages] = useState<Record<number, number>>({});
   useLayoutEffect(() => {
+    if (small) { setScale(1); return; }
     const box = fit.current?.parentElement;
     if (!box) return;
     const measure = () => setScale(wallMapFit(box.clientWidth, box.clientHeight));
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, []);
-  const cardAt = cardPlace ? wallMapCardAt(cardPlace) : null;
+  }, [small]);
+  const cardAt = cardPlace ? (small ? { left: Math.round((992 - CARD_W) / 2), top: 76 } : wallMapCardAt(cardPlace)) : null;
   const cardShown = Boolean(card && cardAt);
 
   return (
-    <div className="wall-map-fit" ref={fit} style={scale === 1 ? undefined : { transform: `scale(${scale})` }}>
+    <div className="wall-map-fit" ref={fit} style={small || scale === 1 ? undefined : { transform: `scale(${scale})` }}>
       <div
         key={round}
         className="wall-map"
@@ -245,6 +253,25 @@ export function WallMap(props: WallMapProps) {
             <p className="wall-map-eyebrow">{WALL_MAP_WORDS.cartoucheTop}</p>
             <h2 className="wall-map-title">{WALL_MAP_WORDS.cartoucheTitle}</h2>
           </div>
+          {small ? (
+            <nav className="wall-map-floor-tabs" aria-label="Floors">
+              {state.floors.map((entry) => {
+                const on = entry.floor === floorAt;
+                return (
+                  <button
+                    key={entry.floor}
+                    type="button"
+                    className="wall-map-floor-tab"
+                    aria-pressed={on}
+                    data-wall-map-floor={entry.floor}
+                    onClick={() => setActiveFloor(entry.floor)}
+                  >
+                    {entry.name}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : null}
           <div className="wall-map-head-meta">
             <p>{WALL_MAP_WORDS.cartoucheSub}</p>
             <WallHealthChip health={health} what="house" />
@@ -265,8 +292,8 @@ export function WallMap(props: WallMapProps) {
           {refusalLine ? <p className="wall-map-line wall-map-refusal" role="alert" data-wall-map-refusal="">{refusalLine}</p> : null}
         </div>
 
-        <div className="wall-map-floors" data-floor-count={state.floors.length}>
-          {state.floors.map((entry) => {
+        <div className="wall-map-floors" data-floor-count={shownFloors.length}>
+          {shownFloors.map((entry) => {
             const floor = entry.floor;
             const lit = wallMapLit(state, floor);
             const rooms = entry.rooms.length;
@@ -283,6 +310,7 @@ export function WallMap(props: WallMapProps) {
                   busy={busy}
                   ink={ink}
                   page={page}
+                  pageSize={small ? WMF_PAGE_SIZE_SMALL : WMF_PAGE_SIZE}
                   onPage={(next) => setPages((current) => ({ ...current, [floor]: next }))}
                   onLamp={props.onLamp}
                   onSwitch={props.onSwitch}

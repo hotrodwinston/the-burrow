@@ -6,7 +6,7 @@ export const VERSE_SIZES = [26, 24, 22, 20] as const;
 /** The verse's type on the iPad edition's taller card (512 against 280), largest first, the same 20 px floor. */
 export const VERSE_SIZES_IPAD = [36, 33, 30, 27, 24, 22, 20] as const;
 
-/** The verse's type on the small edition's 1024x600 card (376 by 208), largest first, the same 20 px floor. */
+/** The verse's type on the small edition's 1024x600 card (376 by 326, or 254 with the pinned quick actions), largest first, the same 20 px floor. */
 export const VERSE_SIZES_SMALL = [24, 22, 20] as const;
 
 /**

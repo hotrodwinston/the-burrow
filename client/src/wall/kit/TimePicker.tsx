@@ -11,7 +11,8 @@
  * half of the day or a length by a tick, and the whole time is written out in
  * words under the tiles; with All day on, the clock is set aside and says so.
  */
-import type { CSSProperties } from 'react';
+import { useContext, type CSSProperties } from 'react';
+import { WallSizeShown } from '../size.ts';
 import { KitIcon } from './KitIcon.tsx';
 import {
   clockWords, handAngles, hourSpot, LENGTHS, lengthWords, QUARTERS, timeParts, timeWords, withHalf, withHour, withMinute,
@@ -24,6 +25,8 @@ export const TIME_PICKER_BOX = { width: 1832, height: 668 } as const;
 
 /** How far each hour sits from the face's centre, in px: the mockup's ring of numbers. */
 export const HOUR_RADIUS = 222;
+/** The small edition's ring: twelve 60 px buttons around a 320 px face, clear of each other. */
+export const HOUR_RADIUS_SMALL = 120;
 
 const HALVES: readonly { half: DayHalf; words: string }[] = [
   { half: 'AM', words: 'morning' },
@@ -40,6 +43,7 @@ export type TimePickerProps = {
 };
 
 export function TimePicker({ value, onChange, lengths = LENGTHS, allDay = true }: TimePickerProps) {
+  const radius = useContext(WallSizeShown) === 'small' ? HOUR_RADIUS_SMALL : HOUR_RADIUS;
   const validStart = Number.isFinite(value.start);
   const parts = validStart ? timeParts(value.start) : null;
   const hour = parts?.hour ?? null;
@@ -58,7 +62,7 @@ export function TimePicker({ value, onChange, lengths = LENGTHS, allDay = true }
             <i className="wall-kit-hand is-minute" style={{ rotate: `${angles.minute}deg` } as CSSProperties} />
             <i className="wall-kit-cap" />
             {Array.from({ length: 12 }, (_, index) => index + 1).map((each) => {
-              const spot = hourSpot(each, HOUR_RADIUS);
+              const spot = hourSpot(each, radius);
               return (
                 <button
                   key={each}

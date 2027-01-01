@@ -64,8 +64,8 @@
 .wall-front-dr[data-front-held] { color: var(--accent-ink); font-weight: 700; }
 
 /* ---- the body: the lead story, then two columns of news, then the chore report ---- */
-.wall-front-body { flex: 1; min-height: 0; margin-top: 14px; display: grid; grid-template-columns: 1020px minmax(0, 1fr); column-gap: 36px; position: relative; }
-.wall-front-body::before { content: ""; position: absolute; left: 1037px; top: 0; bottom: 0; border-left: 1.5px solid var(--news-rule); }
+.wall-front-body { flex: 1; min-height: 0; margin-top: 14px; display: grid; grid-template-columns: 1000px minmax(0, 1fr); column-gap: 36px; position: relative; }
+.wall-front-body::before { content: ""; position: absolute; left: 1017px; top: 0; bottom: 0; border-left: 1.5px solid var(--news-rule); }
 .wall-front-story { display: flex; flex-direction: column; min-height: 0; }
 .wall-front-hl { height: 68px; flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 20px; white-space: nowrap; overflow: clip; }
 .wall-front-headline { font-size: 50px; line-height: 1.34; }
@@ -135,6 +135,8 @@
 .wall-front-h2 { font-size: 37px; font-weight: 700; line-height: 1.22; margin-top: 4px; letter-spacing: -.005em; white-space: nowrap; overflow: clip visible; }
 .wall-front-sub { font-size: 23px; font-style: italic; color: var(--news-ink-2); margin-top: 6px; line-height: 1.25; }
 .wall-front-item + .wall-front-item { margin-top: 16px; padding-top: 14px; border-top: 1.5px solid var(--news-rule); }
+/* the short items keep their own height; the verse card takes what is left of the column */
+.wall-front-col > .wall-front-item:not(.wall-front-verse) { flex: none; }
 /* a fitted line too long for one line at its smallest step takes two (the approved mockups' fitTitle) */
 [data-front-fit][data-lines] { white-space: normal; overflow-wrap: anywhere; }
 [data-front-fit][data-cut="true"] { display: -webkit-box; -webkit-box-orient: vertical; overflow: clip; }
@@ -162,6 +164,20 @@
 .wall-front-count > b.wall-front-count-today { font-size: 56px; }
 .wall-front-count > span { font-size: 28px; line-height: 1.12; min-width: 0; flex: 1; }
 .wall-front-count-name { display: block; font-weight: 700; white-space: nowrap; overflow: clip visible; line-height: 1.2; }
+
+/* the verse of the day: a card in the right column under the supper and countdown */
+.wall-front-item.wall-front-verse {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  margin-top: 14px; padding: 10px 14px 12px;
+  border: 1.5px solid var(--news-rule); border-radius: 2px; background: var(--news-paper-2);
+  box-shadow: inset 0 0 0 3px var(--news-paper-2), inset 0 0 0 4px var(--news-rule);
+}
+.wall-front-verse-kick { justify-content: space-between; letter-spacing: .04em; gap: 8px; white-space: normal; flex-wrap: wrap; }
+.wall-front-verse-short { display: none; }
+.wall-front-verse-kick em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--news-ink); }
+.wall-front-vtext { flex: 1 1 auto; min-height: 0; margin-top: 6px; overflow: clip; font-size: 26px; font-style: italic; line-height: 1.28; }
+.wall-front-vnone { color: var(--news-ink-2); }
+.wall-front-vtext[data-cut="true"] { display: -webkit-box; -webkit-box-orient: vertical; overflow: clip; }
 
 /* the chore report: the girls' rings */
 .wall-front-chores { grid-column: 1 / -1; border-top: 4px double var(--news-rule); padding-top: 10px; overflow: clip; }

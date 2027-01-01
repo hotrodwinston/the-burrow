@@ -58,6 +58,8 @@ export type WallMapFloorProps = {
   ink: WallMapInk;
   /** Which page of rooms this floor shows; the shell holds the page so the floor stays pure. */
   page?: number;
+  /** Room cards on one page: four on the wide sheet, three on the small wall; four when left out. */
+  pageSize?: number;
   onPage?: (page: number) => void;
   /** A lamp's own candle was pressed (every lamp has one, ISC-16): the shell sends the state it names. */
   onLamp: (device: MapDevice) => void;

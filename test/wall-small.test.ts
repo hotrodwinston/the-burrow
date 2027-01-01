@@ -144,13 +144,13 @@ describe('the small board: the cards match wall-small.css and WALL_SMALL_CARDS',
     const pinned = rule(`${BASE} .wall-home > .wall-place[data-place="pinned"]`);
     expect([px(pinned.left, 'pinned left'), px(pinned.top, 'pinned top'), px(pinned.width, 'pinned width'), px(pinned.height, 'pinned height')])
       .toEqual([PINNED_ACTIONS_SMALL.left, PINNED_ACTIONS_SMALL.top, PINNED_ACTIONS_SMALL.width, PINNED_ACTIONS_SMALL.height]);
-    // The right column ends with the verse at Today's foot; with the strip the photo gives up its 64 px and the 8 px gap.
-    expect(card.photo.top + card.photo.height + 12).toBe(card.verse.top);
+    // The right column runs Memories button, then the verse (or the pinned strip then the verse) down to Today's foot, with 8 px gaps.
+    expect(card.photo.top + card.photo.height + 8).toBe(card.verse.top);
     expect(card.verse.top + card.verse.height).toBe(card.today.top + card.today.height);
-    const pinnedPhoto = rule(`${BASE} .wall-home:has(> .wall-place[data-place="pinned"]) .wall-photo`);
-    expect(px(pinnedPhoto.height, 'pinned photo height')).toBe(144);
-    expect(PINNED_ACTIONS_SMALL.top - (card.photo.top + 144)).toBe(8);
-    expect(PINNED_ACTIONS_SMALL.top + PINNED_ACTIONS_SMALL.height).toBeLessThanOrEqual(card.verse.top);
+    expect(PINNED_ACTIONS_SMALL.top - (card.photo.top + 96)).toBe(8);
+    const pinnedVerse = rule(`${BASE} .wall-home:has(> .wall-place[data-place="pinned"]) .wall-verse`);
+    expect(px(pinnedVerse.top, 'pinned verse top')).toBe(PINNED_ACTIONS_SMALL.top + PINNED_ACTIONS_SMALL.height + 8);
+    expect(px(pinnedVerse.height, 'pinned verse height')).toBe(card.today.top + card.today.height - (PINNED_ACTIONS_SMALL.top + PINNED_ACTIONS_SMALL.height + 8));
     expect([PINNED_ACTIONS_SMALL.left, PINNED_ACTIONS_SMALL.width]).toEqual([card.photo.left, card.photo.width]);
 
     const dinner = rule(`${BASE} .wall-home > .wall-place[data-place="dinner"]`);
@@ -172,6 +172,15 @@ describe('the small board: the cards match wall-small.css and WALL_SMALL_CARDS',
     expect(grid['grid-template-rows']).toBe('minmax(0, 1fr)');
     expect(rule(`${BASE} .tasks-wall-hosted .tasks-board-row .tasks-name`)['font-size']).toBe('20px');
     expect(rule(`${BASE} .tasks-wall-hosted .tasks-tap.btn`)['min-height']).toBe('64px');
+  });
+
+  test('the home verse fits again when the pinned quick actions toggle', () => {
+    const board = source('client/src/wall/home/HomeBoard.tsx');
+    expect(board).toContain('const pinnedOn = pinned.length > 0 || announceText !== null;');
+    expect(board).toContain('<VerseCard verse={blocks?.verse} bread={blocks?.devotions} pinned={pinnedOn} />');
+    const card = source('client/src/wall/home/VerseCard.tsx');
+    expect(card).toContain('pinned = false');
+    expect(card).toContain("const layout = `${breadLayoutKey(bread)}${pinned ? '|pinned' : ''}`;");
   });
 
   test('Today: the small budget is the 176 px card less its 12 px padding and 25 px label; rows and verse keep the 20 px floor', () => {

@@ -9,8 +9,8 @@
  * number, the date, the edition. The lead story: its headline (or STOP PRESS
  * while a timer runs, ISC-108), the lead photograph (LeadPhoto.tsx) and its
  * caption. The news (ISC-43): the day ahead with each event's faces, tonight's
- * supper, the nearest countdown, and the chore report of the girls' rings, each
- * as a short item in words. The foot says what a touch
+ * supper, the nearest countdown, the verse of the day card, and the chore report
+ * of the girls' rings, each as a short item in words. The foot says what a touch
  * does.
  *
  * A story the wall cannot vouch for is not printed stale (ISC-110): when the
@@ -22,11 +22,13 @@
  * 20 px or more; no state is told by colour alone (a finished girl's ring has
  * a tick and "All done!", the next event is set in bold and marked "next").
  */
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { WallSizeShown } from '../size.ts';
 import type { CalendarCountdown } from '../../api.ts';
 import type { WallPanel } from '../contract.ts';
 import { fallbackTitle } from '../../pensieve.ts';
 import { houseDay } from '../home/header.ts';
+import { useFitText, VERSE_SIZES, VERSE_SIZES_IPAD } from '../home/fit.ts';
 import { taskRings, tasksPartLine } from '../home/tasks.ts';
 import { EventPeople } from '../people/EventPeople.tsx';
 import { PersonMark } from '../people/PersonMark.tsx';
@@ -85,7 +87,8 @@ function useFit(ref: RefObject<HTMLElement | null>, sizes: readonly number[], ke
         element.style.fontSize = `${size}px`;
         if (element.scrollWidth <= element.clientWidth) return;
       }
-      // On two lines (or more, where a place allows), stepping on down to the wall's 20 px floor before anything is cut.
+      // On two lines (or more, where a place allows), stepping on down toward the wall's 20 px floor before anything is cut.
+      // The small edition's own lists already step to its 18 px floor; wide and iPad never go below 20 px.
       element.setAttribute('data-lines', String(lines));
       const floor = sizes[sizes.length - 1]!;
       const wrapSizes = lines > 1 ? [floor, ...[22, 20].filter((size) => size < floor)] : [floor, ...[22].filter((size) => size < floor)];
@@ -117,6 +120,14 @@ const WHO_SIZES = [30, 28, 26, 24] as const;
 const STOP_SIZES = [34, 32, 30, 28, 26] as const;
 const COUNT_NAME_SIZES = [28, 26, 24, 22] as const;
 const GIRL_SIZES = [32, 30, 28, 26, 24, 22] as const;
+/** The small edition's steps for the 1024 by 600 sheet: smaller, never below its 18 px floor. */
+const TITLE_SIZES_SMALL = [24, 22, 20, 18] as const;
+const H2_SIZES_SMALL = [26, 24, 22, 20, 18] as const;
+const WHO_SIZES_SMALL = [22, 20, 18] as const;
+const STOP_SIZES_SMALL = [24, 22, 20, 18] as const;
+const COUNT_NAME_SIZES_SMALL = [20, 18] as const;
+const GIRL_SIZES_SMALL = [22, 20, 18] as const;
+const FRONT_VERSE_SIZES_SMALL = [20, 18] as const;
 
 /**
  * The day ahead keeps whole events only: when two-line titles leave the column too little room, the last events
@@ -171,12 +182,13 @@ function Held({ head, lines, when }: { head: string; lines: string[]; when: stri
 
 function Countdown({ countdown }: { countdown: CalendarCountdown }) {
   const days = countdown.days_left;
+  const sizes = useContext(WallSizeShown) === 'small' ? COUNT_NAME_SIZES_SMALL : COUNT_NAME_SIZES;
   return (
     <div className="wall-front-count" data-front-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}`}>
       {days >= 1 ? <b aria-hidden="true">{days}</b> : <b className="wall-front-count-today" aria-hidden="true">{countdown.words}</b>}
       <span aria-hidden="true">
         {days >= 1 ? <>{days === 1 ? 'day' : 'days'} until</> : null}
-        <Fitted as="b" className="wall-front-count-name" sizes={COUNT_NAME_SIZES} text={countdown.label} />
+        <Fitted as="b" className="wall-front-count-name" sizes={sizes} text={countdown.label} />
       </span>
     </div>
   );
@@ -188,12 +200,13 @@ function Countdown({ countdown }: { countdown: CalendarCountdown }) {
  */
 function StopOrHeadline({ running, headline, kit }: { running: readonly TimerFront[]; headline: ReactNode; kit?: KitLists }) {
   const timer = running[0];
+  const sizes = useContext(WallSizeShown) === 'small' ? STOP_SIZES_SMALL : STOP_SIZES;
   if (!timer) return <>{headline}</>;
   return (
     <div className="wall-front-stop" data-front-timer={timer.id}>
       <span className="wall-front-sp">STOP PRESS</span>
       <KitPicture place="mark" name="timer" on="ground" size={44} kit={kit} />
-      <Fitted className="wall-front-what" sizes={STOP_SIZES} text={timer.label} lines={1} />
+      <Fitted className="wall-front-what" sizes={sizes} text={timer.label} lines={1} />
       <span className="wall-front-bar" aria-hidden="true"><i style={{ '--p': timer.share } as CSSProperties} /></span>
       <span className="wall-front-left">{timer.clock}<small>left</small></span>
       {running.length > 1 ? <span className="wall-front-more">{`+${running.length - 1} more`}</span> : null}
@@ -207,6 +220,12 @@ function LiveStopOrHeadline({ headline, kit }: { headline: ReactNode; kit?: KitL
 }
 
 export function FrontPageView({ panel, now, lost, lead, timers, leaving = false, motionHeld = false, onOpen, onClipFailed, kit }: FrontPageViewProps) {
+  const small = useContext(WallSizeShown) === 'small';
+  const ipad = useContext(WallSizeShown) === 'ipad';
+  const h2Sizes = small ? H2_SIZES_SMALL : H2_SIZES;
+  const titleSizes = small ? TITLE_SIZES_SMALL : TITLE_SIZES;
+  const whoSizes = small ? WHO_SIZES_SMALL : WHO_SIZES;
+  const girlSizes = small ? GIRL_SIZES_SMALL : GIRL_SIZES;
   const blocks = panel?.blocks;
   const dailyTitle = panel?.branding?.dailyTitle?.trim() || 'The Daily Burrow';
   const people = useWallPeople();
@@ -228,6 +247,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
   const held = (weatherHeld && lost !== null ? 1 : 0) + (calendarHeld ? 1 : 0);
   const dish = dinnerOn(blocks?.grocery?.dinner, day);
   const countdown = comingCountdowns(blocks?.calendar?.countdowns, day)[0] ?? null;
+  const verse = blocks?.verse;
   const board = blocks?.tasks;
   const rings = board ? taskRings(board) : [];
   const fallbackSlides = blocks?.pensieve?.slides.some((slide) => slide.fallback) ?? false;
@@ -242,6 +262,9 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
       {lead ? <span className="wall-front-byline">from the family album</span> : null}
     </div>
   );
+  const verseRef = useRef<HTMLParagraphElement>(null);
+  const verseSizes = small ? FRONT_VERSE_SIZES_SMALL : ipad ? VERSE_SIZES_IPAD : VERSE_SIZES;
+  useFitText(verseRef, verseSizes, verse?.text ?? '', `${dish ? 'd' : ''}${countdown ? 'c' : ''}${small ? 's' : ipad ? 'i' : 'w'}`);
   const aheadRef = useRef<HTMLDivElement>(null);
   const girlsRef = useRef<HTMLDivElement>(null);
   useOneSize(girlsRef, rings.map((ring) => ring.name).join('|'));
@@ -305,7 +328,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   <span className="wall-front-faces">{faces.slice(0, 3).map((person) => <PersonMark key={person.id} shape="event" id={person.id} size="event" />)}</span>
                 ) : null}
                 <span className="wall-front-t">
-                  {caption.who ? <Fitted className="wall-front-who" sizes={WHO_SIZES} text={caption.who} /> : null}
+                  {caption.who ? <Fitted className="wall-front-who" sizes={whoSizes} text={caption.who} /> : null}
                   <span className="wall-front-capwhen">{caption.when}</span>
                 </span>
               </div>
@@ -327,7 +350,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   />
                 ) : (
                   <>
-                    <Fitted as="div" className="wall-front-h2" sizes={H2_SIZES} text={aheadHeadline(ahead.rows.length + ahead.more)} />
+                    <Fitted as="div" className="wall-front-h2" sizes={h2Sizes} text={aheadHeadline(ahead.rows.length + ahead.more)} />
                     {ahead.rows.length ? (
                       <div className="wall-front-evs">
                         {ahead.rows.map((row) => (
@@ -336,7 +359,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                               <time>{row.time}{row.kind === 'next' ? <span className="wall-front-soon">{row.flag === 'Happening now' ? 'now' : 'next'}</span> : null}</time>
                               <EventPeople title={row.title} past={false} work={workOf(calendar, row.id)} />
                             </div>
-                            <Fitted className="wall-front-et" sizes={TITLE_SIZES} text={row.title} />
+                            <Fitted className="wall-front-et" sizes={titleSizes} text={row.title} />
                           </div>
                         ))}
                       </div>
@@ -350,7 +373,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
               {dish ? (
                 <div className="wall-front-item" data-front-item="dinner">
                   <div className="wall-front-kick"><KitPicture place="mark" name="dinner" on="card" size={34} kit={kit} />Tonight’s supper</div>
-                  <Fitted as="div" className="wall-front-h2" sizes={H2_SIZES} text={dish} />
+                  <Fitted as="div" className="wall-front-h2" sizes={h2Sizes} text={dish} />
                 </div>
               ) : null}
               {countdown ? (
@@ -365,6 +388,16 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                   <div className="wall-front-sub">No supper or countdown on the board yet</div>
                 </div>
               ) : null}
+              <div className="wall-front-item wall-front-verse" data-front-item="verse">
+                <div className="wall-front-kick wall-front-verse-kick">
+                  <span><span className="wall-front-verse-long">Verse of the day</span><span className="wall-front-verse-short">Verse</span></span>
+                  {verse ? <em>{verse.reference}</em> : null}
+                </div>
+                {verse
+                  ? <p ref={verseRef} className="wall-front-vtext">{verse.text}</p>
+                  // The house sends null when today's verse has not been read yet; a block the wall does not hold is not that.
+                  : <p ref={verseRef} className="wall-front-vtext wall-front-vnone">{verse === null ? "Today's verse is not on the wall yet" : "Today's verse is not on the wall"}</p>}
+              </div>
             </div>
 
             <div className="wall-front-chores" data-front-item="chores">
@@ -377,7 +410,7 @@ export function FrontPageView({ panel, now, lost, lead, timers, leaving = false,
                         <PersonMark shape="ring" id={ring.id} initial={ring.initial} />
                         {ring.finished ? <s className="wall-front-tick" aria-hidden="true" /> : null}
                       </span>
-                      <Fitted as="b" className="wall-front-gname" sizes={GIRL_SIZES} text={ring.name} lines={1} />
+                      <Fitted as="b" className="wall-front-gname" sizes={girlSizes} text={ring.name} lines={1} />
                       <span className="wall-front-gcount">{ring.words}</span>
                     </div>
                   ))}

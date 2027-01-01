@@ -12,6 +12,7 @@ import type { PensievePanelBlock } from '../client/src/api.ts';
 import { PENSIEVE_TURN_MS } from '../client/src/screens/PensieveWall.tsx';
 import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, PHOTO_TURN_MS, stillWaiting, withFailure } from '../client/src/wall/home/photo.ts';
 import { PhotoCard } from '../client/src/wall/home/PhotoCard.tsx';
+import { WallSizeShown } from '../client/src/wall/size.ts';
 
 const BLOCK: PensievePanelBlock = {
   status: 'ok', asOf: '2026-11-21T12:00:00Z',
@@ -133,6 +134,40 @@ describe('wall photo · a photo still loading', () => {
     // A control switched off does not say Open (measured in real Chrome: the word is hidden while the image is held).
     const css = readFileSync(new URL('../client/src/wall/wall.css', import.meta.url), 'utf8');
     expect(css).toContain('.wall-photo-open:disabled .wall-photo-word { visibility: hidden; }');
+  });
+});
+
+describe('wall photo · small edition', () => {
+  test('the small photo card is just a short Memories button; wider cards keep their photo and inner control', () => {
+    const small = renderToStaticMarkup(createElement(WallSizeShown.Provider, { value: 'small', children: createElement(PhotoCard, { block: BLOCK, index: 0, onOpen: () => {} }) }));
+    expect(small).toMatch(/<button type="button" class="wall-card wall-photo wall-photo-button" data-wall-card="photo" data-photo-open="" aria-label="Open the memories\. On this day, 2018, eight years ago\.">/);
+    expect(small).not.toContain('<img');
+    expect(small).not.toContain('wall-photo-word');
+    expect(small).not.toContain('wall-photo-open');
+    expect(small).not.toContain('<section');
+    expect(small).toContain('wall-photo-door-icon');
+    expect(small).toContain('<b>Memories</b>');
+    const wide = renderToStaticMarkup(createElement(PhotoCard, { block: BLOCK, index: 0, onOpen: () => {} }));
+    expect(wide).toContain('<section class="wall-card wall-photo"');
+    expect(wide).toContain('class="wall-photo-open"');
+    expect(wide).toContain('<img');
+    expect(wide).not.toContain('wall-photo-button');
+    const css = readFileSync(new URL('../client/src/wall/wall-small-pages.css', import.meta.url), 'utf8');
+    expect(css).toContain('.app.panel.wall[data-wall-size="small"] .wall-photo-button { display: flex; align-items: center; justify-content: center; gap: 12px; appearance: none; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }');
+    expect(css).not.toContain('.wall-home:has(> .wall-place[data-place="pinned"]) .wall-photo');
+  });
+
+  test('the small photo card with no photo gives its message the whole card', () => {
+    const fallback = renderToStaticMarkup(createElement(WallSizeShown.Provider, { value: 'small', children: createElement(PhotoCard, { block: { ...BLOCK, slides: [] }, index: 0, houseName: 'The Oak House' }) }));
+    expect(fallback).toContain('<section class="wall-card wall-photo wall-photo-fallback"');
+    expect(fallback).toContain('data-photo-fallback');
+    expect(fallback).not.toContain('wall-photo-button');
+    expect(fallback).toContain('No photos from this day yet.');
+    const css = readFileSync(new URL('../client/src/wall/wall-small-pages.css', import.meta.url), 'utf8');
+    expect(css).toContain('.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-pic { inset: 8px; }');
+    expect(css).toMatch(/\.wall-photo-fallback \.wall-cap,[\s\S]*?\.wall-photo-fallback \.wall-pic-seal,[\s\S]*?\.wall-photo-fallback > \.wall-health \{ display: none; \}/);
+    expect(css).toContain('.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-pic-none { padding: 0 8px; }');
+    expect(css).toContain('.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-pic-none p { line-height: 1.2; }');
   });
 });
 

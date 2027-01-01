@@ -65,6 +65,7 @@ export function HomeBoard({
   const dinner = dinnerOn(blocks?.grocery?.dinner, day);
   const announceText = panel?.announce?.configured === true && dinner ? `Dinner is ready: ${dinner}` : null;
   const pinned = pinnedSpells(blocks?.map?.spells, announceText ? PINNED_MAX - 1 : PINNED_MAX);
+  const pinnedOn = pinned.length > 0 || announceText !== null;
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
@@ -72,9 +73,9 @@ export function HomeBoard({
       <TodayCard calendar={blocks?.calendar} now={now} health={panel?.health?.calendar} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
-      {pinned.length > 0 || announceText ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} announceText={announceText} /></div> : null}
+      {pinnedOn ? <div className="wall-place" data-place="pinned"><PinnedActions spells={blocks?.map?.spells} announceText={announceText} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} health={panel?.health?.photos} houseName={houseName} />
-      <VerseCard verse={blocks?.verse} bread={blocks?.devotions} />
+      <VerseCard verse={blocks?.verse} bread={blocks?.devotions} pinned={pinnedOn} />
       <Dock onDoor={onDoor} pat={pat} ask={panel?.assistant?.configured === true} />
     </div>
     </WallPlacesShown.Provider>

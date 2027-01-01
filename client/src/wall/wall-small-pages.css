@@ -1,0 +1,537 @@
+/* ============================================================
+   THE KITCHEN WALL — the small edition's full pages and compact home
+   pieces: Add event, the Daily Burrow, the House map, the Memories
+   button and its fallback, Tasks/Koin, Month, Today, the map card and
+   the remote.
+
+   The full pages were drawn for the 1920 by 1080 stage and were zoomed to
+   fit the 1024 by 600 stage. Here each has its own layout at 1:1: every
+   word is 18 px or more and every target 60 px or more. Every rule is
+   scoped to the stage's data-wall-size="small"; the wide and iPad stages
+   keep their own rules. Tokens only; no raw hex colours; nothing
+   transitions a colour.
+   ============================================================ */
+
+/* ============================================================
+   ADD EVENT: a compact header, the steps line, and one step in the rest.
+   ============================================================ */
+.app.panel.wall[data-wall-size="small"] .wall-add { width: 100%; height: 100%; gap: 4px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-add-card { height: 86px; gap: 10px; padding: 0 10px; border-width: 2px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-ring { min-width: 52px; height: 52px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-ring .wall-kring[data-size] { --s: 48px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-ring .wall-kring[data-size] > b { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-what { gap: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-add-what small,
+.app.panel.wall[data-wall-size="small"] .wall-add-by small,
+.app.panel.wall[data-wall-size="small"] .wall-add-kept small,
+.app.panel.wall[data-wall-size="small"] .wall-add-sheet > small { font-size: 18px; letter-spacing: .06em; }
+.app.panel.wall[data-wall-size="small"] .wall-add-what strong { font-size: 26px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-add-what span { font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-add-by { gap: 0; width: 104px; padding-left: 8px; border-left-width: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-by span { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-actions { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-btn { min-width: 60px; min-height: 60px; padding: 0 8px; border-width: 2px; border-radius: 10px; font-size: 18px; letter-spacing: .04em; }
+.app.panel.wall[data-wall-size="small"] .wall-add-btn.is-big { min-width: 220px; min-height: 72px; font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-steps { height: 22px; gap: 12px; padding: 0 2px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-steps li[data-state='now'] { text-underline-offset: 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-body { flex: 1; height: auto; min-height: 0; justify-content: flex-start; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-ask { font-size: 18px; letter-spacing: .08em; line-height: 1.2; }
+
+/* Who: the faces on the left in three columns, the PIN pad on the right. */
+.app.panel.wall[data-wall-size="small"] .wall-add-who { gap: 10px; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .wall-add-people { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-faces { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-face { flex-direction: row; justify-content: flex-start; gap: 8px; min-height: 60px; padding: 4px 8px; border-width: 2px; border-radius: 10px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-add-face.is-on { border-color: var(--on-accent); }
+.app.panel.wall[data-wall-size="small"] .wall-add-mark { width: 40px; height: 40px; border-width: 3px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-face > span { font-size: 20px; overflow: clip; text-overflow: ellipsis; }
+.app.panel.wall[data-wall-size="small"] .wall-add-note,
+.app.panel.wall[data-wall-size="small"] .wall-add-pick { font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-add-pick { width: 360px; font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad { flex: none; width: 360px; height: 100%; gap: 0; padding: 8px 10px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad::before { inset: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad-head { font-size: 24px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-dots { gap: 10px; margin: 2px 0; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-dots i { width: 20px; height: 20px; border-width: 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad-keys { width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 60px; column-gap: 4px; row-gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad-key { height: 60px; min-width: 60px; border-radius: 8px; font-size: 26px; box-shadow: inset 0 0 0 2px var(--gold), 0 2px 0 var(--wall-shade-1); }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad-key.is-word { gap: 2px; font-size: 18px; letter-spacing: .01em; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad-key .wall-kit-icon { width: 16px; height: 16px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-pad-note { min-height: 0; margin: 4px 0 0; font-size: 18px; line-height: 1.1; }
+
+/* What: the face chips over a four-row keyboard of 60 px keys. */
+.app.panel.wall[data-wall-size="small"] .wall-add-type { gap: 6px; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .wall-add-chips { flex: none; height: 60px; gap: 6px; max-width: 100%; }
+.app.panel.wall[data-wall-size="small"] .wall-add-chips > .wall-kit-ask { margin-right: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-chip { height: 60px; min-width: 60px; gap: 4px; padding: 0 8px 0 4px; border-width: 2px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-chip[data-in='true'] { border-width: 3px; padding: 0 6px 0 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-chip > em { margin-left: 0; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-chip .wall-kring { --s: 36px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-chip .wall-kring > b { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-keyboard { width: 100%; height: auto; flex: 1; min-height: 0; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); column-gap: 4px; row-gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-key { height: 100%; min-height: 60px; border-radius: 8px; font-size: 24px; box-shadow: inset 0 0 0 2px var(--gold), 0 2px 0 var(--wall-shade-1); }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-key.is-space { font-size: 18px; letter-spacing: .02em; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-key.is-word { gap: 4px; font-size: 18px; letter-spacing: .01em; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-key .wall-kit-icon { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-key.is-on { box-shadow: inset 0 0 0 3px var(--on-accent), inset 0 0 0 5px var(--gold-ink), 0 2px 0 var(--wall-shade-1); }
+
+/* Day: a 60 px quick-pick row over two weeks of 130 by 140 px tiles. */
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-days { width: 100%; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-days-head { gap: 6px; height: 60px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-bar-btn { gap: 4px; min-width: 60px; height: 60px; padding: 0 10px; border-width: 2px; border-radius: 10px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-bar-btn.is-on { border-width: 3px; text-underline-offset: 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-bar-btn .wall-kit-icon { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-range { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-week-heads { gap: 4px; height: 22px; margin-top: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-week-heads span { font-size: 18px; letter-spacing: .12em; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-day-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; height: calc(100% - 88px); margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-day { padding: 6px 8px; border-radius: 8px; overflow: clip; box-shadow: 0 0 0 2px var(--line-soft); }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-day.is-picked { box-shadow: 0 0 0 3px var(--on-accent), 0 0 0 5px var(--gold-ink); }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-date { gap: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-date b { font-size: 32px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-date small { font-size: 18px; letter-spacing: .06em; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-day-words { margin-top: 2px; font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-picked { left: auto; right: 4px; top: 4px; translate: none; gap: 2px; height: 24px; padding: 0 4px; border-radius: 8px; font-size: 18px; letter-spacing: 0; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-picked .wall-kit-icon { width: 14px; height: 14px; }
+
+/* Time: a 320 px clock with 60 px hours, the quarter hours, All day and how long. */
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time { width: 100%; height: 100%; display: grid; grid-template-columns: 324px 340px minmax(0, 1fr); gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-clock { position: static; width: auto; height: 100%; display: flex; flex-direction: column; align-items: center; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-dial { position: relative; left: auto; top: auto; width: 320px; height: 320px; margin-top: 4px; padding: 8px; box-shadow: 0 0 0 2px var(--kit-ring-dark), 0 8px 16px var(--wall-shade-2); }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-face::before { inset: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-hour { width: 60px; height: 60px; margin: -30px 0 0 -30px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-hour.is-on { box-shadow: 0 0 0 2px var(--line), 0 0 0 5px var(--glow); }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-hand.is-hour { width: 6px; height: 70px; margin-left: -3px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-hand.is-minute { width: 4px; height: 100px; margin-left: -2px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-cap { width: 16px; height: 16px; margin: -8px 0 0 -8px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time-mid { position: static; width: auto; display: flex; flex-direction: column; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time-side { position: static; width: auto; display: flex; flex-direction: column; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time-mid > .wall-kit-ask,
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time-side > .wall-kit-ask { margin-bottom: 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time-mid > .wall-kit-ask ~ .wall-kit-ask,
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time-side > .wall-kit-ask ~ .wall-kit-ask { margin-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-chip { gap: 4px; height: 60px; min-height: 60px; padding: 0 6px; border-width: 2px; border-radius: 10px; font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-chip.is-big { height: 60px; min-height: 60px; border-radius: 10px; font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-chip small { font-size: 18px; line-height: 1; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-chip .wall-kit-icon { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-chip.is-big .wall-kit-icon { left: 4px; top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-time-words { margin: 4px 0 0; font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-all-day { gap: 6px; height: auto; min-height: 60px; padding: 4px 6px; border-width: 2px; border-radius: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-all-day b { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-all-day small { font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-box { width: 28px; height: 28px; border-width: 2px; border-radius: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-box .wall-kit-icon { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-lengths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-add .wall-kit-lengths .wall-kit-chip { height: auto; min-height: 60px; padding: 2px 4px; border-radius: 8px; font-size: 18px; line-height: 1.1; text-align: center; white-space: normal; }
+
+/* The list, the choose and confirm cards, and the result sheet. */
+.app.panel.wall[data-wall-size="small"] .wall-add-list { width: 100%; max-width: 900px; gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-row { gap: 0; min-height: 60px; padding: 4px 10px; border-width: 2px; border-radius: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-row strong { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-row span { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-list-foot { flex-wrap: wrap; gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-choose { gap: 10px; width: 100%; }
+.app.panel.wall[data-wall-size="small"] .wall-add-ask { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-busy { font-size: 28px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-sheet { gap: 8px; width: 100%; max-width: 900px; padding: 14px 20px; border-width: 2px; border-radius: 14px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-sheet h2 { font-size: 32px; letter-spacing: .04em; }
+.app.panel.wall[data-wall-size="small"] .wall-add-words { font-size: 20px; line-height: 1.25; }
+.app.panel.wall[data-wall-size="small"] .wall-add-kept { gap: 2px; padding: 8px 12px; border-width: 2px; border-radius: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-kept strong { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-kept span { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-add-sheet .wall-add-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* ============================================================
+   THE DAILY BURROW: the newspaper at 1008 by 584, in two columns.
+   ============================================================ */
+.app.panel.wall[data-wall-size="small"] .wall-front-paper { left: 8px; top: 8px; width: 1008px; height: 584px; padding: 8px 12px 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-head {
+  height: 64px; grid-template-columns: 118px minmax(0, 1fr) 118px; gap: 8px;
+  background:
+    linear-gradient(var(--news-rule), var(--news-rule)) 0 0 / 100% 3px no-repeat,
+    linear-gradient(var(--news-rule), var(--news-rule)) 0 calc(100% - 3px) / 100% 3px no-repeat;
+}
+.app.panel.wall[data-wall-size="small"] .wall-front-title { width: auto; height: 64px; font-size: 46px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-ear { gap: 0; margin: 2px 0; padding: 1px 3px; border-width: 1.5px; box-shadow: inset 0 0 0 2px var(--news-paper), inset 0 0 0 3px var(--news-rule); }
+.app.panel.wall[data-wall-size="small"] .wall-front-ear .wall-front-k { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-front-ear[data-front-ear='clock'] { flex-direction: row; align-items: baseline; justify-content: center; gap: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-k { font-size: 18px; letter-spacing: .06em; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-front-wxrow { gap: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-wxrow .wall-kit-picture { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-wxrow b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-s { max-width: 100%; font-size: 18px; line-height: 1.05; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.app.panel.wall[data-wall-size="small"] .wall-front-big { font-size: 20px; line-height: 1.05; }
+.app.panel.wall[data-wall-size="small"] .wall-front-tm { font-size: 28px; line-height: 1; }
+.app.panel.wall[data-wall-size="small"] .wall-front-half { font-size: 18px; line-height: 1.05; }
+.app.panel.wall[data-wall-size="small"] .wall-front-ear > .wall-front-s + .wall-front-s { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-front-ear-held .wall-front-s { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-front-dline { height: 28px; margin-top: 2px; column-gap: 8px; border-top-width: 1px; font-size: 18px; letter-spacing: .06em; }
+.app.panel.wall[data-wall-size="small"] .wall-front-dl { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-front-dc { font-size: 20px; letter-spacing: .06em; }
+.app.panel.wall[data-wall-size="small"] .wall-front-dr { font-size: 18px; letter-spacing: .04em; overflow: clip; text-overflow: ellipsis; }
+.app.panel.wall[data-wall-size="small"] .wall-front-body { margin-top: 4px; grid-template-columns: 480px minmax(0, 1fr); column-gap: 14px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-body::before { left: 486px; border-left-width: 1px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-hl { height: 34px; gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-headline { font-size: 30px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-front-byline { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-stop { height: 34px; gap: 6px; padding: 0 6px 0 0; }
+.app.panel.wall[data-wall-size="small"] .wall-front-sp { padding: 0 6px; font-size: 18px; letter-spacing: .04em; }
+.app.panel.wall[data-wall-size="small"] .wall-front-stop .wall-kit-picture { width: 20px; height: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-what { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-left { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-left small { margin-left: 3px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-more { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-bar { width: 60px; height: 8px; border-width: 1.5px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-lead { margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-nophoto { margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-nophoto p { padding: 0 10px; font-size: 20px; text-align: center; }
+.app.panel.wall[data-wall-size="small"] .wall-front-cap { min-height: 42px; gap: 8px; margin-top: 4px; padding-bottom: 2px; border-bottom-width: 1px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-faces .wall-kring { --s: 32px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-faces .wall-kring + .wall-kring { margin-left: -8px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-who { font-size: 22px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-front-capwhen { font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-front-news { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr) 114px; column-gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-news::before { left: 196px; bottom: 126px; border-left-width: 1px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-kick { gap: 4px; font-size: 18px; letter-spacing: .04em; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-front-kick .wall-kit-picture { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-h2 { margin-top: 2px; font-size: 24px; line-height: 1.15; white-space: normal; }
+.app.panel.wall[data-wall-size="small"] .wall-front-sub { margin-top: 2px; font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-front-item + .wall-front-item { margin-top: 4px; padding-top: 3px; border-top-width: 1px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-verse {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  margin-top: 4px; padding: 3px 4px 4px; border: 1px solid var(--news-rule); border-radius: 2px; background: var(--news-paper-2);
+  box-shadow: inset 0 0 0 2px var(--news-paper-2), inset 0 0 0 3px var(--news-rule);
+}
+.app.panel.wall[data-wall-size="small"] .wall-front-verse-kick { gap: 4px; font-size: 18px; letter-spacing: 0; line-height: 1.1; white-space: normal; flex-wrap: wrap; text-transform: none; }
+.app.panel.wall[data-wall-size="small"] .wall-front-verse-long { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-front-verse-short { display: inline; }
+.app.panel.wall[data-wall-size="small"] .wall-front-verse-kick em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--news-ink); }
+.app.panel.wall[data-wall-size="small"] .wall-front-vtext { margin-top: 1px; font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-front-vnone { color: var(--news-ink-2); }
+.app.panel.wall[data-wall-size="small"] .wall-front-evs { margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-e { padding: 3px 0; }
+.app.panel.wall[data-wall-size="small"] .wall-front-etop { gap: 6px; height: 26px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-e time { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-et { font-size: 20px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-front-soon { margin-left: 4px; padding: 0 3px; border-width: 1.5px; font-size: 18px; vertical-align: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-e .wall-kring { --s: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-e .wall-kring > b { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-heldbox { margin-top: 4px; padding: 6px 8px; border-width: 1.5px; box-shadow: inset 0 0 0 2px var(--news-paper), inset 0 0 0 3px var(--news-rule); }
+.app.panel.wall[data-wall-size="small"] .wall-front-heldbox .wall-front-h2 { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-heldbox p { margin-top: 4px; font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-front-when { margin-top: 4px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-count { gap: 6px; margin-top: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-count > b { font-size: 48px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-count > b.wall-front-count-today { font-size: 30px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-count > span { font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-front-count-name { line-height: 1.1; white-space: normal; }
+.app.panel.wall[data-wall-size="small"] .wall-front-chores { padding-top: 4px; border-top-width: 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-chores .wall-front-kick em { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-front-girls { margin-top: 2px; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.app.panel.wall[data-wall-size="small"] .wall-front-girl .wall-ring { width: 40px; height: 40px; margin: 0 0 1px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-girl .wall-ring::before { inset: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-girl .wall-ring i { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-gname { font-size: 22px; line-height: 1.05; }
+.app.panel.wall[data-wall-size="small"] .wall-front-gcount { font-size: 18px; line-height: 1.05; }
+.app.panel.wall[data-wall-size="small"] .wall-front-tick { right: -1px; bottom: -1px; width: 14px; height: 14px; box-shadow: 0 0 0 1.5px var(--news-paper); }
+.app.panel.wall[data-wall-size="small"] .wall-front-tick::before { left: 3px; top: 3px; width: 6px; height: 4px; border-width: 0 0 2px 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-foot { height: 24px; gap: 12px; margin-top: 2px; padding-top: 2px; border-top-width: 1px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-front-mid { display: none; }
+
+/* The small photo card is just a short button that opens the memories page: no photo, no tiny thumbnail.
+   Its 96 px box comes from wall-small.css. With no photo, the fallback message uses the whole card. */
+.app.panel.wall[data-wall-size="small"] .wall-photo-button { display: flex; align-items: center; justify-content: center; gap: 12px; appearance: none; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-button:focus-visible { outline: 3px solid var(--accent); outline-offset: -6px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-door-icon { flex: none; width: 48px; height: 48px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-button b { font-size: 32px; font-weight: 600; line-height: 1; color: var(--ink); }
+.app.panel.wall[data-wall-size="small"] .wall-photo-button > .wall-health { top: 4px; right: 8px; padding: 0 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-pic { inset: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-cap,
+.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-pic-seal,
+.app.panel.wall[data-wall-size="small"] .wall-photo-fallback > .wall-health { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-pic-none { padding: 0 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-photo-fallback .wall-pic-none p { line-height: 1.2; }
+
+/* ============================================================
+   THE HOUSE MAP: one floor at a time, three rooms a page, 60 px controls.
+   ============================================================ */
+.app.panel.wall[data-wall-size="small"] .wall-map-fit { position: absolute; inset: 0; align-items: flex-start; justify-content: flex-start; transform: none; }
+.app.panel.wall[data-wall-size="small"] .wall-map { width: 100%; height: 100%; gap: 6px; padding: 8px 12px; border-radius: 12px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-map-head { min-height: 60px; height: 60px; gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-eyebrow { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-map-title { font-size: 26px; line-height: 1; }
+.app.panel.wall[data-wall-size="small"] .wall-map-floor-tabs { display: flex; gap: 6px; margin-left: auto; }
+.app.panel.wall[data-wall-size="small"] .wall-map-floor-tab { min-width: 60px; min-height: 60px; padding: 0 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+.app.panel.wall[data-wall-size="small"] .wall-map-floor-tab[aria-pressed='true'] { border-color: var(--line); background: var(--accent); color: var(--surface); }
+.app.panel.wall[data-wall-size="small"] .wall-map-head-meta { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-head-meta > p { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-map-head .wall-health { font-size: 18px; padding: 2px 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-replay { gap: 4px; min-height: 60px; padding: 0 10px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-replay svg { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-actions { min-height: 60px; height: 60px; gap: 6px; padding: 0 4px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-map-actions h3 { margin: 0 4px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-quiet { margin: 0 4px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-action { gap: 4px; min-height: 60px; height: 60px; padding: 0 10px; font-size: 18px; white-space: nowrap; }
+.app.panel.wall[data-wall-size="small"] .wall-map-action svg { width: 16px; height: 16px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-action em { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-action-page { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-lines { gap: 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-line { padding: 2px 8px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-floors { gap: 0; grid-template-columns: minmax(0, 1fr); }
+.app.panel.wall[data-wall-size="small"] .wall-map-floor-panel { gap: 4px; padding: 4px 6px 6px; border-radius: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-floor-head { align-items: center; gap: 6px; min-height: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-floor-head h3 { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-map-floor-head p { font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wmf { gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wmf-pager { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wmf-page-button { min-width: 60px; min-height: 60px; padding: 0 12px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wmf-page-count { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wmf-grid { align-items: flex-start; gap: 8px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wmf-col { gap: 6px; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .wmf-room { gap: 4px; height: 100%; padding: 6px 8px; border-radius: 8px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wmf-room-name { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wmf-room-temp { font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wmf-room-meta { gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wmf-room-chip { padding: 0 6px; font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wmf-room-devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px; align-content: start; }
+.app.panel.wall[data-wall-size="small"] .wmf-device { gap: 0; min-height: 60px; padding: 4px 6px; border-radius: 8px; }
+.app.panel.wall[data-wall-size="small"] .wmf-device-name { font-size: 18px; line-height: 1.12; }
+.app.panel.wall[data-wall-size="small"] .wmf-device-state { gap: 4px; font-size: 18px; line-height: 1.12; }
+.app.panel.wall[data-wall-size="small"] .wmf-icon { width: 16px; height: 16px; }
+
+/* The one open card (speaker, camera, TV remote) over the dimmed map. */
+.app.panel.wall[data-wall-size="small"] .wall-map-card-place { max-height: 420px; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card { gap: 8px; padding: 12px 14px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card > b { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card-says { font-size: 18px; line-height: 1.25; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card-action,
+.app.panel.wall[data-wall-size="small"] .wall-map-card-close { min-height: 60px; padding: 0 14px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card-controls { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card-ctrl { gap: 4px; min-width: 60px; min-height: 60px; padding: 0 10px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-ctrl-icon { width: 20px; height: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card-shot img { max-height: 200px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card-shot p { padding: 16px 10px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-map-card-refusal { padding: 6px 8px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-remote-body { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-remote-pad { grid-template-columns: repeat(3, 60px); grid-auto-rows: 60px; gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-remote-key,
+.app.panel.wall[data-wall-size="small"] .wall-remote-word { min-height: 60px; padding: 0 8px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-remote-mark { width: 20px; height: 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-remote-note { font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .wall-map-cast { top: 72px; gap: 6px; padding: 8px 12px; font-size: 18px; }
+
+/* ---------- A child's open list at 1024 by 600: her card on the left, her list on the right ---------- */
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .tasks-wall-work { width: 100%; height: 100%; max-height: none; overflow: clip; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-open { width: 100%; max-width: none; height: 100%; gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bar { min-height: 60px; gap: 10px; padding-bottom: 6px; flex-wrap: nowrap; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-close.btn { flex: none; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-width: 0; min-height: 60px; padding: 4px 10px; text-transform: none; letter-spacing: 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-close b { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-close small { font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-who { gap: 10px; min-width: 0; flex: 1 1 auto; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-who .tasks-person-mark[data-size="84"] { width: 48px; height: 48px; font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-title { font-size: 30px; line-height: 1.1; letter-spacing: .04em; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-when { font-size: 18px; line-height: 1.2; overflow: clip; text-overflow: ellipsis; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bar .koin-tabs { flex: none; gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bar .koin-tabs .btn { min-width: 0; min-height: 60px; padding: 0 10px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bar > .tasks-ground-button:not(.twl-close) { flex: none; min-height: 60px; padding: 0 10px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-opening { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl { grid-template-columns: 280px minmax(0, 1fr); gap: 10px; flex: 1 1 auto; min-height: 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl .card { min-height: 0; min-width: 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl .card .twl-label { gap: 8px; font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-label em { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-rule { margin: 6px 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-her { padding: 8px 12px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bigring { width: 150px; height: 150px; margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bigring > svg { width: 100%; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bigring > .tasks-person-mark[data-size="236"] { width: 120px; height: 120px; font-size: 60px; box-shadow: inset 0 0 0 3px var(--gold); }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-bigring > .twl-crown { top: -16px; width: 60px; height: 36px; margin-left: -30px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-count { margin: 6px 0 0; font-size: 30px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-count small { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-her[data-all-done] .twl-count { font-size: 32px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-purse { gap: 8px; margin-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-purse-coin { width: 56px; height: 56px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-balance { font-size: 40px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-owes { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-owes small { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-owes b { font-size: 36px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-purse-word { font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-purse-word b { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-earned { margin: 2px 0 0; font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-teaser.btn { gap: 8px; margin-top: auto; min-height: 60px; padding: 4px 8px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-teaser-pic { width: 44px; height: 44px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-teaser-pic + .twl-teaser-pic { margin-left: -12px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-teaser-words b { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-teaser-words span { font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-go { width: 14px; height: 14px; border-width: 3px 3px 0 0; }
+
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-list,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-list.tasks-open-sheet { padding: 10px 14px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-head { gap: 8px; flex-wrap: wrap; row-gap: 4px; min-height: 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-head > .twl-part-pic { width: 44px; height: 44px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-part-word { font-size: 32px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-part-sub { margin-top: 2px; font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-part-sub b { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-others { gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-other.btn { gap: 6px; min-height: 60px; padding: 0 10px 0 6px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-other .twl-part-pic { width: 30px; height: 30px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-other-words b { font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-other-words > span { gap: 4px; font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-done-mark { width: 16px; height: 16px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-done-mark::before { left: 4px; top: 4px; width: 7px; height: 4px; border-width: 0 0 2px 2px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-list > .twl-rule { margin: 6px 0 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-empty { font-size: 28px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-rows-group { gap: 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-row { gap: 8px; min-height: 64px; padding: 4px 8px 4px 6px; border-radius: 12px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pic { width: 52px; height: 52px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pic.btn { width: 60px; height: 60px; min-width: 60px; min-height: 60px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pic .tasks-kit-picture,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pic .tasks-kit-img { display: block; width: 100%; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-name { font-size: 24px; line-height: 1.12; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-sub { margin-top: 0; font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-steps { gap: 6px; margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-step.btn { gap: 6px; min-height: 60px; padding: 0 8px; border-radius: 10px; font-size: 20px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-step-box { width: 22px; height: 22px; border-width: 2px; border-radius: 5px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-step-box[data-tick]::before { width: 10px; height: 5px; border-width: 0 0 3px 3px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pays { gap: 4px; min-width: 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pays small { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pays-coin { width: 26px; height: 26px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-pays b { font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tick.btn { min-width: 60px; min-height: 60px; border: 4px solid var(--ink-2); background: var(--surface); box-shadow: none; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tick.is-row { width: 60px; height: 60px; min-width: 60px; min-height: 60px; border-width: 4px; border-radius: 14px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tick.is-row[data-tick] > .twl-tick-mark { width: 26px; height: 14px; border-width: 0 0 6px 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-earnword { right: 160px; top: 0; font-size: 28px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-earnword small { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-more.btn { align-self: stretch; min-height: 60px; margin-top: 6px; padding: 0 12px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-hooray { gap: 10px; margin: 0 0 6px; padding: 6px 12px; border-radius: 14px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-hooray > b { font-size: 30px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-hooray-words { font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-hooray-stars { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-hooray-stars > i { width: 24px; height: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-hooray-stars > i:nth-child(2) { width: 32px; height: 32px; }
+
+/* The youngest: six tiles a page, two rows of three. */
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles { gap: 8px; align-content: center; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tile,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles[data-rows="2"] .twl-tile { flex: 0 0 calc((100% - 16px) / 3); gap: 4px; padding: 6px; border-radius: 14px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tile .twl-pic,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tile .twl-pic.btn { width: 92px; height: 92px; min-width: 60px; min-height: 60px; padding: 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles[data-rows="2"] .twl-tile .twl-pic,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tile[data-picture-size="128"] .twl-pic { width: 64px; height: 64px; min-width: 60px; min-height: 60px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tile .twl-name,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles[data-rows="2"] .twl-tile .twl-name { font-size: 22px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tile-foot { gap: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-coins { gap: 0; font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-coin { width: 24px; height: 24px; margin-right: -6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-coins b { margin-left: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tick.is-tile,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tick.btn.is-tile { width: 72px; height: 72px; min-width: 60px; min-height: 60px; border-width: 4px; border-radius: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles[data-rows="2"] .twl-tick.is-tile { width: 60px; height: 60px; border-width: 3px; border-radius: 14px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tick.is-tile[data-tick] > .twl-tick-mark { width: 30px; height: 16px; border-width: 0 0 7px 7px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles[data-rows="2"] .twl-tick.is-tile[data-tick] > .twl-tick-mark { width: 26px; height: 14px; border-width: 0 0 6px 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-sticker { right: 6px; top: 6px; width: 30px; height: 30px; box-shadow: inset 0 0 0 3px var(--gold-ink); }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-sticker::before { inset: 7px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tile .twl-earnword { left: 50%; top: 12px; font-size: 24px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles .twl-hooray { flex: 0 0 calc((100% - 16px) / 3); gap: 4px; padding: 8px 10px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles .twl-hooray > b { font-size: 34px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles .twl-hooray-words { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .twl-tiles[data-rows="2"] .twl-hooray > b { font-size: 30px; }
+
+/* ---------- My Koin and The shop behind her PIN ---------- */
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-story { grid-template-columns: 300px minmax(0, 1fr); gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-story .card { padding: 10px 12px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-story .label { gap: 8px; font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-story .label em { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-purse-head { gap: 10px; margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-purse-coin { width: 56px; height: 56px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-purse-head b { font-size: 40px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-purse-head span { font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-purse-coin > .wall-kit-picture,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-purse-coin svg,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row-pic > .wall-kit-picture,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row-pic svg,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-pic > .wall-kit-picture,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-pic svg { display: block; width: 100%; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-notice { margin-top: 6px; padding: 6px 8px; border-left-width: 4px; font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-week { margin-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-week p { padding: 3px 0; font-size: 18px; line-height: 1.2; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-week p b { font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-rows { margin: 4px 0 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-day { margin: 4px 0 2px; font-size: 18px; letter-spacing: .04em; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row { grid-template-columns: 76px 28px minmax(0, 1fr) auto; gap: 6px; min-height: 34px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row time { font-size: 18px; white-space: nowrap; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row-pic { width: 28px; height: 28px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row-what { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row-what small { margin-left: 6px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row-amount { gap: 4px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-row-amount b { font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-pages { gap: 8px; padding-top: 4px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-pages > span { text-align: center; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-pages .btn { min-width: 0; min-height: 60px; padding: 0 12px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-held { margin: 4px 0 0; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-waiting-label { margin-top: 6px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-wait { padding: 4px 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-wait b,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-answered b { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-wait span,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-answered span { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-answered li { padding: 4px 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-quiet { margin: 4px 0 0; font-size: 18px; line-height: 1.25; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-line { margin: 4px 0 0; padding: 4px 8px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-items { gap: 6px; margin: 6px 0 0; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item { gap: 2px; padding: 4px; border-width: 2px; border-radius: 8px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-pic { width: 40px; height: 40px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item > b { font-size: 20px; line-height: 1.1; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-price { gap: 4px; font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-price .tasks-pays-mark { width: 22px; height: 22px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-price .tasks-pays-mark > .wall-kit-picture,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-price .tasks-pays-mark svg { display: block; width: 100%; height: 100%; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-words,
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-item-state { font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-ask.btn { width: 100%; min-width: 0; min-height: 60px; margin-top: auto; padding: 0 4px; font-size: 20px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-sheet > .card { width: min(560px, 92%); gap: 6px; padding: 14px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-sheet-word { font-size: 30px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-sheet p { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-sheet .page-title { font-size: 28px; }
+.app.panel.wall[data-wall-size="small"] .tasks-wall-hosted .koin-sheet .koin-ask.btn { width: auto; min-width: 160px; min-height: 60px; font-size: 20px; }
+
+/* ---------- The Day's month grid at 1024 by 600: 6 weeks in the body, dates and events readable ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-month-body { margin: 6px 14px 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-dow { height: 24px; column-gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-dow span { font-size: 18px; letter-spacing: .12em; }
+.app.panel.wall[data-wall-size="small"] .wall-month-dow span.is-now { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-weeks { row-gap: 4px; margin-top: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-week { column-gap: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-cell { border-radius: 8px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-cell.is-today { box-shadow: 0 0 0 2px var(--on-accent), 0 0 0 4px var(--glow); }
+.app.panel.wall[data-wall-size="small"] .wall-month-num { gap: 4px; height: 44px; padding: 4px 6px 0; }
+.app.panel.wall[data-wall-size="small"] .wall-month-num > b { font-size: 26px; line-height: 1; }
+.app.panel.wall[data-wall-size="small"] .wall-month-num > i { font-size: 18px; letter-spacing: .04em; }
+.app.panel.wall[data-wall-size="small"] .wall-month-num em { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-num.is-today > b { width: 32px; height: 32px; font-size: 22px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-num.is-today .wall-month-today-word { font-size: 18px; letter-spacing: .04em; }
+.app.panel.wall[data-wall-size="small"] .wall-month-wx { display: none; }
+.app.panel.wall[data-wall-size="small"] .wall-month-list { gap: 2px; padding: 1px 4px 2px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-chip { gap: 4px; font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-month-chip::before { width: 4px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-chip time { margin-right: 3px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-list.is-today .wall-month-chip { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-list.is-today .wall-month-chip time { font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-more { padding-left: 6px; font-size: 18px; line-height: 1.15; }
+.app.panel.wall[data-wall-size="small"] .wall-month-bar { gap: 4px; margin: 0 2px 1px; padding: 0 4px; border-radius: 5px; font-size: 18px; line-height: 1.1; }
+.app.panel.wall[data-wall-size="small"] .wall-month-bar .wall-month-ico { width: 14px; height: 14px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-tag { margin-right: 2px; padding: 0 3px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-quiet { display: flex; align-items: center; align-self: center; height: 22px; margin: 0; padding: 0 8px; font-size: 18px; line-height: 1.15; white-space: nowrap; }
+.app.panel.wall[data-wall-size="small"] .wall-month-foot { gap: 14px; height: 24px; margin-top: 4px; font-size: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-foot .wall-month-ico { width: 18px; height: 18px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-over > div { padding: 14px 20px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-over b { font-size: 30px; }
+.app.panel.wall[data-wall-size="small"] .wall-month-over span { margin-top: 4px; font-size: 18px; }
+
+/* ---------- The Day's Today page: wider house-list pane so the grocery field fits ---------- */
+.app.panel.wall[data-wall-size="small"] .wall-day { grid-template-columns: minmax(0, 1.05fr) minmax(0, .85fr) minmax(0, 1fr); gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-day-middle { gap: 10px; }
+.app.panel.wall[data-wall-size="small"] .wall-day-list .wall-pane-inner { gap: 10px; }
+
+/* The Today page's photo: the Open pill sits at the top of the photo, clear of the More button. */
+.app.panel.wall[data-wall-size="small"] .wall-day-photos .pv-open-word { top: 6px; bottom: auto; left: 6px; padding: 0 8px; font-size: 18px; line-height: 1.25; }

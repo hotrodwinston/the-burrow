@@ -158,13 +158,13 @@ export const WALL_SMALL_CARDS = {
   header: { left: 16, top: 8, width: 992, height: 64 },
   today: { left: 16, top: 336, width: 604, height: 176 },
   tasks: { left: 16, top: 82, width: 604, height: 242 },
-  photo: { left: 632, top: 82, width: 376, height: 210, rotate: 0.6 },
-  verse: { left: 632, top: 304, width: 376, height: 208 },
+  photo: { left: 632, top: 82, width: 376, height: 96, rotate: 0.6 },
+  verse: { left: 632, top: 186, width: 376, height: 326 },
   dock: { left: 16, top: 524, width: 992, height: 64 },
 } as const satisfies Record<string, WallBox>;
 
-/** The pinned quick actions on the small edition: under the photo, which gives up its 64 px and the 8 px gap. */
-export const PINNED_ACTIONS_SMALL: WallBox = { left: 632, top: 234, width: 376, height: 64 };
+/** The pinned quick actions on the small edition: directly under the Memories button; the verse fills the space below them. */
+export const PINNED_ACTIONS_SMALL: WallBox = { left: 632, top: 186, width: 376, height: 64 };
 
 /** The dinner line on the small edition, inside Today's foot: 512 less its 12 px padding and the place's 44. */
 export const DINNER_SMALL: WallBox = { left: 32, top: 456, width: 572, height: 44 };
