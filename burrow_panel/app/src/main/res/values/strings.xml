@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Burrow Panel</string>
+
+    <string name="setup_title">Burrow Panel</string>
+    <string name="setup_intro">Shows the kitchen wall full screen. This app is for the home network only. It runs in landscape and reverse landscape.</string>
+
+    <string name="address_label">Burrow address</string>
+    <string name="url_hint">http://192.168.1.10:7780</string>
+    <string name="address_help">Enter the local address of your Burrow server. The app opens the /panel page. HTTP is allowed on the home network.</string>
+    <string name="open_button">Open panel</string>
+    <string name="setup_hint">To change the address or size later, press Back on the panel.</string>
+
+    <string name="size_label">Panel size</string>
+    <string name="size_auto">Auto (fit this screen)</string>
+    <string name="size_small">Small (1024×600)</string>
+    <string name="size_tv">Wide (16:9)</string>
+    <string name="size_ipad">Tall (4:3)</string>
+    <string name="size_help">Auto picks the wide, tall or small layout from the size of the screen. Small is for a 1024×600 touchscreen. Pick a size to force it.</string>
+
+    <string name="error_title">Cannot open the panel</string>
+    <string name="error_detail">The panel did not load. Check the address, check that the Burrow server is on, and check that this device is on the same network.</string>
+    <string name="error_http">The server answered HTTP %1$d. Check the address.</string>
+    <string name="error_tls_detail">The server certificate was refused. Check the address and try again.</string>
+    <string name="retry_button">Try again</string>
+    <string name="change_address_button">Change address</string>
+    <string name="error_bad_url">Enter the Burrow address, for example http://192.168.1.10:7780.</string>
+    <string name="no_browser">No browser found.</string>
+</resources>

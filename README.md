@@ -53,6 +53,14 @@ Both paths serve the wall at `http://<host>:7780/panel`.
 - **Kitchen Wall Dashboard (1920×1080, login-free on LAN)**: [`http://localhost:7780/panel`](http://localhost:7780/panel)
 - **Family Portal (Phone & Desktop)**: [`http://localhost:7780/`](http://localhost:7780/) (initial parent sign-in credentials are written to `var/initial-credentials.txt` on first seed, or in Docker via `docker compose exec burrow cat /app/var/initial-credentials.txt`; the compose stacks also arm a default Keeper sign-in, `${BURROW_KEEPER_USERNAME:-<first grown-up>}` / `${BURROW_KEEPER_PASSWORD:-burrow-keeper}`, for stacks where that file cannot be opened — set your own in the app and it wins from then on; kids' demo wall PINs are `1111`, `2222`, `3333`, `4444`).
 
+### From Outside the Home (Android App + Pangolin mTLS)
+
+The [`android/`](android/README.md) folder holds a small Android WebView app for opening The Burrow through a [Pangolin](https://pangolin.net) tunnel that requires a client certificate (mTLS). The certificate and key are installed on the phone; Android's KeyChain keeps the key and the app only asks Android to use it during the tunnel's TLS handshake. Build it with `./gradlew assembleDebug` (JDK 17, Android SDK 35). The full guide — certificate creation, Pangolin resource setup, Burrow environment settings, and install steps — is in [`android/README.md`](android/README.md).
+
+### Kitchen Wall Kiosk App (Local Network)
+
+The [`burrow_panel/`](burrow_panel/README.md) folder holds a second Android WebView app that shows the `/panel` kitchen wall full screen on a tablet or touchscreen on the home network. It locks to landscape and reverse landscape, hides the system bars, keeps the screen on, and has a size picker for the Small (1024×600), Wide (16:9) and Tall (4:3) wall stages. It allows HTTP for the local network and needs no client certificate. Build it with `./gradlew assembleDebug` in that folder. Setup, `BURROW_WALL_NETS`, and troubleshooting are in [`burrow_panel/README.md`](burrow_panel/README.md).
+
 ---
 
 ## What Ships in the Starter (The 7 Core Modules)

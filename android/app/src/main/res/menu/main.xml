@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_reload"
+        android:title="@string/menu_reload" />
+    <item
+        android:id="@+id/action_certificate"
+        android:title="@string/menu_certificate" />
+    <item
+        android:id="@+id/action_address"
+        android:title="@string/menu_address" />
+    <item
+        android:id="@+id/action_browser"
+        android:title="@string/menu_browser" />
+</menu>

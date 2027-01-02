@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A simple rounded doorway: the door into The Burrow. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,80 L36,50 A18,18 0 0,1 72,50 L72,80 L62,80 L62,50 A8,8 0 0,0 46,50 L46,80 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,80 L50,56 L58,56 L58,80 Z" />
+</vector>

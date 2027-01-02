@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">The Burrow</string>
+
+    <string name="setup_title">The Burrow</string>
+    <string name="setup_intro">Your family command center, from anywhere. This app opens your Burrow through your Pangolin tunnel.</string>
+
+    <string name="address_label">Burrow address</string>
+    <string name="url_hint">https://burrow.example.com</string>
+    <string name="address_help">Enter the HTTPS address of your Pangolin resource. Plain HTTP is not allowed.</string>
+    <string name="open_button">Open The Burrow</string>
+
+    <string name="cert_label">Client certificate (mTLS)</string>
+    <string name="cert_help">Install your certificate and key on this device first:\n\n1. Open Android Settings → Security → Install a certificate → VPN &amp; app user certificate.\n2. Pick your .p12 file and enter its password.\n3. Come back and tap Choose certificate.\n\nThe app never stores or copies your certificate or key. It asks Android\'s secure key store to use the certificate you installed.</string>
+    <string name="cert_button">Choose certificate</string>
+    <string name="cert_status_none">No certificate selected yet.</string>
+    <string name="cert_status_selected">Selected: %1$s</string>
+    <string name="cert_selected">Certificate selected: %1$s</string>
+    <string name="cert_not_chosen">No certificate chosen. The Burrow needs the installed client certificate to connect.</string>
+    <string name="cert_picker_failed">Could not open the certificate picker.</string>
+
+    <string name="error_title">Cannot open The Burrow</string>
+    <string name="error_cert_detail">The secure connection failed. Make sure your client certificate is installed and selected, then try again.</string>
+    <string name="error_tls_detail">The server certificate was refused. Check the address and try again.</string>
+    <string name="error_generic">The page did not load. Check your connection and try again.</string>
+    <string name="retry_button">Try again</string>
+    <string name="change_address_button">Change address</string>
+    <string name="error_https_only">Enter an https:// address.</string>
+    <string name="no_browser">No browser found.</string>
+
+    <string name="menu_reload">Reload</string>
+    <string name="menu_certificate">Choose certificate</string>
+    <string name="menu_address">Change address</string>
+    <string name="menu_browser">Open in browser</string>
+</resources>
